@@ -1628,6 +1628,21 @@ describe('the sheets', () => {
           atSixty: false,
           clip: null,
         },
+        // A cast the table no longer names, as a record taken before its
+        // retirement saved it: its sheet is built from the record.
+        {
+          ...take,
+          rate,
+          name: 'weather-g6-descent-injected-on',
+          id: 'weather-g6-descent',
+          speed: 'injected',
+          clouds: true,
+          control: 'weather-g6-descent-slow-off',
+          frames: 3,
+          hz: 42.57,
+          atSixty: false,
+          clip: null,
+        },
       ]
       for (const one of casts) {
         await mkdir(path.join(dir, one.name))
@@ -1646,8 +1661,9 @@ describe('the sheets', () => {
       const { sheets, media } = await buildSheets({ dir })
       // The still's sheet, and each cast's: clouds off beside clouds on,
       // and a one-arm cast beside a blank naming its control.
-      expect(sheets).toHaveLength(3)
+      expect(sheets).toHaveLength(4)
       expect(sheets[2]).toMatchObject({ speed: 'climate' })
+      expect(sheets[3]).toMatchObject({ speed: 'injected' })
       expect(sheets[1]).toMatchObject({
         id: 'weather-g6-descent',
         speed: 'slow',
