@@ -826,6 +826,9 @@ function build(
     get served() {
       return composited
     },
+    get shown() {
+      return composited === null ? 0 : shown.value
+    },
     get report() {
       return reportOf()
     },
