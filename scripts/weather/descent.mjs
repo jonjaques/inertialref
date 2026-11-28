@@ -153,6 +153,9 @@ export function weatherPath(command) {
   const apply = (k) => {
     if (path.step !== undefined && !stepped && k >= path.step.frame) {
       engine.cloudTunables.set(path.step.tunables)
+      // The instant set to itself: nothing moves, and the sensor cuts the
+      // history (`timeSets` in its key), so the step lands in one frame.
+      if (path.step.cut === true) observatory.setTime(observatory.time)
       stepped = true
     }
     if (path.kind === 'descent') {
@@ -302,18 +305,25 @@ const FAST = { ...SLOW, rate: 0.04 }
 /**
  * The slow descent with a step the port draws: at frame 150, 65 km up and
  * looking straight down on G6's deck, the low lane's density goes from 0.2 to
- * 2 and stays. The port reads `densityScale` every frame and our weather never
- * writes it, so the deck brightens at that one frame and nothing else moves:
- * 31 levels of the frame's mean on the rig. The frame is clear of the path's
- * own changes, which start at 20 km, where the pitch begins to turn; a
- * tripled density there moved the frames by under two levels. `coverage`
- * would draw no step at all: our weather's read places each lane's quantile
- * on the port's threshold whatever the coverage (ADR-0080). The step
- * detector must flag this cast and pass the slow one.
+ * 2 and the history is cut. The port reads `densityScale` every frame and our
+ * weather never writes it, and the cut is what lands it in one frame: the
+ * port's history spreads any change it draws over 60 to 90 frames, so the
+ * density alone moves the frame's mean 4 levels in its first three frames and
+ * 25 by the ninetieth, a ramp a detector of one frame's steps does not see.
+ * The cut drops the mean 22 levels at once, and a spurious cut mid-descent is
+ * the step the port can draw. The frame is clear of the path's own changes,
+ * which start at 20 km, where the pitch begins to turn. `coverage` would draw
+ * nothing: our weather's read places each lane's quantile on the port's
+ * threshold whatever the coverage (ADR-0080). The step detector must flag
+ * this cast and pass the slow one.
  */
 const STEPPED = {
   ...SLOW,
-  step: { frame: 150, tunables: { 'cloudLayers.0.densityScale': 2 } },
+  step: {
+    frame: 150,
+    tunables: { 'cloudLayers.0.densityScale': 2 },
+    cut: true,
+  },
 }
 
 /** The frame in a cut or a scrub's cast its event falls at: half a second in. */

@@ -1298,6 +1298,8 @@ describe('the page-side path', () => {
     expect(page.calls.tunables).toEqual([
       [150, { 'cloudLayers.0.densityScale': 2 }],
     ])
+    // And cut there: the instant set to itself, once.
+    expect(page.calls.time).toEqual([1000])
     const seeking = fakePage()
     await send(seeking, INSTALL_PATH)
     await send(seeking, seekPath(stepped.path, 149))
