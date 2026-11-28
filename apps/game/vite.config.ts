@@ -288,16 +288,27 @@ function requireSourceMaps() {
  * default compression does not touch, so the 2 MiB texture crossed the wire
  * whole. The page fetches this copy and inflates it
  * (`src/render/cloudsGzip.ts`), 453,425 bytes less a cold boot, and falls
- * back to the file when the copy is missing. Exactly one asset is the shape
- * noise; a build that finds none or two refuses, rather than ship a page that
+ * back to the file when the copy is missing. The asset is found by the file
+ * it was emitted from, not by its name, in the client's build alone; a client
+ * build that emits it never, or twice, refuses, rather than ship a page that
  * quietly falls back on every boot.
  */
-const CLOUD_SHAPE = /(?:^|\/)shape\.[\w-]+\.bin$/
+const CLOUD_SHAPE_SOURCE = /three-clouds-webgpu\/assets\/shape\.bin$/
+
+interface BundleAsset {
+  readonly type: string
+  readonly fileName?: string
+  readonly source?: string | Uint8Array
+  readonly originalFileNames?: readonly string[]
+}
 
 function gzipCloudShape() {
   return {
     name: 'inertialref:gzip-cloud-shape',
     apply: 'build' as const,
+    // The server's and the prerender's builds load no cloud chunk.
+    applyToEnvironment: (environment: { readonly name: string }) =>
+      environment.name === 'client',
     generateBundle(
       this: {
         emitFile(file: {
@@ -307,19 +318,18 @@ function gzipCloudShape() {
         }): string
       },
       _options: unknown,
-      bundle: Record<
-        string,
-        { readonly type: string; readonly source?: string | Uint8Array }
-      >,
+      bundle: Record<string, BundleAsset>,
     ) {
       const shapes = Object.entries(bundle).filter(
-        ([name, entry]) => entry.type === 'asset' && CLOUD_SHAPE.test(name),
+        ([, entry]) =>
+          entry.type === 'asset' &&
+          (entry.originalFileNames ?? []).some((name) =>
+            CLOUD_SHAPE_SOURCE.test(name.replaceAll('\\', '/')),
+          ),
       )
-      // The SSR build carries no cloud chunk, and no texture.
-      if (shapes.length === 0 && !hasClient(bundle)) return
       if (shapes.length !== 1)
         throw new Error(
-          `${shapes.length} assets look like the clouds' shape noise ` +
+          `${shapes.length} assets were emitted from the clouds' shape noise ` +
             `(${shapes.map(([name]) => name).join(', ') || 'none'}); ` +
             'the page fetches exactly one gzip copy (vite.config.ts, gzipCloudShape).',
         )
@@ -330,18 +340,11 @@ function gzipCloudShape() {
           : entry.source!
       this.emitFile({
         type: 'asset',
-        fileName: `${name}.gz`,
+        fileName: `${entry.fileName ?? name}.gz`,
         source: gzipSync(source, { level: constants.Z_BEST_COMPRESSION }),
       })
     },
   }
-}
-
-/** Whether a bundle is the client's: it holds the clouds' lazy chunk. */
-function hasClient(bundle: Record<string, unknown>): boolean {
-  return Object.keys(bundle).some((name) =>
-    /(?:^|\/)clouds\.[\w-]+\.js$/.test(name),
-  )
 }
 
 /**

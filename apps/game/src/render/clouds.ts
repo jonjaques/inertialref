@@ -63,7 +63,7 @@ import { type CoverBasis, coverBasis } from './cloudsCover.ts'
 import type { CloudWeather } from './cloudLevers.ts'
 import { cloudsTargetBytes } from './cloudsTargets.ts'
 import { sceneFarDepth } from './sceneDepth.ts'
-import { gunzippedSource } from './cloudsGzip.ts'
+import { fetchedSource, gunzippedSource } from './cloudsGzip.ts'
 import { createCloudsAtmosphere } from './cloudsAtmosphere.ts'
 import { type CloudsStrideFields, holdStride } from './cloudsStride.ts'
 import type { CloudsAirParameters } from './cloudsAir.ts'
@@ -129,6 +129,9 @@ const ORDER = -1e6
 
 /** The air's lookup tables the port's light reads: four computes, each announced. */
 const ATMOSPHERE_TABLES = 4
+
+/** The port's shape noise: 128³ texels of one byte each. */
+const SHAPE_BYTES = 128 ** 3
 
 /** Rec. 709 luminance weights, the atmosphere's own. */
 const LUMINANCE = new Vector3(0.2126, 0.7152, 0.0722)
@@ -892,21 +895,28 @@ async function load(
   preset: string | null,
 ): Promise<Clouds> {
   // The shape noise is 2 MiB the site serves uncompressed: its gzip copy,
-  // inflated here (`cloudsGzip.ts`).
-  const shape = await gunzippedSource(shapeUrl, {
-    fetch: (input) => fetch(input),
+  // inflated, and the other three fetched beside it (`cloudsGzip.ts`).
+  const host = {
+    fetch: (input: string) => fetch(input),
     built: import.meta.env.PROD,
-  })
+  }
+  const sources = await Promise.all([
+    fetchedSource(localWeatherUrl, host),
+    gunzippedSource(shapeUrl, SHAPE_BYTES, host),
+    fetchedSource(shapeDetailUrl, host),
+    fetchedSource(turbulenceUrl, host),
+  ])
+  const [localWeather, shape, shapeDetail, turbulence] = sources
   let textures: BakedCloudTextures
   try {
     textures = await loadBakedCloudTextures({
-      localWeather: localWeatherUrl,
+      localWeather: localWeather.url,
       shape: shape.url,
-      shapeDetail: shapeDetailUrl,
-      turbulence: turbulenceUrl,
+      shapeDetail: shapeDetail.url,
+      turbulence: turbulence.url,
     })
   } finally {
-    shape.release()
+    for (const source of sources) source.release()
   }
   const settings = createCloudsSettings(preset)
   const shadow = createCloudsShadow()

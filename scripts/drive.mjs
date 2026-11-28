@@ -249,8 +249,8 @@ Session flags:
   --network <mbit>[,<ms>]
                      a cold boot over a connection of that rate, 40 ms of
                      latency unless given: the HTTP cache off, the service
-                     worker bypassed, and the origin's caches and databases
-                     cleared before the boot. What the perf budget's 20 Mbit
+                     worker bypassed, and the origin's caches and every
+                     database but the saves cleared before a forced boot. What the perf budget's 20 Mbit
                      boot is measured with; pair it with --fresh
   --no-serve         fail instead of starting \`pnpm dev\` when nothing answers
   --tree <path>      the checkout --url must be served from; default this
@@ -360,6 +360,8 @@ const SERVE = values.serve === true
 const JAVASCRIPT = values.javascript === true
 const DOCUMENT = values.document === true || !JAVASCRIPT
 const BLOCKED_URLS = values['block-url'] ?? []
+/** The save database a cold boot keeps (`engine/indexedDbStore.ts`). */
+const SAVE_DATABASE = 'inertialref'
 /** `--network`: the connection's rate in bytes a second and its latency, or null. */
 const NETWORK = (() => {
   if (values.network === undefined) return null
@@ -559,7 +561,9 @@ async function launchChrome(state, gpu) {
         : [`--force-color-profile=${COLOR_PROFILE}`]),
       // A proof with scripts disabled or requests blocked must not execute
       // the requested page before the DevTools controls reach this target.
-      DOCUMENT || BLOCKED_URLS.length > 0 ? 'about:blank' : URL_,
+      DOCUMENT || BLOCKED_URLS.length > 0 || NETWORK !== null
+        ? 'about:blank'
+        : URL_,
     ],
     { stdio: 'ignore', detached: true },
   )
@@ -975,17 +979,43 @@ async function main() {
   await send('Page.bringToFront')
   const page = { url: URL_, document: DOCUMENT, note, sleep, now: Date.now }
   if (values['keep-storage'] !== true) await clearStorage(send, page)
-  // Cold means the archives too: the sky's cube, the service worker's copies
-  // and its registration would otherwise answer what the network is timing.
+  // Cold means the archives too: the sky's cube, the terrain's and the
+  // service worker's copies and its registration would otherwise answer what
+  // the network is timing. Never the saves: `inertialref` is the save
+  // database (`engine/indexedDbStore.ts`), and a timing run on a rig a player
+  // used must not erase them, so the databases go one by one and it stays.
+  // Chrome launched at a blank page for this, so nothing of the app ran
+  // unthrottled first, and the blank page commits before anything is cleared.
   if (NETWORK !== null) {
     await send('Page.navigate', { url: 'about:blank' })
+    for (let i = 0; ; i++) {
+      const blank = await evaluate(
+        send,
+        "location.href === 'about:blank'",
+      ).catch(() => false)
+      if (blank) break
+      if (i === 100) throw new Error('page did not leave before a cold boot')
+      await sleep(50)
+    }
+    const origin = new URL(URL_).origin
     await send('Storage.clearDataForOrigin', {
-      origin: new URL(URL_).origin,
-      storageTypes: 'cache_storage,indexeddb,service_workers',
+      origin,
+      storageTypes: 'cache_storage,service_workers',
     })
+    const { databaseNames } = await send('IndexedDB.requestDatabaseNames', {
+      securityOrigin: origin,
+    })
+    for (const databaseName of databaseNames)
+      if (databaseName !== SAVE_DATABASE)
+        await send('IndexedDB.deleteDatabase', {
+          securityOrigin: origin,
+          databaseName,
+        })
     note(
       `network: ${values.network} — ${NETWORK.bytes / 125_000} Mbit, ` +
-        `${NETWORK.latency} ms, HTTP cache off, caches and databases cleared`,
+        `${NETWORK.latency} ms, HTTP cache off, caches and ` +
+        `${databaseNames.filter((name) => name !== SAVE_DATABASE).length} ` +
+        'databases cleared, the saves kept',
     )
   }
   // The boot or the attach, then the guard, before the first step: a page at
@@ -998,6 +1028,8 @@ async function main() {
     {
       force:
         values.fresh === true ||
+        // A cold boot is the measurement: never an attach.
+        NETWORK !== null ||
         (prior.javascript ?? true) !== JAVASCRIPT ||
         JSON.stringify(prior.blockedUrls ?? []) !==
           JSON.stringify(BLOCKED_URLS),

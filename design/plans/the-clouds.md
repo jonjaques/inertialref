@@ -266,18 +266,22 @@ M6 mini with a fresh profile's `high`.
 | Local, warm cache                               | 5.53, 4.90, 6.04 s    | 4.89, 4.90, 4.49 s    | 0.64 s at median |
 | 20 Mbit, 40 ms, cold (`drive.mjs --network 20`) | 29.28, 29.30, 29.28 s | 26.67, 26.57, 26.64 s | 2.64 s at median |
 
-The cold page downloads 60.8 MB before it boots, the clouds' 2.4 MB of it:
-the two hull models are 28 MB (`rocinante.glb` 14.6 MB, `enterprise-d.glb`
-13.6 MB) and the surface maps 25 MB. That is the page's boot, and perf's.
+Cold, the page transfers 59.4 MiB before it boots with the clouds off and
+61.8 MiB with them, by the resources' own `transferSize`. Of the first, the
+two hull models are 27.6 MiB (`rocinante.glb` 14.3 MiB, `enterprise-d.glb`
+13.3 MiB) and the surface maps 24.9 MiB. That is the page's boot, and perf's.
 The clouds' 2.64 s at 20 Mbit is over the two seconds the criterion allows
-them; their textures alone are 0.95 s of it at that rate.
+them; their four textures, 2.4 MB with the gzip copy, would take about a
+second of it on the connection alone.
 
 **The download.** The deployed `shape.bin` answers `content-type:
 application/octet-stream`, a type Cloudflare's default compression leaves
 alone, so it crossed the wire whole. The build now writes a gzip copy beside
 it, which the page inflates (`render/cloudsGzip.ts`): 1,643,727 bytes in
-place of 2,097,152, which at 20 Mbit arrives in 4.1 s against 5.1 s and
-boots 0.23 s sooner at the median of three. Brotli would save 307,741 bytes
+place of 2,097,152. At 20 Mbit those bytes alone take 0.66 s against 0.84 s;
+sharing the connection with the rest of the boot, the request took 4.1 s
+against 5.1 s from start to end, and the page booted at a median of
+29.28 s against 29.51 s, three runs each, 0.23 s sooner. Brotli would save 307,741 bytes
 more, and no browser inflates brotli in a stream; a zone compression rule
 for `.bin` is the site's configuration and would give it. `shape_detail.bin`
 saves 5,469 bytes under gzip and is left. The service worker keeps every

@@ -256,8 +256,9 @@ The ≤4 s cold-load budget in
 20 Mbit connection. Cold over 20 Mbit with 40 ms of latency
 (`scripts/drive.mjs --network 20`), the production build served by `cf dev`
 boots G1 with the clouds off in 26.57 to 26.67 s across three runs, having
-downloaded 60.8 MB: the two hull models are 28 MB of it (`rocinante.glb`
-14.6 MB, `enterprise-d.glb` 13.6 MB) and the surface maps 25 MB. On that
+transferred 59.4 MiB by the resources' own `transferSize`: the two hull
+models are 27.6 MiB of it (`rocinante.glb` 14.3 MiB, `enterprise-d.glb`
+13.3 MiB) and the surface maps 24.9 MiB. On that
 connection the download is the long pole, and the first cut is to let the
 hull nobody is flying and the maps of bodies out of view trail the reveal.
 On a fast one the texture warm is: upload the loaded system's maps first and
