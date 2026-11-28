@@ -132,6 +132,7 @@ describe('the capture’s plan', () => {
       'g6/slow',
       'g6/fast',
       'g6/climate',
+      'g6/stepped',
       'g6/zoom',
       'g5/fly',
       'g1/fly',
@@ -268,8 +269,13 @@ describe('the capture’s plan', () => {
       ['volume', 'guard-pair'],
       ['deck', 'deck'],
     ])
-    // No cast injects a defect: none the port draws steps on its own.
-    expect(plan.some((one) => one.role === 'injected-defect')).toBe(false)
+    // One cast injects a defect, a step the port draws, on the slow
+    // descent's control: the detector's positive control.
+    expect(
+      plan
+        .filter((one) => one.role === 'injected-defect')
+        .map((one) => `${one.preset} ${one.arm}`),
+    ).toEqual(['weather-g6-descent stepped on'])
     expect(plan.filter((one) => one.role === 'clouds-off').length).toBe(9)
     const entry = plan.find((one) =>
       one.preset.startsWith('weather-g5-inside-fly'),
@@ -1178,6 +1184,7 @@ function fakePage({ surface = true } = {}) {
     clock: [],
     preset: [],
     time: [],
+    tunables: [],
   }
   let lens = { focalLength: 20, gauge: 24, zoom: 1 }
   const frames = []
@@ -1215,6 +1222,10 @@ function fakePage({ surface = true } = {}) {
       frames.push(callback)
     },
     engine: {
+      cloudTunables: {
+        // The frame a set lands on: the heights the path set before it.
+        set: (patch) => calls.tunables.push([calls.height.length, patch]),
+      },
       framingLens: () => lens,
       requestLens: (next) => {
         lens = next
@@ -1274,6 +1285,25 @@ describe('the page-side path', () => {
     // Stopped: no frame runs after it.
     page.step(10)
     expect(page.calls.height).toHaveLength(slow.frames + 6)
+  })
+
+  it('steps the port at one frame of the stepped descent and holds it, and a seek past the frame takes it too', async () => {
+    const page = fakePage()
+    await send(page, INSTALL_PATH)
+    const stepped = CASTS.find((one) => one.speed === 'stepped')
+    await send(page, startPath(stepped.path))
+    page.step(400)
+    await send(page, stopPath())
+    // Set once, on frame 240 of the loop, and never again.
+    expect(page.calls.tunables).toEqual([
+      [240, { 'cloudLayers.0.densityScale': 0.6 }],
+    ])
+    const seeking = fakePage()
+    await send(seeking, INSTALL_PATH)
+    await send(seeking, seekPath(stepped.path, 239))
+    expect(seeking.calls.tunables).toEqual([])
+    await send(seeking, seekPath(stepped.path, 300))
+    expect(seeking.calls.tunables).toHaveLength(1)
   })
 
   it('seeks a frame of a path from its own origin, however often it is asked', async () => {

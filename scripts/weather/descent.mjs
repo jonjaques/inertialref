@@ -147,7 +147,14 @@ export function weatherPath(command) {
   const h0 = path.height ?? stance0?.height ?? 0
   const heading = (path.heading ?? (stance0?.heading ?? 0) / DEG) * DEG
 
+  // A step the port draws, for the detector's positive control: the
+  // path's tunables set at one frame and held from there (`STEPPED`).
+  let stepped = false
   const apply = (k) => {
+    if (path.step !== undefined && !stepped && k >= path.step.frame) {
+      engine.cloudTunables.set(path.step.tunables)
+      stepped = true
+    }
     if (path.kind === 'descent') {
       const height = descentHeight(h0, path.rate, k)
       observatory.setStanceHeight(height)
@@ -292,6 +299,19 @@ const SLOW = {
   pitch: [-87.995, 5, 20_000, 2_000],
 }
 const FAST = { ...SLOW, rate: 0.04 }
+/**
+ * The slow descent with a step the port draws: at frame 240, 22 km up and
+ * looking down on G6's deck, the low lane's density triples and stays. The
+ * port reads `densityScale` every frame and our weather never writes it, so
+ * the deck brightens at that one frame and nothing else moves. `coverage`
+ * would not do: our weather's read places each lane's quantile on the
+ * port's threshold whatever the coverage (ADR-0080), so a coverage step
+ * draws nothing. The step detector must flag this cast and pass the slow one.
+ */
+const STEPPED = {
+  ...SLOW,
+  step: { frame: 240, tunables: { 'cloudLayers.0.densityScale': 0.6 } },
+}
 
 /** The frame in a cut or a scrub's cast its event falls at: half a second in. */
 export const EVENT_AT = 30
@@ -364,6 +384,17 @@ export const CASTS = Object.freeze([
     control: `${G6}-slow-off`,
     checks: ['C4'],
     why: 'the slow descent under the world’s own climate',
+  },
+  {
+    id: G6,
+    speed: 'stepped',
+    path: STEPPED,
+    frames: descentFrames(400_000, 0.012),
+    arms: ['on'],
+    role: 'injected-defect',
+    control: `${G6}-slow-off`,
+    checks: ['§4'],
+    why: 'the detector’s positive control: a step the port draws at one frame',
   },
   {
     id: G6,
