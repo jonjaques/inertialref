@@ -21,10 +21,13 @@ import {
   type CloudLevers,
   cloudLeversHash,
   cloudResetKey,
+  DECK_CEILING,
+  deckShare,
   DEFAULT_CLOUD_LEVERS,
   CLOUD_MAX_STEPS_COUNTED,
   isCloudLevers,
   resolveCloudLevers,
+  servesUnasked,
 } from './cloudLevers.ts'
 
 /** The levers a history texel's meaning depends on (§3.4). */
@@ -335,6 +338,54 @@ describe('the resolved levers', () => {
             (field) => resolved[field] === set[field],
           )
         )
+      }),
+    )
+  })
+})
+
+describe('the deck and the volume', () => {
+  const EARTH = 'g:milky-way/s:SOL/b:2'
+  const on = { ...DEFAULT_CLOUD_LEVERS, on: true }
+  const height = fc.double({ min: 0, max: 1e9, noNaN: true })
+
+  it('serves a decked body unasked under the ceiling alone, and a bare one at any height', () => {
+    fc.assert(
+      fc.property(height, (h) => {
+        expect(servesUnasked(false, h)).toBe(true)
+        expect(servesUnasked(true, h)).toBe(h < DECK_CEILING)
+      }),
+    )
+  })
+
+  it('draws the whole deck wherever the volume does not serve its body', () => {
+    fc.assert(
+      fc.property(height, fc.constantFrom(null, 'b:other'), (h, served) => {
+        expect(deckShare(on, served, EARTH, h)).toBe(1)
+        expect(deckShare({ ...on, on: false }, EARTH, EARTH, h)).toBe(1)
+      }),
+    )
+  })
+
+  it('hides it under a lever: deck hidden, or a picture naming the body', () => {
+    fc.assert(
+      fc.property(height, (h) => {
+        expect(deckShare({ ...on, deck: 'hidden' }, null, EARTH, h)).toBe(0)
+        expect(deckShare({ ...on, served: EARTH }, EARTH, EARTH, h)).toBe(0)
+      }),
+    )
+  })
+
+  it('fades it in over the last fifth under the ceiling, rising with height and whole at it', () => {
+    expect(deckShare(on, EARTH, EARTH, 0)).toBe(0)
+    expect(deckShare(on, EARTH, EARTH, DECK_CEILING * 0.8)).toBe(0)
+    expect(deckShare(on, EARTH, EARTH, DECK_CEILING)).toBe(1)
+    fc.assert(
+      fc.property(height, height, (a, b) => {
+        const [low, high] = a < b ? [a, b] : [b, a]
+        const s = deckShare(on, EARTH, EARTH, low)
+        expect(s).toBeGreaterThanOrEqual(0)
+        expect(s).toBeLessThanOrEqual(1)
+        expect(deckShare(on, EARTH, EARTH, high)).toBeGreaterThanOrEqual(s)
       }),
     )
   })

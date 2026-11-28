@@ -64,7 +64,7 @@ import { airLuminance, observerAir, skyOverhead } from '../render/radiance.ts'
 import { texturesFor } from '../render/planetTextures.ts'
 import { proceduralRingStrip } from '../render/proceduralRings.ts'
 import { markOverClouds } from '../render/cloudLayers.ts'
-import { deckYields } from '../render/cloudLevers.ts'
+import { deckShare } from '../render/cloudLevers.ts'
 import { shapeGeometryFor } from '../render/shapeModels.ts'
 import { createBodyResidency } from './bodyResidency.ts'
 import { useTimedFrame } from './useTimedFrame.ts'
@@ -455,6 +455,19 @@ export function Bodies({
         },
         star,
       )
+      // How much of its deck the body wears: all of it on a canvas with no
+      // cloud renderer, and what the volume leaves it otherwise.
+      const deckShown =
+        clouds === null
+          ? 1
+          : deckShare(
+              clouds,
+              served,
+              body.address,
+              Vec.distance(scene.camera.position, body.placement.position) /
+                body.placement.compression -
+                body.trueRadius,
+            )
       const { orientation } = body
       const quaternion = visual.mesh.quaternion.set(
         orientation.x,
@@ -539,12 +552,7 @@ export function Bodies({
         // and under the volume's clouds that is a second set of shadows of
         // clouds nobody can see. Its shadow yields with it: a uniform's
         // value, so no graph moves.
-        setNumber(
-          planet.cloudShadow,
-          clouds !== null && deckYields(clouds, served, body.address)
-            ? 0
-            : values.cloudShadow,
-        )
+        setNumber(planet.cloudShadow, values.cloudShadow * deckShown)
         setNumber(planet.cloudHeight, values.cloudHeight)
         setNumber(planet.ringInner, values.ringInner)
         setNumber(planet.ringOuter, values.ringOuter)
@@ -554,10 +562,8 @@ export function Bodies({
       /* --- the cloud deck ------------------------------------------------- */
       if (visual.clouds !== null && visual.cloudMaterial !== null) {
         const values = uniforms.clouds
-        // A traced body shows no deck: the clouds are its weather now.
-        visual.clouds.visible =
-          values !== null &&
-          (clouds === null || !deckYields(clouds, served, body.address))
+        // A served body shows no deck: the clouds are its weather now.
+        visual.clouds.visible = values !== null && deckShown > 0
         if (values !== null) {
           visual.clouds.position.copy(visual.mesh.position)
           visual.clouds.quaternion.copy(quaternion)
@@ -572,7 +578,7 @@ export function Bodies({
           setColor(material.sunColor, uniforms.sunColor)
           if (values.sunsetColor !== null)
             setColor(material.sunsetColor, values.sunsetColor)
-          setNumber(material.opacity, values.opacity)
+          setNumber(material.opacity, values.opacity * deckShown)
           setNumber(material.drift, values.drift)
         }
       }

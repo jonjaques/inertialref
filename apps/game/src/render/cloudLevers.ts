@@ -373,15 +373,51 @@ export function cloudLeversHash(resolved: CloudLevers): string {
 }
 
 /**
- * Whether a body's cloud deck hides this frame: every deck under `deck:
- * 'hidden'`, which is how Earth's A/B prices the deck it replaces (§8.3),
- * and the served body's whenever the clouds are on, read off the last
- * frame's report — a frame late, which the volume hides.
+ * Meters over its datum under which the volume serves a body that wears an
+ * authored deck, unasked: Earth's ceiling. 343 km.
+ *
+ * The port's world is a tangent fit about one anchor, and our cover is baked
+ * over a window ±2,048 km of arc round it (`cloudsCover.ts`'s `COVER_HALF`,
+ * 0.454 of a cube coordinate, which is √2 times the arc). Under this height
+ * the eye's horizon is inside that window, so every cloud the eye can see is
+ * ours. Over it the volume draws past its window, and from the whole face it
+ * draws nothing at all, where the deck draws the planet's weather. The value
+ * is `R·(1/cos(θ) − 1)` at Earth's radius with θ the window's arc; the cover
+ * test holds it to the window.
  */
-export function deckYields(
+export const DECK_CEILING = 343_400
+
+/** The share of the ceiling at which the deck starts to come back. */
+const DECK_FADE_FROM = 0.8
+
+/**
+ * Whether the volume serves a body unasked at `height` meters over its
+ * datum: a body with no authored deck at any height, and one with a deck
+ * under the ceiling.
+ */
+export function servesUnasked(decked: boolean, height: number): boolean {
+  return !decked || height < DECK_CEILING
+}
+
+/**
+ * How much of a body's cloud deck draws this frame, 0 to 1: none under
+ * `deck: 'hidden'`, which is how Earth's A/B prices the deck it replaces
+ * (§8.3), and none on the body the clouds serve when a lever names it. On a
+ * body served unasked the deck comes back over the last fifth under the
+ * ceiling, so a climb out of the volume's reach fades the deck in under the
+ * volume's last frames, not at one frame. Read off the last frame's report,
+ * a frame late, which the volume hides.
+ */
+export function deckShare(
   levers: CloudLevers,
   served: string | null,
   address: string,
-): boolean {
-  return levers.deck === 'hidden' || (levers.on && served === address)
+  height: number,
+): number {
+  if (levers.deck === 'hidden') return 0
+  if (!levers.on || served !== address) return 1
+  if (levers.served === address) return 0
+  const from = DECK_CEILING * DECK_FADE_FROM
+  const t = Math.min(Math.max((height - from) / (DECK_CEILING - from), 0), 1)
+  return t * t * (3 - 2 * t)
 }

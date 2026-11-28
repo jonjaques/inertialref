@@ -17,6 +17,7 @@ import {
   cubeToSphere,
   sphereToCube,
 } from './cloudsCover.ts'
+import { DECK_CEILING } from './cloudLevers.ts'
 import {
   CLOUDS_ANCHOR_LONGITUDE,
   cloudsAnchor,
@@ -48,6 +49,17 @@ const turn = fc
 const texel = fc.integer({ min: 0, max: COVER_SIZE - 1 })
 
 describe('the cover window', () => {
+  it('holds the deck’s ceiling where the eye’s horizon meets the window’s edge', () => {
+    // Near the face's middle a cube coordinate is √2 times the arc.
+    const arc = COVER_HALF / Math.SQRT2
+    const ceiling = 6_378_137 * (1 / Math.cos(arc) - 1)
+    // The constant is rounded to the hundred meters.
+    expect(Math.abs(DECK_CEILING - ceiling)).toBeLessThan(100)
+    // From the ceiling the horizon stands the window's arc out.
+    const horizon = Math.acos(6_378_137 / (6_378_137 + DECK_CEILING))
+    expect(horizon).toBeCloseTo(arc, 4)
+  })
+
   it('inverts the port’s cube-sphere relaxation on the +X face', () => {
     fc.assert(
       fc.property(

@@ -2,7 +2,7 @@ import { getLogger, invariant } from '@inertialref/shared'
 import type { AtmosphereRecipe, RenderBody } from '@inertialref/rendering'
 import type { Body } from '@inertialref/universe'
 import type { BodyWeather } from '@inertialref/rendering'
-import { Quaternion as Q } from '@inertialref/spatial'
+import { Quaternion as Q, Vec } from '@inertialref/spatial'
 import {
   type CloudRenderReport,
   cloudReportIdle,
@@ -133,8 +133,12 @@ const LUMINANCE = new Vector3(0.2126, 0.7152, 0.0722)
 
 interface CloudsAssets {
   readonly textures: BakedCloudTextures
-  /** `cloudsServed`: whether a body is drawn with clouds unasked. */
-  readonly wet: (body: Body) => boolean
+  /**
+   * Whether a body is drawn with clouds unasked with the eye `height` meters
+   * over its datum: `cloudsServed`, and a body wearing a deck only under the
+   * ceiling (`servesUnasked`).
+   */
+  readonly wet: (body: Body, height: number) => boolean
   /** `cloudsAirParameters` at the aerosol's asymmetry: a body's recipe in takram's terms. */
   readonly air: CloudsAir
   /** The shadow the page's materials read, which the chain on screen fills. */
@@ -564,7 +568,18 @@ function build(
               inputs.camera.position,
               (candidate) => {
                 const record = inputs.record(candidate.address)
-                return record !== null && assets.wet(record)
+                return (
+                  record !== null &&
+                  assets.wet(
+                    record,
+                    Vec.distance(
+                      inputs.camera.position,
+                      candidate.placement.position,
+                    ) /
+                      candidate.placement.compression -
+                      candidate.trueRadius,
+                  )
+                )
               },
               inputs.levers.served,
             )
@@ -836,13 +851,13 @@ let page: Promise<Clouds> | null = null
  * settings, and `engine.cloudTunables` would forget the preset and every tunable
  * the page had written.
  *
- * `wet` is `cloudsServed`, `air` is `cloudsAirParameters` and `weatherOf` is
+ * `wet` is `cloudsServed` under the deck's ceiling, `air` is `cloudsAirParameters` and `weatherOf` is
  * `cloudsWeatherOf`, handed in and not imported: this chunk sharing the
  * weather's or the air's modules with the page re-partitions them, and the
  * page then loads one chunk more on every visit (`check-site-chunks.mjs`).
  */
 export function loadClouds(
-  wet: (body: Body) => boolean,
+  wet: CloudsAssets['wet'],
   air: CloudsAir,
   weatherOf: CloudsAssets['weatherOf'],
   preset: string | null = null,
@@ -856,7 +871,7 @@ export function loadClouds(
 }
 
 async function load(
-  wet: (body: Body) => boolean,
+  wet: CloudsAssets['wet'],
   air: CloudsAir,
   weatherOf: CloudsAssets['weatherOf'],
   preset: string | null,

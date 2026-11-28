@@ -62,8 +62,10 @@ const weatherOf = (regime: string): CloudWeather | null =>
  *
  * - A known regime on a clouds page: the volume on, the regime as its weather,
  *   and the picture's body forced when it is outside the served set
- *   (`cloudsServed`), which is how the volume draws at all over Earth, with
- *   its authored deck. Inside the set no force is needed, and none is written.
+ *   (`cloudsServed`), or wears a deck. The volume serves a decked body, Earth,
+ *   unasked only under the deck's ceiling (`servesUnasked`), and a picture's
+ *   weather is drawn at the picture's own height, the whole face's included.
+ *   A body in the set with no deck needs no force, and none is written.
  *   The renderer applies the request (`clouds.ts` draws it through the
  *   port's weather map).
  * - No clouds on the page, no WebGPU, or an unknown regime: the volume off
@@ -80,6 +82,8 @@ export function pictureWeatherLevers(
     readonly available: boolean
     readonly appliesWeather: boolean
     readonly served: boolean
+    /** Whether the body wears an authored deck, which the volume yields to over its ceiling. */
+    readonly decked?: boolean
     readonly address: string
     readonly byDefault?: boolean
   },
@@ -91,9 +95,9 @@ export function pictureWeatherLevers(
       outcome: 'none',
     }
   const requested = weatherOf(weather.regime)
-  // A saved picture can name an authored deck outside the wet-world set.
-  // Only an explicit renderer link may force the volume over that deck: an
-  // ordinary page keeps Earth's.
+  // A saved picture can name a body outside the wet-world set, a deck the
+  // air's tables already draw. Only an explicit renderer link may force the
+  // volume over it: an ordinary page keeps that body's own.
   if (
     !page.available ||
     requested === null ||
@@ -105,7 +109,7 @@ export function pictureWeatherLevers(
       ...found,
       on: true,
       weather: requested,
-      served: page.served ? null : page.address,
+      served: page.served && page.decked !== true ? null : page.address,
     },
     outcome: page.appliesWeather ? 'drawn' : 'renderer-default',
   }
@@ -222,6 +226,7 @@ export class PictureWeatherHold {
       available,
       appliesWeather: renderer?.appliesWeather === true,
       served: body !== null && cloudsServed(body),
+      decked: body !== null && body.appearance.clouds !== null,
       address,
       byDefault: this.#byDefault,
     })

@@ -24,9 +24,9 @@ import {
 } from './pictureWeather.ts'
 
 /*
- * A picture's weather against real records: Earth, wet and still wearing its
- * authored deck, and Earth's record with the deck taken away, which is what
- * the served set admits unasked.
+ * A picture's weather against real records: Earth, wet and wearing its
+ * authored deck, which a picture forces, and Earth's record with the deck
+ * taken away, which the volume serves unasked at any height.
  */
 
 const ROOT = rootSeed('inertialref')
@@ -234,9 +234,11 @@ describe('the hold', () => {
   it.each([true, false])(
     'decides a saved picture when its body loads (port ready: %s)',
     (ready) => {
-      for (const [address, draws] of [
-        [decklessAddress, true],
-        [EARTH, false],
+      // Earth wears its deck and is forced, so the picture's weather draws at
+      // the picture's height, over the deck's ceiling too.
+      for (const [address, served] of [
+        [decklessAddress, null],
+        [EARTH, EARTH],
       ] as const) {
         const page = engine(ready, null, false)
         page.loaded = false
@@ -250,8 +252,8 @@ describe('the hold', () => {
         expect(page.clouds).toMatchObject({ on: false, served: null })
         page.loaded = true
         hold.frame(page, true)
-        expect(page.clouds).toMatchObject({ on: draws, served: null })
-        expect(hold.outcome).toBe(draws ? 'renderer-default' : 'unavailable')
+        expect(page.clouds).toMatchObject({ on: true, served })
+        expect(hold.outcome).toBe('renderer-default')
         hold.frame(page, false)
         expect(page.clouds).toEqual({ ...DEFAULT_CLOUD_LEVERS, on: true })
       }
