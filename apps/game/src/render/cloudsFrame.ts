@@ -13,8 +13,9 @@ import type {
  * through one matrix, world to ECEF. Ours is a body of any radius about a
  * floating origin. This maps the one onto the other without touching the
  * port: a point of the body's datum, the anchor, stands on Earth's equator at
- * longitude 0, where ECEF's +X is up, +Y east and +Z north, and the eye
- * keeps its true height, heading and offset from that point.
+ * `CLOUDS_ANCHOR_LONGITUDE`, with up, east and north the ECEF axes turned
+ * there about Z, and the eye keeps its true height, heading and offset from
+ * that point.
  *
  * The anchor is fixed in the body's own axes, so the cloud field turns with
  * the ground and a camera that moves moves through it. It is a tangent-plane
@@ -32,6 +33,36 @@ import type {
 
 /** Meters: WGS84's equatorial radius, the ellipsoid the port ships. */
 export const WGS84_EQUATORIAL_RADIUS = 6_378_137
+
+/**
+ * Radians east of ECEF's +X the anchor stands at, on the equator: where the
+ * port's +X face has the cube coordinate (0.5, 0).
+ *
+ * The port finds a sample's weather by the cube-sphere coordinate of its
+ * point (`getCubeSphereUv`), whose east coordinate is the square root of a
+ * difference of two terms near 1.5. In float32 that difference is ε, and its
+ * root √ε, along the face's middle meridian: the coordinate snaps in steps of
+ * 3e-4, 1.4 km of weather at the port's repeat, on a north–south line. An
+ * anchor at the face's middle stood every eye on that line, and a cumulus
+ * over it stood with straight sides and a square corner at G1. At 0.5 the
+ * cover window round the anchor (`cloudsCover.ts`, ±0.454) stays clear of
+ * the middle meridian and of the face's edges, and the ellipsoid, the only
+ * other thing the port reads of the frame, is the same under a turn about Z.
+ */
+export const CLOUDS_ANCHOR_LONGITUDE = Math.atan2(
+  0.5 * Math.sqrt(0.5),
+  Math.sqrt(1 - 0.125),
+)
+
+const SPIN_COS = Math.cos(CLOUDS_ANCHOR_LONGITUDE)
+const SPIN_SIN = Math.sin(CLOUDS_ANCHOR_LONGITUDE)
+
+/** `v` turned about ECEF's Z by the anchor's longitude. */
+const spin = (v: Vec3): Vec3 => ({
+  x: SPIN_COS * v.x - SPIN_SIN * v.y,
+  y: SPIN_SIN * v.x + SPIN_COS * v.y,
+  z: v.z,
+})
 
 /** Meters along the ground past which a placement asks for a new anchor. */
 export const CLOUDS_ANCHOR_REACH = 20_000
@@ -114,28 +145,25 @@ export function cloudsPlacement(
     y: Vec.dot(offset, east),
     z: Vec.dot(offset, north),
   }
-  const row = (axis: Vec3, at: number): readonly number[] => [
-    axis.x,
-    axis.y,
-    axis.z,
-    at - Vec.dot(axis, eye),
-  ]
+  // The rows of the anchor's own frame, then turned to the anchor's longitude.
+  const local = [
+    [up.x, up.y, up.z, placed.x - Vec.dot(up, eye)],
+    [east.x, east.y, east.z, placed.y - Vec.dot(east, eye)],
+    [north.x, north.y, north.z, placed.z - Vec.dot(north, eye)],
+  ] as const
+  const turned = (k: number): Vec3 =>
+    spin({ x: local[0][k]!, y: local[1][k]!, z: local[2][k]! })
+  const columns = [turned(0), turned(1), turned(2), turned(3)]
+  const row = (axis: 'x' | 'y' | 'z'): readonly number[] =>
+    columns.map((column) => column[axis])
   return {
-    worldToEcef: [
-      ...row(up, placed.x),
-      ...row(east, placed.y),
-      ...row(north, placed.z),
-      0,
-      0,
-      0,
-      1,
-    ],
-    eye: placed,
-    sun: {
+    worldToEcef: [...row('x'), ...row('y'), ...row('z'), 0, 0, 0, 1],
+    eye: spin(placed),
+    sun: spin({
       x: Vec.dot(sun, up),
       y: Vec.dot(sun, east),
       z: Vec.dot(sun, north),
-    },
+    }),
     altitude: Vec.length(fixed) - body.trueRadius,
     drift: Math.hypot(placed.y, placed.z),
   }

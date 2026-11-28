@@ -7,7 +7,10 @@ import {
   type Vec3,
   Vec,
 } from '@inertialref/spatial'
+import { sphereToCube } from './cloudsCover.ts'
 import {
+  CLOUDS_ANCHOR_LONGITUDE,
+  type CloudsPlacement,
   cloudsAnchor,
   cloudsPlacement,
   cloudsSun,
@@ -22,6 +25,27 @@ function bodyAt(center: Vec3, orientation: Quat, radius: number): RenderBody {
     trueRadius: radius,
     placement: { position: center, compression: 1 },
   } as unknown as RenderBody
+}
+
+/** `v` turned back about ECEF's Z from the anchor's longitude: the anchor's own frame. */
+const unspin = (v: Vec3): Vec3 => {
+  const c = Math.cos(-CLOUDS_ANCHOR_LONGITUDE)
+  const s = Math.sin(-CLOUDS_ANCHOR_LONGITUDE)
+  return { x: c * v.x - s * v.y, y: s * v.x + c * v.y, z: v.z }
+}
+
+/** A placement in the anchor's own frame: up +X, east +Y, north +Z. */
+function local(placed: CloudsPlacement): CloudsPlacement {
+  const m = placed.worldToEcef
+  const column = (k: number) => unspin({ x: m[k]!, y: m[4 + k]!, z: m[8 + k]! })
+  const columns = [column(0), column(1), column(2), column(3)]
+  const row = (axis: 'x' | 'y' | 'z') => columns.map((one) => one[axis])
+  return {
+    ...placed,
+    worldToEcef: [...row('x'), ...row('y'), ...row('z'), 0, 0, 0, 1],
+    eye: unspin(placed.eye),
+    sun: unspin(placed.sun),
+  }
 }
 
 /** A row-major 4×4 on a point. */
@@ -63,11 +87,23 @@ const stance = fc
   })
 
 describe('cloudsPlacement', () => {
+  it('stands the anchor off the port’s face-middle meridian, at cube coordinate (0.5, 0)', () => {
+    fc.assert(
+      fc.property(stance, ({ body, eye, sun }) => {
+        const placed = cloudsPlacement(body, cloudsAnchor(body, eye), eye, sun)
+        const [a, b] = sphereToCube(placed.eye)
+        // The eye stands over the anchor to the float64 of a body's radius.
+        expect(a).toBeCloseTo(0.5, 6)
+        expect(b).toBeCloseTo(0, 6)
+      }),
+    )
+  })
+
   it('stands the eye over Earth’s equator at its own height, with up along +X', () => {
     fc.assert(
       fc.property(stance, ({ body, eye, up, height, sun }) => {
         const anchor = cloudsAnchor(body, eye)
-        const placed = cloudsPlacement(body, anchor, eye, sun)
+        const placed = local(cloudsPlacement(body, anchor, eye, sun))
         // A meter in 2e7 is float64's rounding through the body's radius.
         expect(placed.altitude).toBeCloseTo(height, 5)
         expect(placed.drift).toBeLessThan(1e-5)
@@ -104,12 +140,15 @@ describe('cloudsPlacement', () => {
   it('points +Z at the body’s pole and carries the sun’s height over the horizon', () => {
     fc.assert(
       fc.property(stance, ({ body, eye, up, sun }) => {
-        const placed = cloudsPlacement(body, cloudsAnchor(body, eye), eye, sun)
+        const placed = local(
+          cloudsPlacement(body, cloudsAnchor(body, eye), eye, sun),
+        )
         const pole = Q.rotate(body.orientation, { x: 0, y: 1, z: 0 })
         const toward = through(placed.worldToEcef, Vec.add(eye, pole))
         // The pole's own height over the horizon goes to +X, the rest to +Z.
         expect(toward.z - placed.eye.z).toBeGreaterThan(0)
-        expect(Math.abs(toward.y - placed.eye.y)).toBeLessThan(1e-9)
+        // Turned to the anchor's longitude and back, through 6.4e6 m: 1e-9.
+        expect(Math.abs(toward.y - placed.eye.y)).toBeLessThan(1e-8)
         expect(placed.sun.x).toBeCloseTo(Vec.dot(sun, up), 12)
         expect(Vec.length(placed.sun)).toBeCloseTo(1, 12)
       }),
@@ -123,7 +162,7 @@ describe('cloudsPlacement', () => {
         fc.double({ min: -5000, max: 5000, noNaN: true }),
         ({ body, eye, up, sun }, step) => {
           const anchor = cloudsAnchor(body, eye)
-          const first = cloudsPlacement(body, anchor, eye, sun)
+          const first = local(cloudsPlacement(body, anchor, eye, sun))
           // East in render axes, from the matrix's own second row.
           const east: Vec3 = {
             x: first.worldToEcef[4]!,
@@ -132,7 +171,7 @@ describe('cloudsPlacement', () => {
           }
           expect(Math.abs(Vec.dot(east, up))).toBeLessThan(1e-12)
           const moved = Vec.add(eye, Vec.scale(east, step))
-          const second = cloudsPlacement(body, anchor, moved, sun)
+          const second = local(cloudsPlacement(body, anchor, moved, sun))
           expect(second.eye.y - first.eye.y).toBeCloseTo(step, 5)
           expect(second.eye.z - first.eye.z).toBeCloseTo(0, 5)
           expect(second.drift).toBeCloseTo(Math.abs(step), 5)
