@@ -1,6 +1,5 @@
 import { getLogger, invariant } from '@inertialref/shared'
-import type { RenderBody } from '@inertialref/rendering'
-import { AEROSOL_ASYMMETRY } from '@inertialref/rendering'
+import type { AtmosphereRecipe, RenderBody } from '@inertialref/rendering'
 import type { Body } from '@inertialref/universe'
 import {
   type CloudRenderReport,
@@ -59,11 +58,7 @@ import { cloudsMaterial } from './cloudsMaterial.ts'
 import { cloudsTargetBytes } from './cloudsTargets.ts'
 import { sceneFarDepth } from './sceneDepth.ts'
 import { createCloudsAtmosphere } from './cloudsAtmosphere.ts'
-import {
-  type CloudsAirParameters,
-  cloudsAirKey,
-  cloudsAirParameters,
-} from './cloudsAir.ts'
+import type { CloudsAirParameters } from './cloudsAir.ts'
 import { CloudRadianceMeter } from './cloudRadiance.ts'
 import { CloudsDepth } from './cloudsDepth.ts'
 import {
@@ -132,7 +127,18 @@ interface CloudsAssets {
   readonly textures: BakedCloudTextures
   /** `cloudsServed`: whether a body is drawn with clouds unasked. */
   readonly wet: (body: Body) => boolean
+  /** `cloudsAirParameters` at the aerosol's asymmetry: a body's recipe in takram's terms. */
+  readonly air: CloudsAir
 }
+
+/** One string per distinct air: two bodies that share it share a rig. */
+const airKey = (air: CloudsAirParameters): string => JSON.stringify(air)
+
+/** What a body's recipe and datum radius are in takram's atmosphere. */
+export type CloudsAir = (
+  recipe: AtmosphereRecipe,
+  radius: number,
+) => CloudsAirParameters
 
 interface TableEvents {
   addEventListener(type: 'update', listener: () => void): void
@@ -253,7 +259,7 @@ function createFront(): CloudFrontHandle {
  * an air is a rig, and another air is another rig.
  */
 interface Rig {
-  /** `cloudsAirKey`, or null for takram's own Earth. */
+  /** `airKey`, or null for takram's own Earth. */
   readonly key: string | null
   readonly atmosphere: AtmosphereContext
   readonly pass: CloudsPassNode
@@ -336,7 +342,7 @@ function build(
     material.vertexNode = vec4(positionGeometry.xy, sceneFarDepth, 1)
 
     const rig: Rig = {
-      key: air === null ? null : cloudsAirKey(air),
+      key: air === null ? null : airKey(air),
       atmosphere,
       pass,
       context,
@@ -530,12 +536,8 @@ function build(
       const air =
         scattering === null
           ? null
-          : cloudsAirParameters(
-              scattering.recipe,
-              body.trueRadius,
-              AEROSOL_ASYMMETRY,
-            )
-      if ((air === null ? null : cloudsAirKey(air)) !== rig.key) {
+          : assets.air(scattering.recipe, body.trueRadius)
+      if ((air === null ? null : airKey(air)) !== rig.key) {
         swapRig(air)
         anchor = null
       }
@@ -709,15 +711,17 @@ let page: Promise<Clouds> | null = null
  * settings, and `engine.cloudTunables` would forget the preset and every tunable
  * the page had written.
  *
- * `wet` is `cloudsServed`, handed in and not imported: this chunk sharing
- * the weather's modules with the page re-partitions them, and the page then
- * loads one chunk more on every visit (`check-site-chunks.mjs`).
+ * `wet` is `cloudsServed` and `air` is `cloudsAirParameters`, handed in and
+ * not imported: this chunk sharing the weather's or the air's modules with
+ * the page re-partitions them, and the page then loads one chunk more on
+ * every visit (`check-site-chunks.mjs`).
  */
 export function loadClouds(
   wet: (body: Body) => boolean,
+  air: CloudsAir,
   preset: string | null = null,
 ): Promise<Clouds> {
-  page ??= load(wet, preset).catch((cause: unknown) => {
+  page ??= load(wet, air, preset).catch((cause: unknown) => {
     // A load that failed is nobody's to keep: the next canvas asks again.
     page = null
     throw cause
@@ -727,6 +731,7 @@ export function loadClouds(
 
 async function load(
   wet: (body: Body) => boolean,
+  air: CloudsAir,
   preset: string | null,
 ): Promise<Clouds> {
   const textures = await loadBakedCloudTextures({
@@ -736,7 +741,7 @@ async function load(
     turbulence: turbulenceUrl,
   })
   const settings = createCloudsSettings(preset)
-  const assets: CloudsAssets = { textures, wet }
+  const assets: CloudsAssets = { textures, wet, air }
   return {
     factory: Object.assign(
       (deps: CloudSystemDeps) => build(deps, assets, settings),

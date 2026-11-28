@@ -146,11 +146,6 @@ export function cloudsAirParameters(
   }
 }
 
-/** One string per distinct air: two bodies that share it share a chain. */
-export function cloudsAirKey(parameters: CloudsAirParameters): string {
-  return JSON.stringify(parameters)
-}
-
 /** takram's density at `height` meters through `profile`, as its shader evaluates it. */
 export function cloudsAirDensity(
   profile: CloudsAirProfile,

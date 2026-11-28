@@ -10,7 +10,6 @@ import {
   CLOUDS_AIR_BOTTOM,
   type CloudsAirProfile,
   cloudsAirDensity,
-  cloudsAirKey,
   cloudsAirParameters,
 } from './cloudsAir.ts'
 
@@ -137,22 +136,5 @@ describe('cloudsAirParameters', () => {
     const ozone = air.absorptionExtinction.reduce((a, b) => a + b, 0)
     expect(ozone / takramOzonePeak).toBeGreaterThan(0.3)
     expect(ozone / takramOzonePeak).toBeLessThan(3)
-  })
-
-  it('keys two bodies of one air alike and two airs apart', () => {
-    const recipe = atmosphereRecipe(EARTH_HAZE, EARTH_TOP, EARTH_HEIGHTS)
-    const a = cloudsAirParameters(recipe, EARTH_RADIUS, AEROSOL_ASYMMETRY)
-    const b = cloudsAirParameters(recipe, EARTH_RADIUS, AEROSOL_ASYMMETRY)
-    const red = cloudsAirParameters(
-      atmosphereRecipe(
-        { ...EARTH_HAZE, color: { r: 0.9, g: 0.3, b: 0.2 } },
-        EARTH_TOP,
-        EARTH_HEIGHTS,
-      ),
-      EARTH_RADIUS,
-      AEROSOL_ASYMMETRY,
-    )
-    expect(cloudsAirKey(a)).toBe(cloudsAirKey(b))
-    expect(cloudsAirKey(red)).not.toBe(cloudsAirKey(a))
   })
 })
