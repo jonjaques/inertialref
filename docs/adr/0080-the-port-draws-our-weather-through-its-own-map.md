@@ -74,6 +74,11 @@ port exposes the seam it reads through.
   about ECEF's Z to stand the anchor at the face's cube coordinate (0.5, 0),
   and the cover window spans 0.046 to 0.954, clear of the meridian and of the
   face's edges.
+- **The author's settings stand.** A lane's height or base, or the map's
+  offset or velocity, that the author holds (an override, or a cloud type's
+  layers) is left as set, and the read takes the offset the march will add.
+  The port swizzles the read by each layer's channel, so each channel carries
+  the lane that names it, read from that channel of the map.
 - **The port applies the picture's weather**, and an ordinary page keeps
   Earth's deck under a picture with weather whatever the renderer applies.
 
