@@ -35,7 +35,7 @@ import { parseArgs, promisify } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 import { verticalFov } from '../../packages/rendering/src/index.ts'
-import { armsOfCast, castName, CASTS } from './descent.mjs'
+import { armsOfCast, castName, CASTS, HELD } from './descent.mjs'
 
 const run = promisify(execFile)
 
@@ -504,9 +504,10 @@ export function mediaRows(record, sheets, pairs) {
 }
 
 /**
- * The casts a record holds: the table's, in its order, then any the table no
- * longer names, read from what the record saved of them, so a record taken
- * before a cast was retired still builds its sheet and its clip pair.
+ * The casts a record holds: the table's, in its order, then any neither the
+ * table nor the held runs name, read from what the record saved of them, so a
+ * record taken before a cast was retired still builds its sheet and its clip
+ * pair.
  */
 export function castsOf(record) {
   const saved = [...(record.casts ?? []), ...(record.refused ?? [])]
@@ -515,7 +516,9 @@ export function castsOf(record) {
   const retired = []
   for (const one of saved) {
     if (one.id === undefined || one.speed === undefined) continue
-    if ([...CASTS, ...retired].some((cast) => same(cast, one))) continue
+    // A held run is a noise floor's reference, which no sheet compares.
+    if ([...CASTS, ...HELD, ...retired].some((cast) => same(cast, one)))
+      continue
     const control =
       saved.find((other) => same(other, one) && other.control)?.control ?? null
     const own = castName(one, false)

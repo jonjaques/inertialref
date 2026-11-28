@@ -1643,6 +1643,19 @@ describe('the sheets', () => {
           atSixty: false,
           clip: null,
         },
+        // A held run, the detector's noise floor: on alone, and no sheet.
+        {
+          ...take,
+          rate,
+          name: 'weather-g6-descent-held-on',
+          id: 'weather-g6-descent',
+          speed: 'held',
+          clouds: true,
+          frames: 3,
+          hz: 42.57,
+          atSixty: false,
+          clip: null,
+        },
       ]
       for (const one of casts) {
         await mkdir(path.join(dir, one.name))
@@ -1664,6 +1677,7 @@ describe('the sheets', () => {
       expect(sheets).toHaveLength(4)
       expect(sheets[2]).toMatchObject({ speed: 'climate' })
       expect(sheets[3]).toMatchObject({ speed: 'injected' })
+      expect(sheets.some((one) => one.speed === 'held')).toBe(false)
       expect(sheets[1]).toMatchObject({
         id: 'weather-g6-descent',
         speed: 'slow',
