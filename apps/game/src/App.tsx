@@ -14,7 +14,7 @@ import type { StarCatalog } from '@inertialref/universe'
 import { AEROSOL_ASYMMETRY, cloudsServed } from '@inertialref/rendering'
 import { cloudsAirParameters } from './render/cloudsAir.ts'
 import { cloudsWeatherOf } from './render/cloudsClimate.ts'
-import { servesUnasked } from './render/cloudLevers.ts'
+import { volumeShare } from './render/cloudLevers.ts'
 import { BUILD_ID, SERVED_TREE } from './build.ts'
 import { DEFAULT_FOV_DEG, GameEngine } from './engine/GameEngine.ts'
 import type { HudCommands, HudRenderState } from './hud/controls.ts'
@@ -117,8 +117,9 @@ let singleton: GameEngine | null = null
 
 /**
  * The cloud chunk, its own `import()` so the page loads none of it until a
- * canvas asks. `cloudsServed` under the deck's ceiling, the air's mapping and
- * the weather's are handed
+ * canvas asks. The volume's share of a body (`cloudsServed`, then
+ * `volumeShare` under the deck's ceiling), the air's mapping and the weather's
+ * are handed
  * in rather than imported by the takram chunk, which would re-partition the
  * page's chunks.
  */
@@ -127,8 +128,9 @@ const CLOUD_LOADERS: CloudsLoaders = {
     import('./render/clouds.ts').then((chunk) =>
       chunk.loadClouds(
         (body, height) =>
-          cloudsServed(body) &&
-          servesUnasked(body.appearance.clouds !== null, height),
+          cloudsServed(body)
+            ? volumeShare(body.appearance.clouds !== null, height)
+            : 0,
         (recipe, radius) =>
           cloudsAirParameters(recipe, radius, AEROSOL_ASYMMETRY),
         cloudsWeatherOf,

@@ -39,7 +39,7 @@ marked as one.
 - **The port is the WebGPU volume.** A saved off switch disables it. A link
   can select the port (`?clouds=1`), its quality, or the deck alone
   (`?clouds=0`).
-  On Earth the volume draws under the deck's ceiling, 343 km, and the
+  On Earth the volume draws under the deck's ceiling, 316 km, and the
   textured deck draws over it
   ([ADR-0082](../../docs/adr/0082-earths-clouds-are-the-volumes-under-the-decks-ceiling.md)). [ADR-0076](../../docs/adr/0076-the-webgpu-cloud-renderer-is-takrams-port.md)
 - **The adapter supplies the frame, depth, settings and composite.** `render/clouds.ts` builds the

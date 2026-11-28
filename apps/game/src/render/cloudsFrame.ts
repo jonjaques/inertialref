@@ -169,6 +169,24 @@ export function cloudsPlacement(
   }
 }
 
+/**
+ * What a frame composites of the body it serves: the composite's strength,
+ * and the body a deck yields to. Nothing while the air's tables are still
+ * baking, so a deck stays whole until the volume over it draws; then the
+ * whole layer when a lever names the body, and the volume's share of it
+ * otherwise (`volumeShare`, handed in), which fades a decked body out by its
+ * ceiling.
+ */
+export function cloudsComposite(
+  address: string,
+  ready: boolean,
+  forced: boolean,
+  share: number,
+): { readonly shown: number; readonly composited: string | null } {
+  if (!ready) return { shown: 0, composited: null }
+  return { shown: forced ? 1 : share, composited: address }
+}
+
 /* ------------------------------------------------------------------------- */
 /* The body and its sun                                                       */
 /* ------------------------------------------------------------------------- */

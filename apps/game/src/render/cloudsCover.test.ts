@@ -20,6 +20,7 @@ import {
 import { DECK_CEILING } from './cloudLevers.ts'
 import {
   CLOUDS_ANCHOR_LONGITUDE,
+  CLOUDS_ANCHOR_REACH,
   cloudsAnchor,
   cloudsPlacement,
 } from './cloudsFrame.ts'
@@ -49,15 +50,36 @@ const turn = fc
 const texel = fc.integer({ min: 0, max: COVER_SIZE - 1 })
 
 describe('the cover window', () => {
-  it('holds the deck’s ceiling where the eye’s horizon meets the window’s edge', () => {
-    // Near the face's middle a cube coordinate is √2 times the arc.
-    const arc = COVER_HALF / Math.SQRT2
-    const ceiling = 6_378_137 * (1 / Math.cos(arc) - 1)
-    // The constant is rounded to the hundred meters.
-    expect(Math.abs(DECK_CEILING - ceiling)).toBeLessThan(100)
-    // From the ceiling the horizon stands the window's arc out.
-    const horizon = Math.acos(6_378_137 / (6_378_137 + DECK_CEILING))
-    expect(horizon).toBeCloseTo(arc, 4)
+  it('holds the deck’s ceiling where the ground’s horizon meets the window’s nearest edge, the anchor’s reach behind', () => {
+    // The window's boundary walked in the port's own mapping, not the
+    // face-middle approximation: the arc to its nearest point.
+    const anchor = cubeToSphere(COVER_CENTER, 0)
+    let nearest = Infinity
+    const steps = 4_000
+    for (let i = 0; i <= steps; i++) {
+      const t = -1 + (2 * i) / steps
+      for (const [a, b] of [
+        [COVER_CENTER + COVER_HALF * t, COVER_HALF],
+        [COVER_CENTER + COVER_HALF * t, -COVER_HALF],
+        [COVER_CENTER - COVER_HALF, COVER_HALF * t],
+        [COVER_CENTER + COVER_HALF, COVER_HALF * t],
+      ] as const) {
+        const edge = cubeToSphere(a, b)
+        nearest = Math.min(
+          nearest,
+          Math.acos(Math.min(Vec.dot(anchor, edge), 1)),
+        )
+      }
+    }
+    const R = 6_378_137
+    // 1,989 km of arc, less the 20 km the anchor may stand behind the eye.
+    expect(nearest * R).toBeGreaterThan(1_988_000)
+    expect(nearest * R).toBeLessThan(1_990_000)
+    const arc = nearest - CLOUDS_ANCHOR_REACH / R
+    const ceiling = R * (1 / Math.cos(arc) - 1)
+    // At or under it, by the hundred meters the constant is rounded down to.
+    expect(DECK_CEILING).toBeLessThanOrEqual(ceiling)
+    expect(ceiling - DECK_CEILING).toBeLessThan(100)
   })
 
   it('inverts the port’s cube-sphere relaxation on the +X face', () => {

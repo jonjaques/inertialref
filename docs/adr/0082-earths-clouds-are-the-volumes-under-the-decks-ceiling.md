@@ -20,7 +20,7 @@ decided that Earth goes over to the volume.
 The volume cannot take the deck's place at every height. The port's world is
 a tangent fit about one anchor under the eye (`cloudsFrame.ts`), and our
 cover is baked over a window of ±0.454 of a cube coordinate round it
-(`cloudsCover.ts`), which is ±2,048 km of arc. On the rig, at 1440 × 900 on
+(`cloudsCover.ts`), whose nearest edge is 1,989 km of arc away. On the rig, at 1440 × 900 on
 the dev build, under `overcast` over the Atlantic:
 
 | Eye over the datum | Share of the trace's texels holding cloud |
@@ -37,36 +37,44 @@ At 400 km, E1's height, it holds.
 ## Decision
 
 **The served set is every wet world. The volume serves a body that wears a
-deck unasked only while the eye is under the deck's ceiling, 343 km over its
-datum, and the deck fades in over the last fifth under it. A picture still
-names a decked body, so the picture's weather draws at the picture's own
-height.**
+deck unasked only while the eye is under the deck's ceiling, 316 km over its
+datum, and over the last fifth under it the volume fades out as the deck
+fades in. A picture still names a decked body, so the picture's weather
+draws whole at the picture's own height.**
 
-- **The ceiling is where the eye's horizon meets the cover window's edge.**
-  From height `h` the horizon stands `acos(R/(R + h))` of arc out, so the
-  window's arc θ gives `h = R·(1/cos θ − 1)`, 343,400 m at WGS84's equatorial
-  radius (`DECK_CEILING` in `render/cloudLevers.ts`). Under it every cloud
-  the eye can see is baked from our climate. `cloudsCover.test.ts` holds the
-  constant to the window, so a wider window moves the ceiling with it.
-- **The volume picks a decked body under the ceiling alone.** The chain's
-  pick of the served body takes the predicate `servesUnasked(decked, height)`
-  beside `cloudsServed`, with the height the eye's true height over the
-  body's datum. Over the ceiling a decked body is not a candidate, and the
-  volume serves another wet body or none.
-- **The deck yields by a share, not a switch.** `deckShare` is 0 under
-  `deck: 'hidden'` and on a body a lever names, 1 on a body the volume does
-  not serve, and on a body served unasked a smoothstep from 0 at 80% of the
-  ceiling to 1 at it. The share scales the deck's opacity and the shadow its
-  map casts on the sphere, so a climb crossfades the deck in under the
-  volume's last frames.
+- **The ceiling is where the ground's horizon meets the cover window's
+  nearest edge.** From height `h` the horizon stands `acos(R/(R + h))` of arc
+  out. The window's boundary, walked in the port's cube-sphere mapping, is
+  1,989 km of arc from the anchor at its nearest, and the anchor stands up to
+  20 km behind the eye before it is taken again (`CLOUDS_ANCHOR_REACH`). The
+  arc θ that leaves gives `h = R·(1/cos θ − 1)`, 316,449 m at WGS84's
+  equatorial radius, and `DECK_CEILING` in `render/cloudLevers.ts` is
+  316,400. `cloudsCover.test.ts` walks the boundary and holds the constant at
+  or under it. A cloud top stands over the horizon, so the farthest clouds the
+  eye sees, under 400 km past it at 12 km up, read the edge's cover clamped:
+  a continuation of the window's last row, not our climate.
+- **The volume and the deck cross over one band.** `volumeShare` is 1 on a
+  body with no deck, and on a decked one falls by a smoothstep from 1 at 80%
+  of the ceiling to 0 at it; `deckShare` on a body served unasked is its
+  complement. The chain writes the volume's share into its composite, which
+  scales the layer's premultiplied light and opacity, and the deck's scales
+  the deck's opacity and the shadow its map casts on the sphere. A body
+  whose share is 0 is not a candidate, so the chain stops serving Earth
+  exactly where its clouds have faded out.
+- **A deck yields to clouds that composited.** What the deck reads is the
+  body whose clouds the last frame composited, not the body it served: a
+  chain whose air's tables are still baking composites nothing, and the deck
+  stays whole until the volume over it draws (`cloudsComposite`). The read is
+  a frame late, so a descent onto Earth from over the ceiling draws both for
+  one frame.
 - **A picture forces a decked body.** The hold writes the picture's address
   into `served` when the body is outside the set or wears a deck, so E1 at
   400 km and E3's whole face keep the volume and report their weather.
 - **A canvas with no cloud renderer keeps every deck.** The WebGL fallback
   never serves, so its share is 1 everywhere.
-- **The ceiling reaches the clouds chunk through `wet`.** `App` hands the
-  lazy chunk `cloudsServed` and `servesUnasked` folded into one predicate of
-  a body and a height. Imported by the chunk, `cloudLevers.ts` would be a
+- **The share reaches the clouds chunk as an argument.** `App` hands the
+  lazy chunk `cloudsServed` and `volumeShare` folded into one function of a
+  body and a height. Imported by the chunk, `cloudLevers.ts` would be a
   module the page and the chunk share, and the page's chunks re-partition.
 
 ## Alternatives considered
@@ -83,7 +91,8 @@ orbit that is two weathers on one planet, the deck's photograph between the
 climate's clouds.
 
 **A hard switch at the ceiling.** One frame of a climb would trade the
-volume's clouds for the deck's. The fade costs one smoothstep.
+volume's clouds for the deck's. The crossfade costs one smoothstep and a
+uniform the composite already has.
 
 **Making the volume draw the whole face.** It needs a cover over the whole
 disk and a frame that is not a tangent fit about one anchor. That is the
@@ -91,9 +100,10 @@ port's world, not a setting, and it is not sized.
 
 ## Consequences
 
-On the rig, an unasked stance over the Atlantic under the climate: the volume
-serves Earth at 2, 250, 300 and 330 km, the deck fades in from 275 km, and
-at 1,000 km the volume serves nothing and the deck draws alone.
+On the rig, an unasked stance over the Atlantic under the climate, looking
+35° down: the volume serves Earth at 2, 240, 270, 285 and 300 km, thinning
+from 270 km as the deck comes up under it, and at 330 and 1,000 km the
+volume serves nothing and the deck draws alone.
 
 - **E3's whole face is still blank under a picture.** The picture forces the
   volume, and the volume draws nothing from there. The capture refuses a
@@ -108,7 +118,7 @@ at 1,000 km the volume serves nothing and the deck draws alone.
   It crosses by altitude, where the plan crosses two representations by
   pixel footprint so that a zoom and a descent meet one band, and the far
   picture is the photograph, not a picture made from the field the near one
-  reads. Between 275 and 343 km the climate's clouds give way to another
+  reads. Between 253 and 316 km the climate's clouds give way to another
   weather, and a long lens from over the ceiling shows the deck at a
   footprint the volume would draw. Both rules hold of a far representation
   baked from our climate; until one is built, the deck is the only cloud the

@@ -459,7 +459,7 @@ far atlas of ADR-0064 stays for orbit. Either way two things hold:
   direction's third continuity item.
 
 Earth's deck mesh, its map and the 0.4% lift draw over the deck's ceiling,
-343 km, where the volume's cover window no longer reaches the horizon, and
+316 km, where the volume's cover window no longer reaches the horizon, and
 the volume under it
 ([ADR-0082](../../docs/adr/0082-earths-clouds-are-the-volumes-under-the-decks-ceiling.md)).
 That handover is by altitude and to a photograph, against both rules above;

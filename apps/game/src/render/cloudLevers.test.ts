@@ -27,7 +27,7 @@ import {
   CLOUD_MAX_STEPS_COUNTED,
   isCloudLevers,
   resolveCloudLevers,
-  servesUnasked,
+  volumeShare,
 } from './cloudLevers.ts'
 
 /** The levers a history texel's meaning depends on (§3.4). */
@@ -348,11 +348,16 @@ describe('the deck and the volume', () => {
   const on = { ...DEFAULT_CLOUD_LEVERS, on: true }
   const height = fc.double({ min: 0, max: 1e9, noNaN: true })
 
-  it('serves a decked body unasked under the ceiling alone, and a bare one at any height', () => {
+  it('draws a bare body whole at any height, and a decked one out by its ceiling', () => {
     fc.assert(
       fc.property(height, (h) => {
-        expect(servesUnasked(false, h)).toBe(true)
-        expect(servesUnasked(true, h)).toBe(h < DECK_CEILING)
+        expect(volumeShare(false, h)).toBe(1)
+        const share = volumeShare(true, h)
+        expect(share).toBeGreaterThanOrEqual(0)
+        expect(share).toBeLessThanOrEqual(1)
+        // Served at all exactly under the ceiling: the chain drops the body
+        // where the volume has already faded to nothing.
+        expect(share > 0).toBe(h < DECK_CEILING)
       }),
     )
   })
@@ -375,18 +380,26 @@ describe('the deck and the volume', () => {
     )
   })
 
-  it('fades it in over the last fifth under the ceiling, rising with height and whole at it', () => {
-    expect(deckShare(on, EARTH, EARTH, 0)).toBe(0)
-    expect(deckShare(on, EARTH, EARTH, DECK_CEILING * 0.8)).toBe(0)
+  it('crosses the deck and the volume over the last fifth under the ceiling, one the other’s complement', () => {
+    const at = (share: number) => DECK_CEILING * share
+    expect(deckShare(on, EARTH, EARTH, at(0.8))).toBe(0)
+    expect(volumeShare(true, at(0.8))).toBe(1)
+    // The band's middle is half and half: not a switch at either end.
+    expect(deckShare(on, EARTH, EARTH, at(0.9))).toBeCloseTo(0.5, 12)
+    expect(deckShare(on, EARTH, EARTH, at(0.85))).toBeCloseTo(0.15625, 12)
     expect(deckShare(on, EARTH, EARTH, DECK_CEILING)).toBe(1)
+    expect(volumeShare(true, DECK_CEILING)).toBe(0)
     fc.assert(
-      fc.property(height, height, (a, b) => {
-        const [low, high] = a < b ? [a, b] : [b, a]
-        const s = deckShare(on, EARTH, EARTH, low)
-        expect(s).toBeGreaterThanOrEqual(0)
-        expect(s).toBeLessThanOrEqual(1)
-        expect(deckShare(on, EARTH, EARTH, high)).toBeGreaterThanOrEqual(s)
-      }),
+      fc.property(
+        fc.double({ min: 0, max: 2 * DECK_CEILING, noNaN: true }),
+        fc.double({ min: 0, max: 2 * DECK_CEILING, noNaN: true }),
+        (a, b) => {
+          const [low, high] = a < b ? [a, b] : [b, a]
+          const deck = deckShare(on, EARTH, EARTH, low)
+          expect(deck + volumeShare(true, low)).toBeCloseTo(1, 12)
+          expect(deckShare(on, EARTH, EARTH, high)).toBeGreaterThanOrEqual(deck)
+        },
+      ),
     )
   })
 })

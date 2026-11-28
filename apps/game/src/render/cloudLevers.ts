@@ -374,39 +374,54 @@ export function cloudLeversHash(resolved: CloudLevers): string {
 
 /**
  * Meters over its datum under which the volume serves a body that wears an
- * authored deck, unasked: Earth's ceiling. 343 km.
+ * authored deck, unasked: Earth's ceiling. 316 km.
  *
  * The port's world is a tangent fit about one anchor, and our cover is baked
- * over a window ±2,048 km of arc round it (`cloudsCover.ts`'s `COVER_HALF`,
- * 0.454 of a cube coordinate, which is √2 times the arc). Under this height
- * the eye's horizon is inside that window, so every cloud the eye can see is
- * ours. Over it the volume draws past its window, and from the whole face it
- * draws nothing at all, where the deck draws the planet's weather. The value
- * is `R·(1/cos(θ) − 1)` at Earth's radius with θ the window's arc; the cover
- * test holds it to the window.
+ * over a window of ±0.454 of a cube coordinate round it (`cloudsCover.ts`).
+ * The window's nearest edge is 1,989 km of arc from the anchor, and the anchor
+ * stands up to `CLOUDS_ANCHOR_REACH`, 20 km, behind the eye before it is taken
+ * again. Under this height the ground's horizon is inside what is left,
+ * `R·(1/cos θ − 1)` with θ that arc, and the cover test holds the constant
+ * there. A cloud top stands over the horizon, so the farthest clouds the eye
+ * sees, under 400 km past it at 12 km up, read the window's edge clamped.
+ * Over the ceiling the volume draws past its window, and from the whole face
+ * it draws nothing at all, where the deck draws the planet's weather.
  */
-export const DECK_CEILING = 343_400
+export const DECK_CEILING = 316_400
 
 /** The share of the ceiling at which the deck starts to come back. */
 const DECK_FADE_FROM = 0.8
 
 /**
- * Whether the volume serves a body unasked at `height` meters over its
- * datum: a body with no authored deck at any height, and one with a deck
- * under the ceiling.
+ * The deck's share of a decked body's sky at `height` meters over its datum:
+ * 0 under four fifths of the ceiling, 1 from the ceiling up, a smoothstep
+ * between.
  */
-export function servesUnasked(decked: boolean, height: number): boolean {
-  return !decked || height < DECK_CEILING
+function handover(height: number): number {
+  const from = DECK_CEILING * DECK_FADE_FROM
+  const t = Math.min(Math.max((height - from) / (DECK_CEILING - from), 0), 1)
+  return t * t * (3 - 2 * t)
+}
+
+/**
+ * How strongly the volume draws a body unasked with the eye `height` meters
+ * over its datum, 0 to 1, where 0 is not served: a body with no authored deck
+ * whole at any height, and one with a deck by the complement of the deck's
+ * handover, so the volume and the deck cross over one band and the volume is
+ * gone by the ceiling, where the chain stops serving it.
+ */
+export function volumeShare(decked: boolean, height: number): number {
+  return decked ? 1 - handover(height) : 1
 }
 
 /**
  * How much of a body's cloud deck draws this frame, 0 to 1: none under
  * `deck: 'hidden'`, which is how Earth's A/B prices the deck it replaces
- * (§8.3), and none on the body the clouds serve when a lever names it. On a
- * body served unasked the deck comes back over the last fifth under the
- * ceiling, so a climb out of the volume's reach fades the deck in under the
- * volume's last frames, not at one frame. Read off the last frame's report,
- * a frame late, which the volume hides.
+ * (§8.3), and none on the body the clouds served when a lever names it. On a
+ * body served unasked the deck takes the handover's share, the volume's
+ * complement. `served` is the body whose clouds the last frame composited,
+ * a frame late, so a chain whose tables are still baking leaves every deck
+ * whole.
  */
 export function deckShare(
   levers: CloudLevers,
@@ -417,7 +432,5 @@ export function deckShare(
   if (levers.deck === 'hidden') return 0
   if (!levers.on || served !== address) return 1
   if (levers.served === address) return 0
-  const from = DECK_CEILING * DECK_FADE_FROM
-  const t = Math.min(Math.max((height - from) / (DECK_CEILING - from), 0), 1)
-  return t * t * (3 - 2 * t)
+  return handover(height)
 }

@@ -925,8 +925,8 @@ experimental switches, the settings table the picture's panel writes.
 
 **The volume serves a wet world unasked, and no other.** Earth wears a deck,
 so the volume serves it unasked only while the eye is under the deck's
-ceiling, 343 km over its datum, and the deck fades back in over the last
-fifth under it. Over the ceiling `on` alone draws the deck: name Earth,
+ceiling, 316 km over its datum, and over the last fifth under it the
+volume fades out as the deck fades back in. Over the ceiling `on` alone draws the deck: name Earth,
 `served: 'g:milky-way/s:SOL/b:2'`, to draw the volume at any height, with the
 deck hidden. [Earth on the volume](../adr/0082-earths-clouds-are-the-volumes-under-the-decks-ceiling.md).
 
