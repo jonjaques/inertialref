@@ -1,0 +1,59 @@
+diff --git a/build/shared.js b/build/shared.js
+index 9167f9597a02459a3fdf057e10627a021dd3f0fa..c290035aca667c5b4885566999cf8944641a8d7d 100644
+--- a/build/shared.js
++++ b/build/shared.js
+@@ -3204,6 +3204,18 @@ class os {
+     const s = !this._enabled;
+     this._enabled = e, this._graphVersion++, s && e && this.resetHistory();
+   }
++  // inertialref: a consumer's weather read, in place of the plain one. The
++  // seam is upstream's (`sampleWeather`'s `weatherSampler`), which only the
++  // evolving-weather option fills. A function of the weather texture node,
++  // answering a `WeatherSampler`; null leaves the graph as shipped. Graph
++  // shape, so a change rebuilds.
++  _weatherSampler = null;
++  get weatherSampler() {
++    return this._weatherSampler;
++  }
++  set weatherSampler(e) {
++    this._weatherSampler !== e && (this._weatherSampler = e, this._graphVersion++);
++  }
+   // Cite: CloudsMaterial.ts:273–284 (derived from renderer at render time)
+   _logarithmicDepthBuffer = !1;
+   /**
+@@ -5874,7 +5886,7 @@ function Eh(t, e, s, a, n, o) {
+     t.cloudLayers.localWeatherChannels,
+     !1,
+     t.cloudLayers.structure,
+-    n.weatherEvolution.build(t, a.localWeatherTexture),
++    t.weatherSampler?.(a.localWeatherTexture) ?? n.weatherEvolution.build(t, a.localWeatherTexture),
+     n.convectiveDeps(t, s, a),
+     r
+   ), u = o?.sampleMedia ?? no(
+@@ -7618,7 +7630,7 @@ function Pd(t, e, s, a, n, o) {
+   const r = fo(
+     t,
+     a
+-  ), i = o.weatherEvolution.build(t, a.localWeatherTexture), l = !t.cloudLayers.castsShadow && t.cloudLayers.structure.weatherExponentOne && i == null, u = ao(
++  ), i = t.weatherSampler?.(a.localWeatherTexture) ?? o.weatherEvolution.build(t, a.localWeatherTexture), l = !t.cloudLayers.castsShadow && t.cloudLayers.structure.weatherExponentOne && i == null, u = ao(
+     a.localWeatherTexture,
+     a.localWeatherRepeat,
+     a.localWeatherOffset,
+diff --git a/types/CloudsContext.d.ts b/types/CloudsContext.d.ts
+index 67f4fa954b3e8c45135337ab2f71dc9c8cd59dcc..db3fcdd8a8ef077777394dae25b301e8003267ff 100644
+--- a/types/CloudsContext.d.ts
++++ b/types/CloudsContext.d.ts
+@@ -349,6 +349,13 @@ export declare class CloudsContext implements QualityPresetTarget {
+      */
+     get enabled(): boolean;
+     set enabled(v: boolean);
++    /**
++     * inertialref: a consumer's weather read in place of the plain one, as a
++     * function of the weather texture node. Null leaves the graph as shipped.
++     * Graph shape: a change rebuilds the march and the shadow.
++     */
++    get weatherSampler(): ((weather: import('three/webgpu').TextureNode) => import('./density/sampleWeather.js').WeatherSampler) | null;
++    set weatherSampler(v: ((weather: import('three/webgpu').TextureNode) => import('./density/sampleWeather.js').WeatherSampler) | null);
+     private _logarithmicDepthBuffer;
+     /**
+      * Whether `sceneDepth` is a logarithmic depth buffer, which the scene ray
