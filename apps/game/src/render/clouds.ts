@@ -334,7 +334,7 @@ function build(
     const context = pass.cloudsContext
     Object.assign(context, assets.textures)
     // Our weather through the map's own structure (`cloudsWeather.ts`).
-    context.weatherSampler = assets.weather.sampler
+    context.weatherSampler = assets.weather.samplerFor(context)
     const march = pass.updateBefore.bind(pass)
     pass.updateBefore = (frame) => {
       rig.marches += 1
@@ -763,6 +763,8 @@ function build(
     },
     captureRadiance: () => radianceMeter.request(),
     resetHistory() {
+      // The sensor's cut — a new picture or held instant — is the weather's.
+      assets.weather.cut()
       reset()
     },
     async warm(progress = () => {}) {

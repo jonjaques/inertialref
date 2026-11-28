@@ -103,11 +103,6 @@ const KNOTS = WEATHER_QUANTILES[0]!.length
 
 /** Seconds of the weather's clock past which a bake is taken again. */
 const REBAKE_SECONDS = 30
-/**
- * Seconds of the weather's clock in one frame past which the clock jumped: a
- * scrub or a preset's instant, not a warp's 166 s a frame at 10,000×.
- */
-const CUT_SECONDS = 600
 /** Rows a frame a progressive bake takes: the window in eight frames. */
 const ROWS_A_FRAME = COVER_SIZE / 8
 /**
@@ -132,7 +127,7 @@ const R = 6_378_137
 /**
  * The weather map's offset at an instant: the anchor's own place on the body
  * under the face's middle, carried east by the low level's turn and north by
- * the weather's drift. Near the anchor the port's weather coordinate moves
+ * the weather's drift, as the field carries its own. Near the anchor the port's weather coordinate moves
  * `repeat·slope/(2R)` a meter, so a map unit is 96 km of ground east and
  * 86 km north at the port's repeat of 100. The anchor's place is its east and north from
  * the body's prime meridian and equator in meters of its own ground, so a
@@ -154,10 +149,12 @@ export function weatherOffset(
   const longitude = Math.atan2(point.x, point.z)
   const parallel = radius * Math.cos(latitude)
   // The march adds the offset to its coordinate, so a structure carried east
-  // by the wind is the offset carried west.
+  // by the wind is the offset carried west. The field adds its drift to the
+  // coordinate it samples (`levelOrigin`), carrying a structure south, and
+  // the map's offset follows it.
   const east =
     parallel * longitude - parallel * frame.weather.turn[0] * frame.time
-  const north = radius * latitude - frame.weather.drift * frame.time
+  const north = radius * latitude + frame.weather.drift * frame.time
   // Near the anchor a meter east moves the face coordinate by
   // (∂a/∂east)/2; at (0.5, 0) the relaxation's slopes are measured, not √2.
   const unitX = R / (FACE_SLOPE.x * 0.5 * repeat.x)
@@ -217,8 +214,16 @@ export interface CloudsWeatherFrame {
 }
 
 export interface CloudsWeather {
-  /** What the port's `weatherSampler` takes: the same function for the page's life. */
-  readonly sampler: NonNullable<CloudsContext['weatherSampler']>
+  /**
+   * What `context`'s `weatherSampler` takes. It routes the read by the
+   * context's own layers when the graph builds, which the port does again
+   * when a layer's channel or the set of its lanes changes.
+   */
+  samplerFor(
+    context: CloudsContext,
+  ): NonNullable<CloudsContext['weatherSampler']>
+  /** The next frame is a cut: its cover is baked whole, and a bake in flight is dropped. */
+  cut(): void
   /**
    * Bakes what the frame owes and writes the context's layers and the read's
    * uniforms, leaving alone what `authored` says the author holds.
@@ -247,10 +252,8 @@ export function createCloudsWeather(): CloudsWeather {
   let bakedKey: string | null = null
   let bakedTime = 0
   let baking: { frame: CloudsWeatherFrame; row: number } | null = null
-  /** The weather's clock last frame: a jump past `CUT_SECONDS` is a cut. */
-  let clock = Number.NaN
-  /** Each lane's channel, as the sampler routes them when the graph builds. */
-  let laneChannels: readonly string[] = ['r', 'g', 'b', 'a']
+  /** A cut the sensor declared: a picture or a held instant changed. */
+  let cutOwed = false
 
   const upload = (into: DataTexture, cover: Float32Array): void => {
     const bytes = into.image.data as Uint8Array
@@ -264,55 +267,63 @@ export function createCloudsWeather(): CloudsWeather {
     from.needsUpdate = true
   }
 
-  const sampler: CloudsWeather['sampler'] = (weather: TextureNode) =>
-    Fn(([texCoord, mipLevel]: [Node<'vec2'>, Node<'float'>]) => {
-      // Level-explicit reads: this runs inside the march's loops.
-      const w = weather.sample(texCoord).level(mipLevel)
-      // The face's coordinate, then the window's.
-      const face = texCoord.sub(offset).div(repeat)
-      const at = face
-        .sub(vec2(WINDOW_MIDDLE.x, WINDOW_MIDDLE.y))
-        .div(COVER_HALF)
-        .add(0.5)
-      const cover = mix(
-        fromNode.sample(at).level(float(0)),
-        toNode.sample(at).level(float(0)),
-        blend,
-      )
-      // The table's texel centers are its knots, so a linear read is the
-      // quantile function between them.
-      const knot = (share: Node<'float'>) =>
-        vec2(
-          float(1)
-            .sub(share)
-            .mul(KNOTS - 1)
-            .add(0.5)
-            .div(KNOTS),
-          0.5,
+  const samplerFor: CloudsWeather['samplerFor'] =
+    (context) => (weather: TextureNode) =>
+      Fn(([texCoord, mipLevel]: [Node<'vec2'>, Node<'float'>]) => {
+        // Level-explicit reads: this runs inside the march's loops.
+        const w = weather.sample(texCoord).level(mipLevel)
+        // The face's coordinate, then the window's.
+        const face = texCoord.sub(offset).div(repeat)
+        const at = face
+          .sub(vec2(WINDOW_MIDDLE.x, WINDOW_MIDDLE.y))
+          .div(COVER_HALF)
+          .add(0.5)
+        const cover = mix(
+          fromNode.sample(at).level(float(0)),
+          toNode.sample(at).level(float(0)),
+          blend,
         )
-      const levels = [cover.r, cover.g, cover.b]
-      const thresholds = [threshold.x, threshold.y, threshold.z]
-      /*
-       * The port swizzles this read by each layer's channel, so each channel
-       * carries the shifted potential of the first of our three lanes that
-       * names it, read from that channel of the map; a channel none of them
-       * names carries the map as it is. Channels are graph shape: the port
-       * rebuilds the march when one changes, and this reads them then.
-       */
-      const out = CHANNELS.map((channel) => {
-        const lane = laneChannels.indexOf(channel)
-        if (lane < 0 || lane > 2) return w[channel]
-        const potential = w[channel].add(w[TIES[channel]].mul(TIE))
-        const quantile = quantileNode
-          .sample(knot(levels[lane]!))
-          .level(float(0))[channel]
-        return saturate(potential.add(thresholds[lane]!).sub(quantile))
-      })
-      return vec4(out[0]!, out[1]!, out[2]!, out[3]!)
-    }) as unknown as ReturnType<CloudsWeather['sampler']>
+        // The table's texel centers are its knots, so a linear read is the
+        // quantile function between them.
+        const knot = (share: Node<'float'>) =>
+          vec2(
+            float(1)
+              .sub(share)
+              .mul(KNOTS - 1)
+              .add(0.5)
+              .div(KNOTS),
+            0.5,
+          )
+        const levels = [cover.r, cover.g, cover.b]
+        const thresholds = [threshold.x, threshold.y, threshold.z]
+        /*
+         * The port swizzles this read by each layer's channel, so each channel
+         * carries the shifted potential of one of our three lanes that names it,
+         * read from that channel of the map: the first that has thickness, else
+         * the first. Two lanes on one channel take one value from the swizzle,
+         * and so one cover. A channel none of them names carries the map as it
+         * is. Read from the context when the graph builds; the port builds it
+         * again when a channel or the set of lanes changes.
+         */
+        const layers = context.cloudLayers
+        const out = CHANNELS.map((channel) => {
+          const named = [0, 1, 2].filter((k) => layers[k]!.channel === channel)
+          const lane = named.find((k) => layers[k]!.height > 0) ?? named[0]
+          if (lane === undefined) return w[channel]
+          const potential = w[channel].add(w[TIES[channel]].mul(TIE))
+          const quantile = quantileNode
+            .sample(knot(levels[lane]!))
+            .level(float(0))[channel]
+          return saturate(potential.add(thresholds[lane]!).sub(quantile))
+        })
+        return vec4(out[0]!, out[1]!, out[2]!, out[3]!)
+      }) as unknown as ReturnType<ReturnType<CloudsWeather['samplerFor']>>
 
   return {
-    sampler,
+    samplerFor,
+    cut() {
+      cutOwed = true
+    },
     update(context, frame, authored) {
       // Our three levels on the port's first three lanes, unless the author
       // holds a lane's height or its base. An absent level has no thickness,
@@ -324,7 +335,6 @@ export function createCloudsWeather(): CloudsWeather {
         if (!authored(`cloudLayers.${k}.height`))
           layer.height = Math.max(level.top - level.base, 0)
       })
-      laneChannels = layers.map((layer) => layer.channel)
       // The potential each lane's threshold lands on: mix(w^e, 1, f) = 1 − C.
       // Where 1 − C ≤ f the port draws cloud at every texel of the lane, and
       // no shift thins it: its own coverage set that high is the author's.
@@ -355,11 +365,11 @@ export function createCloudsWeather(): CloudsWeather {
         .copy(context.localWeatherOffset)
         .addScaledVector(context.localWeatherVelocity, context.time)
 
-      // A jump of the clock — a scrub, a preset's instant — is a cut, and an
-      // unfinished bake for another instant is dropped with it.
-      const jumped = Math.abs(frame.time - clock) > CUT_SECONDS
-      clock = frame.time
-      if (frame.key !== bakedKey || jumped) {
+      // A cut — another anchor, body, weather or air, or one the sensor
+      // declared for a new picture or held instant — bakes the window whole,
+      // and drops a bake left unfinished for another instant.
+      if (frame.key !== bakedKey || cutOwed) {
+        cutOwed = false
         // A cut: the whole window now, no fade.
         bakeCoverRows(
           staging,

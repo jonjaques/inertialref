@@ -141,7 +141,7 @@ describe('the weather read', () => {
     )
   })
 
-  it('carries the map east with the wind: the offset falls by the ground the wind covers', () => {
+  it('carries the map with the field: east with the wind, and along the field’s drift', () => {
     const repeat = new Vector2(100, 100)
     fc.assert(
       fc.property(
@@ -150,7 +150,8 @@ describe('the weather read', () => {
         fc.double({ min: 1e-7, max: 5e-5, noNaN: true }),
         fc.double({ min: 0, max: 1e9, noNaN: true }),
         fc.double({ min: 1, max: 600, noNaN: true }),
-        (latitude, longitude, turn, time, step) => {
+        fc.double({ min: -5, max: 5, noNaN: true }),
+        (latitude, longitude, turn, time, step, drift) => {
           const radius = 4e6
           const point = {
             x: radius * Math.cos(latitude) * Math.sin(longitude),
@@ -158,7 +159,7 @@ describe('the weather read', () => {
             z: radius * Math.cos(latitude) * Math.cos(longitude),
           }
           const frame = (at: number): CloudsWeatherFrame => ({
-            weather: { turn: [turn, 0, 0], drift: 0 } as unknown as BodyWeather,
+            weather: { turn: [turn, 0, 0], drift } as unknown as BodyWeather,
             basis: coverBasis(point),
             sun: { x: 0, y: 1, z: 0 },
             time: at,
@@ -175,7 +176,12 @@ describe('the weather read', () => {
           expect(
             Math.abs(wrapped + east / unit - Math.round(wrapped + east / unit)),
           ).toBeLessThan(1e-6)
-          expect(after.y).toBeCloseTo(before.y, 9)
+          // The field adds its drift to the coordinate it samples
+          // (`levelOrigin`), which carries a structure south: the map's
+          // offset rises by the drift's ground.
+          const unitY = 6_378_137 / (1.4771 * 0.5 * repeat.y)
+          const north = after.y - before.y - (drift * step) / unitY
+          expect(Math.abs(north - Math.round(north))).toBeLessThan(1e-6)
         },
       ),
     )
