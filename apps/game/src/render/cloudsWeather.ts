@@ -97,7 +97,6 @@ export const WEATHER_QUANTILES: readonly (readonly number[])[] = [
 
 /** Each channel's tie: R with B, G with A, B with R, A with G. */
 const TIES = { r: 'b', g: 'a', b: 'r', a: 'g' } as const
-const CHANNELS = ['r', 'g', 'b', 'a'] as const
 
 const KNOTS = WEATHER_QUANTILES[0]!.length
 
@@ -297,19 +296,18 @@ export function createCloudsWeather(): CloudsWeather {
         const levels = [cover.r, cover.g, cover.b]
         const thresholds = [threshold.x, threshold.y, threshold.z]
         /*
-         * The port swizzles this read by each layer's channel, so each channel
-         * carries the shifted potential of one of our three lanes that names it,
-         * read from that channel of the map: the first that has thickness, else
-         * the first. Two lanes on one channel take one value from the swizzle,
-         * and so one cover. A channel none of them names carries the map as it
-         * is. Read from the context when the graph builds; the port builds it
-         * again when a channel or the set of lanes changes.
+         * Each lane's value in its own slot (the patch's contract): our three
+         * levels on the port's first three lanes, each read from the channel
+         * its layer names and shifted by its own cover, so two lanes on one
+         * channel draw their own covers from one structure. The fourth lane
+         * reads its channel as it is. Read from the context when the graph
+         * builds; the port builds it again when a channel or the set of lanes
+         * changes.
          */
         const layers = context.cloudLayers
-        const out = CHANNELS.map((channel) => {
-          const named = [0, 1, 2].filter((k) => layers[k]!.channel === channel)
-          const lane = named.find((k) => layers[k]!.height > 0) ?? named[0]
-          if (lane === undefined) return w[channel]
+        const out = [0, 1, 2, 3].map((lane) => {
+          const channel = layers[lane]!.channel
+          if (lane === 3) return w[channel]
           const potential = w[channel].add(w[TIES[channel]].mul(TIE))
           const quantile = quantileNode
             .sample(knot(levels[lane]!))

@@ -646,6 +646,14 @@ function build(
           settings.authored,
         )
       }
+      /*
+       * The port compiles each layer's channel and which lanes are on into
+       * its graphs, and polls for a change once a frame in its own update,
+       * after the shadow pass has been prepared. The weather has just
+       * written the lanes, so the shadow of this frame is built from them.
+       */
+      context.checkLocalWeatherChannels()
+      context.checkLayerStructure()
       // The march's stride by the eye's height over the layers' top.
       let top = 0
       for (const layer of context.cloudLayers)

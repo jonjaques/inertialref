@@ -44,8 +44,10 @@ port exposes the seam it reads through.
 - **The seam is the port's.** `sampleWeather` takes a `weatherSampler` in place
   of its plain read, and only the port's evolving weather fills it. The patch
   makes it public as `CloudsContext.weatherSampler`, read by the march's and
-  the shadow's graphs. It is the plan's third rung, a few lines, to be offered
-  upstream.
+  the shadow's graphs, and has the march take its read by lane: each lane's
+  value in that lane's slot, the layers' channels already applied, where the
+  plain read is swizzled by them. It is the plan's third rung, a few lines,
+  to be offered upstream.
 - **The map's structure is untouched; where the clouds are and how many is
   ours.** `w' = w + t − Q(1 − c)`, with `t` the potential each lane's threshold
   lands on, `(1 − C − f)/(1 − f)` to the power `1/e`, and `Q` the lane's
@@ -63,7 +65,9 @@ port exposes the seam it reads through.
   `cloudsServed` is) is baked over ±2,000 km of the port's +X face at 128²,
   at the body-fixed direction under each texel's cloud through the port's
   relaxation and the rigid fit of `cloudsFrame.ts`. The bake is whole on a cut
-  and an eighth a frame as the weather's clock moves, faded in over the last.
+  (another anchor, body, weather or air, or a cut of the sensor's history, which
+  a new picture and every set or release of the observatory's instant are) and
+  an eighth a frame as the weather's clock runs, faded in over the last.
   Our three levels set the port's first three lanes' heights.
 - **Each place has its own clouds, and they drift.** The map's offset puts the
   anchor's own place on the body under the eye, carried east by the low level's
@@ -79,8 +83,9 @@ port exposes the seam it reads through.
 - **The author's settings stand.** A lane's height or base, or the map's
   offset or velocity, that the author holds (an override, or a cloud type's
   layers) is left as set, and the read takes the offset the march will add.
-  The port swizzles the read by each layer's channel, so each channel carries
-  the lane that names it, read from that channel of the map.
+  Each of our lanes reads the channel its layer names, so two lanes on one
+  channel, as the port's cloud types put them, share a structure and draw
+  their own covers.
 - **The port applies the picture's weather**, and an ordinary page keeps
   Earth's deck under a picture with weather whatever the renderer applies.
 
