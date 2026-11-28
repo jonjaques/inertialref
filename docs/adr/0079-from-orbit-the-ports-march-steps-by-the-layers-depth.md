@@ -33,11 +33,14 @@ each frame.
   `perspectiveStepScale` 1, steps of 200 to 300 m, and at least 300 iterations.
   Between, it moves along a smoothstep, so a meter of height moves each field
   by at most 1.5/50,000 of its travel, and no frame of a descent steps on it.
-- **Over whatever the settings last wrote.** The four fields are march uniforms
-  the port rewrites every frame, so nothing rebuilds. The settings write a
-  field only when it is owed, so a value other than the chain's own last write
-  is theirs, and it is the base the stride eases from. A swap of air starts the
-  base again from the new context.
+- **Over the configured stride, for the frame alone.** The four fields are
+  march uniforms the port copies from its context every frame, so nothing
+  rebuilds. The chain takes the configured stride from the context at the
+  start of a frame, after the settings have flushed, writes the eased one for
+  the frame's march, and puts the configured one back at the frame's end
+  (`holdStride`). Between frames the context holds what the settings wrote
+  and the tuning panel reads. Inferred from the context instead, a base lost
+  a write that equalled the eased value, `lowEnd`'s 200 m among them.
 - **The native far atlas has no reader.** Orbit is drawn by the port, and the
   atlas goes with the native march (the plan's phase J).
 
