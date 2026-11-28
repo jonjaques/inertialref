@@ -64,7 +64,11 @@ import { airLuminance, observerAir, skyOverhead } from '../render/radiance.ts'
 import { texturesFor } from '../render/planetTextures.ts'
 import { proceduralRingStrip } from '../render/proceduralRings.ts'
 import { markOverClouds } from '../render/cloudLayers.ts'
-import { type CloudLevers, deckShare } from '../render/cloudLevers.ts'
+import {
+  type DeckYield,
+  deckShare,
+  deckShareOf,
+} from '../render/cloudLevers.ts'
 import { shapeGeometryFor } from '../render/shapeModels.ts'
 import { createBodyResidency } from './bodyResidency.ts'
 import { useTimedFrame } from './useTimedFrame.ts'
@@ -316,18 +320,16 @@ export function Bodies({
   /*
    * Every deck this frame draws, with the uniforms its share scales. The
    * frame sets them from the body the last frame composited; the sensor then
-   * names the body this frame composites, after the clouds' frame begins and
-   * before the scene draws, and `engine.deckYield` sets them again from it,
-   * so a deck and the volume over it are decided by one frame.
+   * names the body this frame composites, how strongly and under which
+   * levers, after the clouds' frame begins and before the scene draws, and
+   * `engine.deckYield` sets them again from that, so a deck and the volume
+   * over it are decided by one frame and their shares sum to one.
    */
-  const decks = useRef<{
-    levers: CloudLevers | null
-    entries: DeckEntry[]
-  }>({ levers: null, entries: [] })
+  const decks = useRef<DeckEntry[]>([])
   useEffect(() => {
-    const yieldDecks = (composited: string | null): void => {
-      const { levers, entries } = decks.current
-      for (const entry of entries) applyDeck(entry, levers, composited)
+    const yieldDecks: DeckYield = (composited, shown, levers) => {
+      for (const entry of decks.current)
+        setDeck(entry, deckShareOf(levers, composited, shown, entry.address))
     }
     engine.deckYield = yieldDecks
     return () => {
@@ -336,6 +338,8 @@ export function Bodies({
   }, [engine])
 
   useTimedFrame('bodies', () => {
+    // Nothing of an earlier frame's for the sensor to set again.
+    decks.current.length = 0
     const scene = engine.scene()
     const container = group.current
     const visibility = engine.visibilityProcessing
@@ -348,8 +352,6 @@ export function Bodies({
       clouds?.on === true
         ? (engine.sensorDiagnostics?.cloudsServed ?? null)
         : null
-    decks.current.levers = clouds
-    decks.current.entries.length = 0
 
     const geometryFor = (angle: number): SphereGeometry =>
       (
@@ -574,7 +576,7 @@ export function Bodies({
         }
         setNumber(planet.specularStrength, values.specularStrength)
         setNumber(planet.nightStrength, values.nightStrength)
-        // Scaled by the deck's share (`applyDeck`).
+        // Scaled by the deck's share (`setDeck`).
         deck.shadow = planet.cloudShadow
         deck.baseShadow = values.cloudShadow
         setNumber(planet.cloudHeight, values.cloudHeight)
@@ -608,8 +610,13 @@ export function Bodies({
         }
       }
       if (deck.mesh !== null || deck.shadow !== null) {
-        decks.current.entries.push(deck)
-        applyDeck(deck, clouds, served)
+        decks.current.push(deck)
+        setDeck(
+          deck,
+          clouds === null
+            ? 1
+            : deckShare(clouds, served, deck.address, deck.height),
+        )
       }
 
       /* --- the rings ------------------------------------------------------ */
@@ -862,26 +869,12 @@ interface DeckEntry {
 }
 
 /**
- * A deck's share of its body's sky, from the body the clouds composite
- * (`deckShare`): all of it on a canvas with no cloud renderer. A deck the
- * volume hides still darkens the sphere through its map, and under the
- * volume's clouds that is a second set of shadows of clouds nobody can see,
- * so its shadow yields with it: a uniform's value, so no graph moves.
+ * A deck at `share` of its body's sky. A deck the volume hides still darkens
+ * the sphere through its map, and under the volume's clouds that is a second
+ * set of shadows of clouds nobody can see, so its shadow yields with it: a
+ * uniform's value, so no graph moves.
  */
-function applyDeck(
-  deck: DeckEntry,
-  levers: CloudLevers | null,
-  composited: string | null,
-): void {
-  const share =
-    levers === null
-      ? 1
-      : deckShare(
-          levers,
-          levers.on ? composited : null,
-          deck.address,
-          deck.height,
-        )
+function setDeck(deck: DeckEntry, share: number): void {
   if (deck.mesh !== null) deck.mesh.visible = deck.drawn && share > 0
   if (deck.opacity !== null) setNumber(deck.opacity, deck.baseOpacity * share)
   if (deck.shadow !== null) setNumber(deck.shadow, deck.baseShadow * share)

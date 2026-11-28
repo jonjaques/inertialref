@@ -70,9 +70,13 @@ draws whole at the picture's own height.**
   nothing, and the deck stays whole until the volume over it draws
   (`cloudsComposite`). The scene's frame callbacks run before the chain
   picks its body, so the sensor names it once the clouds' frame has begun
-  and before the scene draws, through `engine.deckYield`, and the decks'
-  shares are set again from it. A deck and the volume over it are decided by
-  one frame, a cut and a forced lever included.
+  and before the scene draws, through `engine.deckYield`, with how strongly
+  the frame composites it and the levers it drew under, and the decks are
+  set again from that: on the body composited, the complement of the
+  volume's share (`deckShareOf`). A deck and the volume over it are decided
+  by one frame, a cut and a forced lever included, and sum to one whatever
+  height each would have read: the scene's eye and the chain's camera stand
+  apart in a chase view.
 - **The volume's shadow fades with it.** The ground, the sea and the sphere
   take the volume's shadow at the composite's share, so a volume fading out
   does not cast at full strength from under the deck.

@@ -289,6 +289,22 @@ describe('the hold', () => {
     expect(hold.outcome).toBe('unavailable')
   })
 
+  it('reports a picture unavailable while its tables bake, and drawn on the first frame that draws it', () => {
+    const diagnostics: { clouds: CloudRenderReport | null } = { clouds: null }
+    const page = engine(true, diagnostics)
+    const hold = new PictureWeatherHold()
+    // The levers predict the draw before any frame has made one.
+    expect(hold.apply(page, { regime: 'fair-cumulus' }, EARTH)).toBe('drawn')
+    page.aim(EARTH)
+    const ready = reportOf(page.clouds, EARTH)
+    diagnostics.clouds = { ...ready, pending: { ...ready.pending, maps: true } }
+    hold.frame(page, true)
+    expect(hold.outcome).toBe('unavailable')
+    diagnostics.clouds = ready
+    hold.frame(page, true)
+    expect(hold.outcome).toBe('drawn')
+  })
+
   it('reports unavailable when a linked port falls back to WebGL before presenting', () => {
     const diagnostics: { clouds: CloudRenderReport | null } = { clouds: null }
     const page = engine(true, diagnostics, false)
@@ -440,7 +456,7 @@ describe('the hold', () => {
     // Unforced, the eye in another body's air: served, and not the picture's.
     const levers = { ...page.clouds, served: null }
     expect(servedOutcome(reportOf(levers, EARTH), levers, EARTH)).toBe('drawn')
-    // Served while its air's tables bake: nothing composited, nothing named.
+    // Served while its air's tables bake: nothing composited, nothing drawn.
     const baking = reportOf(levers, EARTH)
     expect(
       servedOutcome(
@@ -448,7 +464,7 @@ describe('the hold', () => {
         levers,
         EARTH,
       ),
-    ).toBeNull()
+    ).toBe('unavailable')
     expect(
       servedOutcome(reportOf(levers, 'g:milky-way/s:SOL/b:3'), levers, EARTH),
     ).toBe('unavailable')

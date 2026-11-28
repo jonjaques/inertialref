@@ -23,6 +23,7 @@ import {
   cloudResetKey,
   DECK_CEILING,
   deckShare,
+  deckShareOf,
   DEFAULT_CLOUD_LEVERS,
   CLOUD_MAX_STEPS_COUNTED,
   isCloudLevers,
@@ -401,5 +402,23 @@ describe('the deck and the volume', () => {
         },
       ),
     )
+  })
+
+  it('takes the complement of how strongly the frame composites the body, whatever height either read', () => {
+    fc.assert(
+      fc.property(fc.double({ min: 0, max: 1, noNaN: true }), (shown) => {
+        expect(deckShareOf(on, EARTH, shown, EARTH)).toBeCloseTo(1 - shown, 12)
+        // Every other body's deck is whole, and so is every deck with no
+        // cloud renderer or the clouds off.
+        expect(deckShareOf(on, 'b:other', shown, EARTH)).toBe(1)
+        expect(deckShareOf(null, EARTH, shown, EARTH)).toBe(1)
+        expect(deckShareOf({ ...on, on: false }, EARTH, shown, EARTH)).toBe(1)
+        expect(deckShareOf({ ...on, deck: 'hidden' }, null, shown, EARTH)).toBe(
+          0,
+        )
+      }),
+    )
+    // A lever naming the body draws the volume whole, so the deck goes.
+    expect(deckShareOf({ ...on, served: EARTH }, EARTH, 1, EARTH)).toBe(0)
   })
 })

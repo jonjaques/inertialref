@@ -171,6 +171,11 @@ export interface CloudChainSystem {
    * deck stays whole until it does.
    */
   readonly served: string | null
+  /**
+   * How strongly the frame composites `served`'s clouds, 0 to 1: the volume's
+   * share, which a deck takes the complement of. 0 when nothing composites.
+   */
+  readonly shown: number
   readonly report: CloudRenderReport
   /** The handle this system writes each frame: the engine's, or its own. */
   readonly front: CloudFrontHandle

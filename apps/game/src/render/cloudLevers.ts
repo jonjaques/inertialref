@@ -415,6 +415,36 @@ export function volumeShare(decked: boolean, height: number): number {
 }
 
 /**
+ * What the sensor tells the decks once the clouds' frame has begun: the body
+ * whose clouds the frame composites, how strongly, and the levers it drew
+ * them under (`engine.deckYield`).
+ */
+export type DeckYield = (
+  composited: string | null,
+  shown: number,
+  levers: CloudLevers | null,
+) => void
+
+/**
+ * A deck's share from the frame the clouds composite: none under `deck:
+ * 'hidden'`, the whole deck on every body the clouds do not composite, and on
+ * the body they do, the complement of how strongly they draw it, so the two
+ * sum to one whatever height either measured from. A lever naming the body
+ * draws the volume whole, and the deck not at all.
+ */
+export function deckShareOf(
+  levers: CloudLevers | null,
+  composited: string | null,
+  shown: number,
+  address: string,
+): number {
+  if (levers === null) return 1
+  if (levers.deck === 'hidden') return 0
+  if (!levers.on || composited !== address) return 1
+  return 1 - shown
+}
+
+/**
  * How much of a body's cloud deck draws this frame, 0 to 1: none under
  * `deck: 'hidden'`, which is how Earth's A/B prices the deck it replaces
  * (§8.3), and none on the body the clouds served when a lever names it. On a
