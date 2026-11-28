@@ -276,6 +276,8 @@ interface Rig {
   lit: boolean
   /** How often the port's pass has run. */
   marches: number
+  /** How often it has rendered a shadow atlas: once a drawn frame, when the prepared one is reused. */
+  shadows: number
   dispose(): void
 }
 
@@ -326,6 +328,16 @@ function build(
       rig.marches += 1
       return march(frame)
     }
+    // A private of the port's, reached for with care: an instrument only.
+    const atlas = pass as unknown as {
+      renderShadowPass?: (...args: unknown[]) => unknown
+    }
+    const renderShadow = atlas.renderShadowPass?.bind(pass)
+    if (renderShadow !== undefined)
+      atlas.renderShadowPass = (...args) => {
+        rig.shadows += 1
+        return renderShadow(...args)
+      }
     // The port's own composite over nothing is its layer, premultiplied.
     const layer = pass.composite(vec4(0))
     /*
@@ -355,6 +367,7 @@ function build(
       tables: 0,
       lit: false,
       marches: 0,
+      shadows: 0,
       dispose() {
         settings.detach(context)
         tablesOf.removeEventListener('update', tabled)
@@ -377,6 +390,7 @@ function build(
   let rig = createRig(null)
   // Those of the rigs this chain has dropped: what `last` reports.
   let marchesBefore = 0
+  let shadowsBefore = 0
   let rigs = 1
 
   // The port's nodes find their context and the air through the renderer.
@@ -426,6 +440,7 @@ function build(
    */
   const swapRig = (air: CloudsAirParameters | null): void => {
     marchesBefore += rig.marches
+    shadowsBefore += rig.shadows
     assets.shadow.release(rig.pass)
     rig.dispose()
     rig = createRig(air)
@@ -588,16 +603,6 @@ function build(
       }
       frames += 1
       sinceReset += 1
-      /*
-       * The shadow the ground, the sea and the sphere take, before the scene
-       * pass draws them: the port's atlas for this frame's camera, sun and
-       * time, which its own march then reuses. The camera's matrix is the one
-       * the render will hold, or the port reads a moved camera and builds
-       * the atlas twice.
-       */
-      camera.updateMatrixWorld()
-      rig.pass.prepareShadow(renderer, camera)
-      assets.shadow.follow(rig.pass)
 
       const key = inputs.scene.stars[0]
       const light = inputs.visibility ? 1 : body.sunlight
@@ -637,6 +642,7 @@ function build(
         tables: rig.tables,
         frames,
         marches: marchesBefore + rig.marches,
+        shadows: shadowsBefore + rig.shadows,
         graphVersion: context.graphVersion,
       }
       if (!inspected) {
@@ -649,6 +655,25 @@ function build(
         })
         log.info('the port’s setup', { readiness, diagnostics })
       }
+    },
+    beforeScene() {
+      /*
+       * The shadow the ground, the sea and the sphere take: the port's atlas
+       * for this frame's camera, sun and time, which its own march then
+       * reuses. Here and not in `beginFrame`, because the upscaler's jitter
+       * moves the projection between the two, and the port, finding a
+       * projection other than the one it prepared for, builds the atlas
+       * again and the scene and the march read two of them. The camera's
+       * matrix is the one the render will hold, for the same reason. A rig
+       * whose tables are still baking composites nothing and casts nothing.
+       */
+      if (!drawing || !rig.lit) {
+        assets.shadow.release(rig.pass)
+        return
+      }
+      camera.updateMatrixWorld()
+      rig.pass.prepareShadow(renderer, camera)
+      assets.shadow.follow(rig.pass)
     },
     endFrame() {
       drawing = false

@@ -142,6 +142,12 @@ export interface CloudSystem {
    */
   readonly overPass: Node<'vec4'>
   beginFrame(inputs: CloudEngineInputs | null, sensor: CloudSensorState): void
+  /**
+   * After the upscaler jitters the frame's projection and before the scene
+   * pass draws: what the scene's own materials read of the clouds this
+   * frame, prepared at the camera the march will hold (`clouds.ts`'s shadow).
+   */
+  beforeScene?(): void
   endFrame(): void
   /** After `post.render`: the residual meter under composite 'residual', and a radiance capture asked for. */
   afterFrame(renderer: WebGPURenderer): void

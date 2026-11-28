@@ -176,12 +176,10 @@ export function createCloudsShadow(): CloudsShadow {
       const from = pass.cloudShadow
       const camera = pass.cloudsContext.cameraUniforms
       descriptor.mapNode.value = from.map
-      mapSize.copy(from.mapSize)
       descriptor.cascadeCountNode.value = Math.min(from.cascadeCount, CASCADES)
       for (let k = 0; k < CASCADES; k += 1) {
         intervals[k]!.copy(from.intervals.array[k] as Vector2)
         matrices[k]!.copy(from.matrices.array[k] as Matrix4)
-        inverseMatrices[k]!.copy(from.inverseMatrices.array[k] as Matrix4)
       }
       descriptor.far.value = from.far.value
       descriptor.topHeight.value = from.topHeight.value
