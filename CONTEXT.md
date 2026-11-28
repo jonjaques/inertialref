@@ -14013,6 +14013,27 @@ imports. The gate's `chunks` stage reads the last build; `pnpm build` in
 `apps/game` is what counts them. The mapping is handed to `loadClouds`, as
 `cloudsServed` is, and the chunk forms the rig's key itself.
 
+## A cloud shadows the ground, the sea and the sphere, and a cascade with no far edge drew a rectangle from orbit (28 Nov 2026)
+
+The ground, the sea and the sphere multiply their direct beam by one
+`cloudSunlight` term, which reads a page-owned copy of the port's cascades.
+[ADR-0078](docs/adr/0078-a-clouds-shadow-is-one-term-in-the-ground-the-sea-and-the-sphere.md)
+From 4 km over G1 each cumulus lays a soft blue patch on the ground, offset
+toward the low side of a 74° sun. From 40 m the lowland past the rise lies
+under the shadows of its clouds, and its straight edge is the crest, not a
+cascade.
+
+The first build drew the shadow out to wherever the atlas reached. From
+600 km and 1,200 km up, looking down, a rectangle of shadow sat in the middle
+of the disk with hard edges. The port's last cascade has no far edge, and
+under a high sun its atlas, fitted to the view's first 200 km, lies on the
+ground below the eye. The term now fades back to 1 between 150 and 200 km
+from the eye. The descent gate on G1's world is between 1,200 and 2,500 km,
+so it has no shadow on either side.
+
+At G1, at 1920 × 1080 on the dev build, the term costs 0.70 ms, 14.46 to
+15.18 ms over the least of three `ir.gpu(135)` reads.
+
 ## Known gaps
 
 - **The cloud guide still needs a human on headphones.** Spoken delivery across

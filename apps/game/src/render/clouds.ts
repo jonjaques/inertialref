@@ -104,10 +104,12 @@ import { warmCompile, warmRenderer } from './warmup.ts'
  *   ADR-0077). Its parameters are constants of every program over them, so
  *   an air is a rig, and a body of another air swaps it.
  *
+ * - **The shadow.** The chain on screen copies its rig's shadow into what the
+ *   ground, the sea and the sphere read (`cloudsShadow.ts`, ADR-0078).
+ *
  * What it does not do is each a fork point and is listed where the spike
- * reports: the weather is the port's tiled map, no cloud casts a shadow on
- * our ground, a cloud carries no motion vector, and nothing reads the cloud
- * in front of a transparent object.
+ * reports: the weather is the port's tiled map, a cloud carries no motion
+ * vector, and nothing reads the cloud in front of a transparent object.
  */
 
 const log = getLogger('game.clouds.adapter')
