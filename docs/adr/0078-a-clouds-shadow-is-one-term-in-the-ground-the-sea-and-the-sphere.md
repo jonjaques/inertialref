@@ -39,9 +39,13 @@ faded out over the last quarter of its reach.**
   without the clouds builds no cloud into any material.
 - **Built once a page, over nodes of the page's own.** `cloudsShadow.ts`
   builds the port's `createCloudShadowNode` over its own uniforms and an atlas
-  stand-in with the real atlas's sampling contract. After the port prepares
-  the frame's atlas (`prepareShadow`), the chain on screen copies its rig's
-  atlas, cascades and frame into them. A chain that stops drawing releases
+  stand-in with the real atlas's sampling contract. The chain on screen has
+  the port prepare the frame's atlas (`prepareShadow`) and copies its rig's
+  atlas, cascades and frame into them in `beforeScene`, which the sensor
+  calls after the upscaler jitters the projection and before the scene pass:
+  prepared before the jitter, the port found another projection at its march
+  and rendered the atlas twice a frame under temporal reconstruction. A rig
+  whose tables are still baking casts nothing. A chain that stops drawing releases
   them only if it is the one followed, so a handover cannot blank the ground
   under its successor, and no program is left holding a disposed atlas.
 - **Faded past the reach.** The transmittance turns back to 1 between 150 and
