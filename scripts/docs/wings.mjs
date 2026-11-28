@@ -266,6 +266,10 @@ export const WINGS = [
             'docs/adr/0076-the-webgpu-cloud-renderer-is-takrams-port.md',
             'The cloud renderer',
           ],
+          [
+            'docs/adr/0077-the-port-draws-a-cloud-through-the-served-bodys-own-air.md',
+            'The clouds in our air',
+          ],
         ],
       },
     ],

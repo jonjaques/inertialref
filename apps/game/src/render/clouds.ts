@@ -86,7 +86,7 @@ import { warmCompile, warmRenderer } from './warmup.ts'
  * `three-clouds-webgpu`. A link can select the same port with `?clouds=1`.
  *
  * The port is used whole and unmodified. Its pass marches the clouds, lights
- * them from takram's own atmosphere and resolves them into its own targets;
+ * them from takram's atmosphere and resolves them into its own targets;
  * this module is the adapter round it, and holds no cloud shader of its own:
  *
  * - **The frame.** Our eye's height, heading and sun go into the port's
@@ -103,12 +103,15 @@ import { warmCompile, warmRenderer } from './warmup.ts'
  * - **The levers.** `engine.clouds.on`, `served`, `over` and `jitterFrame`
  *   are read; every preset and tunable of the port is `engine.cloudTunables`'s
  *   (`cloudsTunables.ts`).
+ * - **The air.** The port lights and hazes a cloud through takram's
+ *   atmosphere, built from the served body's own recipe (`cloudsAir.ts`,
+ *   ADR-0077). Its parameters are constants of every program over them, so
+ *   an air is a rig, and a body of another air swaps it.
  *
  * What it does not do is each a fork point and is listed where the spike
- * reports: the air between the eye and a cloud is takram's Earth's and not
- * ours, the weather is the port's tiled map, no cloud casts a shadow on our
- * ground, a cloud carries no motion vector, and nothing reads the cloud in
- * front of a transparent object.
+ * reports: the weather is the port's tiled map, no cloud casts a shadow on
+ * our ground, a cloud carries no motion vector, and nothing reads the cloud
+ * in front of a transparent object.
  */
 
 const log = getLogger('game.clouds.adapter')

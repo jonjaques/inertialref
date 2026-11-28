@@ -13982,6 +13982,28 @@ waits for `ir.status().boot` to reach `booted` before settling, and checks
 the phase again on the read kept with the plate. All six replacement PNGs
 show the scene on production build `377787ae`. [Capture ledger](design/plans/weather/phase1/measurements/clouds-c-2026-11-26.json)
 
+## The port's clouds stand in the served body's air, and takram's table starts 100 m up (28 Nov 2026)
+
+The port lit and hazed every cloud through takram's Earth, Bruneton's
+parameters: an aerosol column of 0.005 against ADR-0056's measured 0.12. At
+G1, at 1440 × 900 on the dev build, the cloud band just over the horizon read
+(165, 176, 214) over a ground horizon of (197, 203, 224); built from the
+recipe the ground's tables hold, it reads (190, 187, 205). On
+`P21w_9_3_d/b:1`, whose aerosol is 0.4 deep and orange, the clouds drew white
+and blue under Earth's sky and now draw orange.
+[ADR-0077](docs/adr/0077-the-port-draws-a-cloud-through-the-served-bodys-own-air.md)
+
+Our density fades to zero at the ceiling and takram's cannot, so the mapped
+coefficient keeps the column. The first property run took the ozone's tent
+to have its whole area inside the shell; a generated gas 40 km tall puts its
+ozone over a 40 km ceiling, and the shell holds none of it.
+
+The GPU test reads the baked transmittance's first texel, the vertical path
+at the ground. Each medium alone came back short by e^(−h/H) for one h:
+the aerosol's column 8.1%, the gas's 1.2%, the ozone, which starts
+kilometers up, exact. The table's first row stands 100 m over the ground.
+takram's own Earth hides it, because its aerosol is too thin to show it.
+
 ## Known gaps
 
 - **The cloud guide still needs a human on headphones.** Spoken delivery across

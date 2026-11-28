@@ -1,6 +1,6 @@
 # ADR-0076: The WebGPU cloud renderer is takram's port
 
-Status: accepted · 26 Nov 2026
+Status: accepted · 26 Nov 2026 · amended by [ADR-0077](0077-the-port-draws-a-cloud-through-the-served-bodys-own-air.md): the port draws through the served body's air.
 
 ## Context
 
