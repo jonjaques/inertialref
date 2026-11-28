@@ -1,5 +1,6 @@
 import { getLogger, invariant } from '@inertialref/shared'
 import type { RenderBody } from '@inertialref/rendering'
+import { AEROSOL_ASYMMETRY } from '@inertialref/rendering'
 import type { Body } from '@inertialref/universe'
 import {
   type CloudRenderReport,
@@ -11,6 +12,7 @@ import {
   type Layers,
   Matrix4,
   Mesh,
+  type MeshBasicNodeMaterial,
   Node,
   type NodeFrame,
   NodeUpdateType,
@@ -32,6 +34,8 @@ import {
   assertWebGPUSupported,
   type BakedCloudTextures,
   clouds,
+  type CloudsContext,
+  type CloudsPassNode,
   inspectCloudsSetup,
   loadBakedCloudTextures,
 } from 'three-clouds-webgpu'
@@ -55,6 +59,11 @@ import { cloudsMaterial } from './cloudsMaterial.ts'
 import { cloudsTargetBytes } from './cloudsTargets.ts'
 import { sceneFarDepth } from './sceneDepth.ts'
 import { createCloudsAtmosphere } from './cloudsAtmosphere.ts'
+import {
+  type CloudsAirParameters,
+  cloudsAirKey,
+  cloudsAirParameters,
+} from './cloudsAir.ts'
 import { CloudRadianceMeter } from './cloudRadiance.ts'
 import { CloudsDepth } from './cloudsDepth.ts'
 import {
@@ -234,6 +243,27 @@ function createFront(): CloudFrontHandle {
   }
 }
 
+/**
+ * What the port draws one air with: takram's atmosphere for that air, the
+ * port's pass and context over it, and the composite's material. The
+ * atmosphere's parameters are constants of every program that reads them, so
+ * an air is a rig, and another air is another rig.
+ */
+interface Rig {
+  /** `cloudsAirKey`, or null for takram's own Earth. */
+  readonly key: string | null
+  readonly atmosphere: AtmosphereContext
+  readonly pass: CloudsPassNode
+  readonly context: CloudsContext
+  readonly layer: Node
+  readonly material: MeshBasicNodeMaterial
+  /** The air's tables the bake has announced. */
+  tables: number
+  /** How often the port's pass has run. */
+  marches: number
+  dispose(): void
+}
+
 function build(
   deps: CloudSystemDeps,
   assets: CloudsAssets,
@@ -245,73 +275,107 @@ function build(
   invariant(sceneMrt !== null, 'the clouds need the scene pass’s MRT')
   assertWebGPUSupported(renderer)
 
-  const atmosphere = createCloudsAtmosphere()
-  atmosphere.camera = camera
-  // The port's own recipe: the lookup, not the raymarch, between eye and cloud.
-  atmosphere.raymarchScattering = false
-  let tables = 0
-  const tabled = (): void => {
-    tables += 1
-  }
-  // The node announces each table it computes; its types name `dispose` alone.
-  const tablesOf = atmosphere.lutNode as unknown as TableEvents
-  tablesOf.addEventListener('update', tabled)
-
   const depth = new CloudsDepth(layout)
   depth.tie(scenePass.renderTarget)
-  const pass = clouds({ sceneDepth: depth.node })
-  pass.camera = camera
-  /*
-   * Once per render call, as the scene pass is here (`sensor.ts`): the port
-   * ships it once per three frame, a counter only three's own animation
-   * loop advances, so a rig that submits frames back to back would march
-   * once and composite forty times, and time the quad.
-   */
-  pass.updateBeforeType = NodeUpdateType.RENDER
+  /** Scene units for the port's luminance, times the key star's light. */
+  const gain = uniform(new Vector3(1, 1, 1))
+  let last: Record<string, unknown> = {}
+
+  const createRig = (air: CloudsAirParameters | null): Rig => {
+    const atmosphere = createCloudsAtmosphere(air)
+    atmosphere.camera = camera
+    // The port's own recipe: the lookup, not the raymarch, between eye and cloud.
+    atmosphere.raymarchScattering = false
+    // The node announces each table it computes; its types name `dispose` alone.
+    const tablesOf = atmosphere.lutNode as unknown as TableEvents
+    const tabled = (): void => {
+      rig.tables += 1
+    }
+    tablesOf.addEventListener('update', tabled)
+
+    const pass = clouds({ sceneDepth: depth.node })
+    pass.camera = camera
+    /*
+     * Once per render call, as the scene pass is here (`sensor.ts`): the port
+     * ships it once per three frame, a counter only three's own animation
+     * loop advances, so a rig that submits frames back to back would march
+     * once and composite forty times, and time the quad.
+     */
+    pass.updateBeforeType = NodeUpdateType.RENDER
+    const context = pass.cloudsContext
+    Object.assign(context, assets.textures)
+    const march = pass.updateBefore.bind(pass)
+    pass.updateBefore = (frame) => {
+      rig.marches += 1
+      return march(frame)
+    }
+    // The port's own composite over nothing is its layer, premultiplied.
+    const layer = pass.composite(vec4(0))
+    /*
+     * Once per render call, as the pass above and for its reason. The
+     * composite's `updateBefore` is what sees a setting move the graph's
+     * version and marks this material to be built again, and the pass builds
+     * its own graph only inside that build. Left once per three frame, a
+     * write `flush` lands during a run of back-to-back frames waits for
+     * three's own loop to turn: every frame of the run after it draws the
+     * graph the last setting built, under the new one's uniforms, and times
+     * neither.
+     */
+    layer.updateBeforeType = NodeUpdateType.RENDER
+    const material = cloudsMaterial(layer as unknown as Node<'vec4'>, gain)
+    material.vertexNode = vec4(positionGeometry.xy, sceneFarDepth, 1)
+
+    const rig: Rig = {
+      key: air === null ? null : cloudsAirKey(air),
+      atmosphere,
+      pass,
+      context,
+      layer,
+      material,
+      tables: 0,
+      marches: 0,
+      dispose() {
+        settings.detach(context)
+        tablesOf.removeEventListener('update', tabled)
+        layer.dispose()
+        pass.dispose()
+        // The baked textures are the page's, and outlive this rig.
+        context.localWeatherTexture = null
+        context.shapeTexture = null
+        context.shapeDetailTexture = null
+        context.turbulenceTexture = null
+        context.dispose()
+        atmosphere.dispose()
+        material.dispose()
+      },
+    }
+    settings.attach(context, () => last)
+    return rig
+  }
+
+  let rig = createRig(null)
+  // Those of the rigs this chain has dropped: what `last` reports.
+  let marchesBefore = 0
+  let rigs = 1
+
+  // The port's nodes find their context and the air through the renderer.
+  const removeProviders = installProviders(renderer, {
+    getClouds: () => rig.context,
+    getAtmosphere: () => rig.atmosphere,
+  })
+
   const radianceMeter = new CloudRadianceMeter(() => {
-    const target = pass.historyRT ?? pass.layerRT
+    const target = rig.pass.historyRT ?? rig.pass.layerRT
     return {
-      width: pass.layerRT.width,
-      height: pass.layerRT.height,
+      width: rig.pass.layerRT.width,
+      height: rig.pass.layerRT.height,
       historyWidth: target.width,
       historyHeight: target.height,
       light: target.texture,
     }
   }, 'opacity')
-  const context = pass.cloudsContext
-  Object.assign(context, assets.textures)
-  // How often the port's pass runs, against the frames this system draws.
-  let marches = 0
-  const march = pass.updateBefore.bind(pass)
-  pass.updateBefore = (frame) => {
-    marches += 1
-    return march(frame)
-  }
 
-  // The port's nodes find their context and the air through the renderer.
-  const removeProviders = installProviders(renderer, {
-    getClouds: () => context,
-    getAtmosphere: () => atmosphere,
-  })
-
-  /** Scene units for the port's luminance, times the key star's light. */
-  const gain = uniform(new Vector3(1, 1, 1))
-  const unit = sceneUnitsPerLuminance(atmosphere)
-  // The port's own composite over nothing is its layer, premultiplied.
-  const layer = pass.composite(vec4(0))
-  /*
-   * Once per render call, as the pass above and for its reason. The
-   * composite's `updateBefore` is what sees a setting move the graph's
-   * version and marks this material to be built again, and the pass builds
-   * its own graph only inside that build. Left once per three frame, a
-   * write `flush` lands during a run of back-to-back frames waits for
-   * three's own loop to turn: every frame of the run after it draws the
-   * graph the last setting built, under the new one's uniforms, and times
-   * neither.
-   */
-  layer.updateBeforeType = NodeUpdateType.RENDER
-  const material = cloudsMaterial(layer as unknown as Node<'vec4'>, gain)
-  material.vertexNode = vec4(positionGeometry.xy, sceneFarDepth, 1)
+  const unit = sceneUnitsPerLuminance(rig.atmosphere)
 
   const geometry = new PlaneGeometry(2, 2)
   /*
@@ -321,19 +385,32 @@ function build(
    */
   const uvs = geometry.getAttribute('uv')
   for (let k = 0; k < uvs.count; k += 1) uvs.setY(k, 1 - uvs.getY(k))
-  const mesh = new Mesh(geometry, material)
+  const mesh = new Mesh(geometry, rig.material)
   mesh.layers.set(OVER_CLOUDS_LAYER)
   mesh.renderOrder = ORDER
   mesh.name = 'clouds composite'
   mesh.visible = false
   mesh.frustumCulled = false
-  const alone = new Mesh(geometry, material)
+  const alone = new Mesh(geometry, rig.material)
   alone.layers.enableAll()
   alone.name = 'clouds composite'
   alone.frustumCulled = false
   const over = new Scene()
   over.add(alone)
   scene.add(mesh)
+
+  /**
+   * Draws `air` from here on. The rig before it goes, and the port's
+   * pipelines build on the next frame drawn, as they do on the first.
+   */
+  const swapRig = (air: CloudsAirParameters): void => {
+    marchesBefore += rig.marches
+    rig.dispose()
+    rig = createRig(air)
+    rigs += 1
+    mesh.material = rig.material
+    alone.material = rig.material
+  }
 
   const inner = new CloudOverPassNode(
     scene,
@@ -350,6 +427,8 @@ function build(
   })
 
   let served: RenderBody | null = null
+  // The served body's air is not known yet: its tables are still baking.
+  let airPending = false
   let anchor: CloudsAnchor | null = null
   let levers: CloudRenderReport['levers'] | null = null
   let layered = false
@@ -358,21 +437,19 @@ function build(
   let sinceReset = 0
   let inspected = false
   let disposed = false
-  let last: Record<string, unknown> = {}
   const matrix = new Matrix4()
   const css = new Vector2()
 
   const reset = (): void => {
-    pass.resetHistory()
+    rig.pass.resetHistory()
     resets += 1
     sinceReset = 0
   }
 
-  settings.attach(context, () => last)
-
   const reportOf = (): CloudRenderReport => {
     if (disposed) return cloudReportIdle()
     const on = served !== null
+    const { pass, tables } = rig
     const layerTarget = pass.layerRT
     const rest: Omit<CloudRenderReport, 'settle'> = {
       ...cloudReportIdle(),
@@ -396,8 +473,9 @@ function build(
       resets,
       sinceReset,
       pending: {
-        // The air's tables, which the port's light reads: dark until all four.
-        maps: on && tables < ATMOSPHERE_TABLES,
+        // The served body's air, then its tables, which the port's light
+        // reads: dark until all four.
+        maps: airPending || (on && tables < ATMOSPHERE_TABLES),
         clipmap: false,
         volume: false,
         sunDepth: false,
@@ -413,7 +491,6 @@ function build(
     overPass,
     beginFrame(inputs, sensor) {
       if (disposed) return
-      settings.flush(context)
       // The levers the page holds, drawn with or not: what the report says.
       levers = inputs === null ? null : { ...inputs.levers }
       const body =
@@ -428,11 +505,29 @@ function build(
               },
               inputs.levers.served,
             )
-      if (inputs === null || body === null) {
+      // The served body's air: its recipe as the ground's tables hold it.
+      const scattering =
+        inputs === null || body === null ? null : inputs.scattering(body)
+      airPending = body !== null && body.hasAtmosphere && scattering === null
+      if (inputs === null || body === null || airPending) {
         served = null
         anchor = null
+        settings.flush(rig.context)
         return
       }
+      if (scattering !== null) {
+        const air = cloudsAirParameters(
+          scattering.recipe,
+          body.trueRadius,
+          AEROSOL_ASYMMETRY,
+        )
+        if (cloudsAirKey(air) !== rig.key) {
+          swapRig(air)
+          anchor = null
+        }
+      }
+      settings.flush(rig.context)
+      const { context, atmosphere } = rig
       const eye = inputs.camera.position
       served = body
       renderer.getSize(css)
@@ -491,16 +586,20 @@ function build(
         compression: body.placement.compression,
         gain: gain.value.toArray(),
         processing: sensor.processing,
-        tables,
+        air: rig.key === null ? 'takram' : 'served',
+        airTop:
+          atmosphere.parameters.topRadius - atmosphere.parameters.bottomRadius,
+        rigs,
+        tables: rig.tables,
         frames,
-        marches,
+        marches: marchesBefore + rig.marches,
         graphVersion: context.graphVersion,
       }
       if (!inspected) {
         inspected = true
         const { diagnostics, readiness } = inspectCloudsSetup({
           renderer,
-          pass,
+          pass: rig.pass,
           atmosphere,
           depthMode: 'scene',
         })
@@ -551,23 +650,12 @@ function build(
       if (disposed) return
       disposed = true
       radianceMeter.dispose()
-      settings.detach(context)
-      tablesOf.removeEventListener('update', tabled)
       scene.remove(mesh)
       removeProviders()
       inner.dispose()
-      layer.dispose()
-      pass.dispose()
-      // The baked textures are the page's, and outlive this chain.
-      context.localWeatherTexture = null
-      context.shapeTexture = null
-      context.shapeDetailTexture = null
-      context.turbulenceTexture = null
-      context.dispose()
-      atmosphere.dispose()
+      rig.dispose()
       depth.dispose()
       geometry.dispose()
-      material.dispose()
     },
   }
 }
