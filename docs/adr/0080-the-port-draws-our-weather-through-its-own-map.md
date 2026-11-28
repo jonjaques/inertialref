@@ -2,6 +2,8 @@
 
 Status: accepted · 28 Nov 2026. Builds on [ADR-0076](0076-the-webgpu-cloud-renderer-is-takrams-port.md)
 and [ADR-0070](0070-the-weather-is-a-bodys-own-and-a-layer-turns-with-its-world.md).
+Amends [ADR-0067](0067-a-preset-holds-its-weather-and-a-cornerstone-is-a-preset-no-list-shows.md):
+the port applies a picture's weather, and reports `drawn`.
 
 ## Context
 

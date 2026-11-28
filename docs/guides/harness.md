@@ -483,7 +483,8 @@ and current limitation.
 
 **A picture can hold its weather.** Version 3 adds `weather: { regime }`, a
 scenario's id or `'climate'`. On a wet world without an authored deck, the
-default WebGPU port draws its stock map and reports `'renderer-default'`.
+default WebGPU port draws the requested regime through its weather map and
+reports `'drawn'`.
 Earth keeps its textured deck. An explicit renderer link can force the volume
 over Earth. Use `?clouds=1` for the port, or `?clouds=march` for the native
 diagnostic, which reports `'drawn'` when it applies the requested regime.
