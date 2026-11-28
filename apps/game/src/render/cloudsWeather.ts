@@ -19,7 +19,6 @@ import {
   texture,
   uniform,
   vec2,
-  vec3,
   vec4,
 } from 'three/tsl'
 import type { CloudsContext } from 'three-clouds-webgpu'
@@ -65,9 +64,9 @@ import {
 export const TIE = 1 / 32
 
 /**
- * Each lane's potential, `w_k + TIE·w_tie`, at the 33 quantiles 0, 1/32, … 1
- * of the pinned `local_weather.png`'s texels: low from R with B, middle from G
- * with A, high from B with R.
+ * Each channel's potential, `w + TIE·w_tie`, at the 33 quantiles 0, 1/32, … 1
+ * of the pinned `local_weather.png`'s texels: R with B, G with A, B with R and
+ * A with G. A lane reads the channel its layer names.
  */
 export const WEATHER_QUANTILES: readonly (readonly number[])[] = [
   [
@@ -88,12 +87,27 @@ export const WEATHER_QUANTILES: readonly (readonly number[])[] = [
     0.5603, 0.5778, 0.5961, 0.6157, 0.6353, 0.6549, 0.6759, 0.6988, 0.7249,
     0.7529, 0.7869, 0.8273, 0.8814, 1.0206,
   ],
+  [
+    0.0, 0.0553, 0.0863, 0.1114, 0.1357, 0.157, 0.1804, 0.2001, 0.2214, 0.2431,
+    0.2627, 0.2841, 0.3059, 0.326, 0.3485, 0.3686, 0.3914, 0.4132, 0.4355,
+    0.4593, 0.4836, 0.5098, 0.5355, 0.5638, 0.5922, 0.624, 0.6588, 0.6968, 0.74,
+    0.7882, 0.8434, 0.9118, 1.0272,
+  ],
 ]
+
+/** Each channel's tie: R with B, G with A, B with R, A with G. */
+const TIES = { r: 'b', g: 'a', b: 'r', a: 'g' } as const
+const CHANNELS = ['r', 'g', 'b', 'a'] as const
 
 const KNOTS = WEATHER_QUANTILES[0]!.length
 
 /** Seconds of the weather's clock past which a bake is taken again. */
 const REBAKE_SECONDS = 30
+/**
+ * Seconds of the weather's clock in one frame past which the clock jumped: a
+ * scrub or a preset's instant, not a warp's 166 s a frame at 10,000×.
+ */
+const CUT_SECONDS = 600
 /** Rows a frame a progressive bake takes: the window in eight frames. */
 const ROWS_A_FRAME = COVER_SIZE / 8
 /**
@@ -139,9 +153,11 @@ export function weatherOffset(
   const latitude = Math.asin(Math.min(Math.max(point.y / radius, -1), 1))
   const longitude = Math.atan2(point.x, point.z)
   const parallel = radius * Math.cos(latitude)
+  // The march adds the offset to its coordinate, so a structure carried east
+  // by the wind is the offset carried west.
   const east =
-    parallel * longitude + parallel * frame.weather.turn[0] * frame.time
-  const north = radius * latitude + frame.weather.drift * frame.time
+    parallel * longitude - parallel * frame.weather.turn[0] * frame.time
+  const north = radius * latitude - frame.weather.drift * frame.time
   // Near the anchor a meter east moves the face coordinate by
   // (∂a/∂east)/2; at (0.5, 0) the relaxation's slopes are measured, not √2.
   const unitX = R / (FACE_SLOPE.x * 0.5 * repeat.x)
@@ -173,8 +189,10 @@ function coverTexture(name: string): DataTexture {
 function quantileTexture(): DataTexture {
   const data = new Uint16Array(KNOTS * 4)
   for (let k = 0; k < KNOTS; k += 1)
-    for (let lane = 0; lane < 3; lane += 1)
-      data[k * 4 + lane] = DataUtils.toHalfFloat(WEATHER_QUANTILES[lane]![k]!)
+    for (let channel = 0; channel < 4; channel += 1)
+      data[k * 4 + channel] = DataUtils.toHalfFloat(
+        WEATHER_QUANTILES[channel]![k]!,
+      )
   const map = new DataTexture(data, KNOTS, 1, RGBAFormat, HalfFloatType)
   map.minFilter = LinearFilter
   map.magFilter = LinearFilter
@@ -201,9 +219,15 @@ export interface CloudsWeatherFrame {
 export interface CloudsWeather {
   /** What the port's `weatherSampler` takes: the same function for the page's life. */
   readonly sampler: NonNullable<CloudsContext['weatherSampler']>
-  /** Bakes what the frame owes and writes the context's layers and the read's uniforms. */
-  update(context: CloudsContext, frame: CloudsWeatherFrame): void
-  dispose(): void
+  /**
+   * Bakes what the frame owes and writes the context's layers and the read's
+   * uniforms, leaving alone what `authored` says the author holds.
+   */
+  update(
+    context: CloudsContext,
+    frame: CloudsWeatherFrame,
+    authored: (path: string) => boolean,
+  ): void
 }
 
 export function createCloudsWeather(): CloudsWeather {
@@ -223,6 +247,10 @@ export function createCloudsWeather(): CloudsWeather {
   let bakedKey: string | null = null
   let bakedTime = 0
   let baking: { frame: CloudsWeatherFrame; row: number } | null = null
+  /** The weather's clock last frame: a jump past `CUT_SECONDS` is a cut. */
+  let clock = Number.NaN
+  /** Each lane's channel, as the sampler routes them when the graph builds. */
+  let laneChannels: readonly string[] = ['r', 'g', 'b', 'a']
 
   const upload = (into: DataTexture, cover: Float32Array): void => {
     const bytes = into.image.data as Uint8Array
@@ -251,11 +279,6 @@ export function createCloudsWeather(): CloudsWeather {
         toNode.sample(at).level(float(0)),
         blend,
       )
-      const potential = vec3(
-        w.r.add(w.b.mul(TIE)),
-        w.g.add(w.a.mul(TIE)),
-        w.b.add(w.r.mul(TIE)),
-      )
       // The table's texel centers are its knots, so a linear read is the
       // quantile function between them.
       const knot = (share: Node<'float'>) =>
@@ -267,25 +290,41 @@ export function createCloudsWeather(): CloudsWeather {
             .div(KNOTS),
           0.5,
         )
-      const quantile = vec3(
-        quantileNode.sample(knot(cover.r)).level(float(0)).r,
-        quantileNode.sample(knot(cover.g)).level(float(0)).g,
-        quantileNode.sample(knot(cover.b)).level(float(0)).b,
-      )
-      return vec4(saturate(potential.add(threshold).sub(quantile)), 0)
+      const levels = [cover.r, cover.g, cover.b]
+      const thresholds = [threshold.x, threshold.y, threshold.z]
+      /*
+       * The port swizzles this read by each layer's channel, so each channel
+       * carries the shifted potential of the first of our three lanes that
+       * names it, read from that channel of the map; a channel none of them
+       * names carries the map as it is. Channels are graph shape: the port
+       * rebuilds the march when one changes, and this reads them then.
+       */
+      const out = CHANNELS.map((channel) => {
+        const lane = laneChannels.indexOf(channel)
+        if (lane < 0 || lane > 2) return w[channel]
+        const potential = w[channel].add(w[TIES[channel]].mul(TIE))
+        const quantile = quantileNode
+          .sample(knot(levels[lane]!))
+          .level(float(0))[channel]
+        return saturate(potential.add(thresholds[lane]!).sub(quantile))
+      })
+      return vec4(out[0]!, out[1]!, out[2]!, out[3]!)
     }) as unknown as ReturnType<CloudsWeather['sampler']>
 
   return {
     sampler,
-    update(context, frame) {
-      // Our three levels on the port's first three lanes; the fourth stays
-      // empty. Magnitudes only, so nothing rebuilds.
+    update(context, frame, authored) {
+      // Our three levels on the port's first three lanes, unless the author
+      // holds a lane's height or its base. An absent level has no thickness,
+      // and the port turns its lane off.
       const layers = context.cloudLayers
       frame.weather.levels.forEach((level, k) => {
         const layer = layers[k]!
-        layer.altitude = level.base
-        layer.height = Math.max(level.top - level.base, 1)
+        if (!authored(`cloudLayers.${k}.altitude`)) layer.altitude = level.base
+        if (!authored(`cloudLayers.${k}.height`))
+          layer.height = Math.max(level.top - level.base, 0)
       })
+      laneChannels = layers.map((layer) => layer.channel)
       // The potential each lane's threshold lands on: mix(w^e, 1, f) = 1 − C.
       // Where 1 − C ≤ f the port draws cloud at every texel of the lane, and
       // no shift thins it: its own coverage set that high is the author's.
@@ -303,14 +342,24 @@ export function createCloudsWeather(): CloudsWeather {
 
       // The map where the anchor stands on the body, drifting with the low
       // level's wind: every anchor stands the eye at the face's middle, and
-      // without this every place draws the same clouds over it.
-      context.localWeatherVelocity.set(0, 0)
-      context.localWeatherOffset.copy(
-        weatherOffset(frame, context.localWeatherRepeat),
-      )
-      offset.value.copy(context.localWeatherOffset)
+      // without this every place draws the same clouds over it. The author's
+      // offset or velocity, where held, stands instead.
+      if (!authored('localWeatherVelocity'))
+        context.localWeatherVelocity.set(0, 0)
+      if (!authored('localWeatherOffset'))
+        context.localWeatherOffset.copy(
+          weatherOffset(frame, context.localWeatherRepeat),
+        )
+      // What the march will add, as the port derives it (`updateOffsets`).
+      offset.value
+        .copy(context.localWeatherOffset)
+        .addScaledVector(context.localWeatherVelocity, context.time)
 
-      if (frame.key !== bakedKey) {
+      // A jump of the clock — a scrub, a preset's instant — is a cut, and an
+      // unfinished bake for another instant is dropped with it.
+      const jumped = Math.abs(frame.time - clock) > CUT_SECONDS
+      clock = frame.time
+      if (frame.key !== bakedKey || jumped) {
         // A cut: the whole window now, no fade.
         bakeCoverRows(
           staging,
@@ -352,11 +401,6 @@ export function createCloudsWeather(): CloudsWeather {
       blend.value = 0
       bakedTime = at.time
       baking = null
-    },
-    dispose() {
-      from.dispose()
-      to.dispose()
-      quantiles.dispose()
     },
   }
 }

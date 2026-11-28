@@ -619,21 +619,32 @@ function build(
       const record = inputs.record(body.address)
       if (record !== null) {
         const lever = inputs.levers.weather
-        if (weatherFor?.address !== body.address || weatherFor.lever !== lever)
+        if (
+          weatherFor?.address !== body.address ||
+          weatherFor.lever !== lever
+        ) {
+          // Another weather on the same body: what the histories hold is the
+          // last one's.
+          if (weatherFor?.address === body.address) reset()
           weatherFor = {
             address: body.address,
             lever,
             weather: assets.weatherOf(record, lever),
           }
+        }
         if (basisFor?.anchor !== anchor)
           basisFor = { anchor, basis: coverBasis(anchor.point) }
-        assets.weather.update(context, {
-          weather: weatherFor.weather,
-          basis: basisFor.basis,
-          sun: Q.rotate(Q.conjugate(body.orientation), sun),
-          time: inputs.renderTime,
-          key: `${body.address}:${lever}:${anchor.point.x}:${anchor.point.y}:${anchor.point.z}:${rig.key ?? ''}`,
-        })
+        assets.weather.update(
+          context,
+          {
+            weather: weatherFor.weather,
+            basis: basisFor.basis,
+            sun: Q.rotate(Q.conjugate(body.orientation), sun),
+            time: inputs.renderTime,
+            key: `${body.address}:${lever}:${anchor.point.x}:${anchor.point.y}:${anchor.point.z}:${rig.key ?? ''}`,
+          },
+          settings.authored,
+        )
       }
       // The march's stride by the eye's height over the layers' top.
       let top = 0

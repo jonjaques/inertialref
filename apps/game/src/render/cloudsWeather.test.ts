@@ -3,7 +3,15 @@ import { createRequire } from 'node:module'
 import { inflateSync } from 'node:zlib'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { TIE, WEATHER_QUANTILES } from './cloudsWeather.ts'
+import { Vector2 } from 'three/webgpu'
+import type { BodyWeather } from '@inertialref/rendering'
+import { coverBasis } from './cloudsCover.ts'
+import {
+  type CloudsWeatherFrame,
+  TIE,
+  WEATHER_QUANTILES,
+  weatherOffset,
+} from './cloudsWeather.ts'
 
 /*
  * The weather read's tables against the pinned map they were measured from,
@@ -66,12 +74,13 @@ const require = createRequire(import.meta.url)
 const MAP = decodePng(
   readFileSync(require.resolve('three-clouds-webgpu/assets/local_weather.png')),
 )
-/** The three lanes' potentials over every texel, sorted: low R+B, middle G+A, high B+R. */
+/** Each channel's potential over every texel, sorted: R+B, G+A, B+R, A+G. */
 const POTENTIALS = (
   [
     [0, 2],
     [1, 3],
     [2, 0],
+    [3, 1],
   ] as const
 ).map(([own, tie]) => {
   const values = new Float64Array(MAP.pixels.length / 4)
@@ -105,7 +114,7 @@ describe('the weather read', () => {
   it('draws cloud over the share of the map it is asked to, at any threshold the port sets', () => {
     fc.assert(
       fc.property(
-        fc.integer({ min: 0, max: 2 }),
+        fc.integer({ min: 0, max: 3 }),
         fc.double({ min: 0.02, max: 0.98, noNaN: true }),
         fc.double({ min: 0.1, max: 0.9, noNaN: true }),
         fc.double({ min: 0, max: 0.8, noNaN: true }),
@@ -129,6 +138,46 @@ describe('the weather read', () => {
         },
       ),
       { numRuns: 60 },
+    )
+  })
+
+  it('carries the map east with the wind: the offset falls by the ground the wind covers', () => {
+    const repeat = new Vector2(100, 100)
+    fc.assert(
+      fc.property(
+        fc.double({ min: -0.8, max: 0.8, noNaN: true }),
+        fc.double({ min: -3, max: 3, noNaN: true }),
+        fc.double({ min: 1e-7, max: 5e-5, noNaN: true }),
+        fc.double({ min: 0, max: 1e9, noNaN: true }),
+        fc.double({ min: 1, max: 600, noNaN: true }),
+        (latitude, longitude, turn, time, step) => {
+          const radius = 4e6
+          const point = {
+            x: radius * Math.cos(latitude) * Math.sin(longitude),
+            y: radius * Math.sin(latitude),
+            z: radius * Math.cos(latitude) * Math.cos(longitude),
+          }
+          const frame = (at: number): CloudsWeatherFrame => ({
+            weather: { turn: [turn, 0, 0], drift: 0 } as unknown as BodyWeather,
+            basis: coverBasis(point),
+            sun: { x: 0, y: 1, z: 0 },
+            time: at,
+            key: '',
+          })
+          const before = weatherOffset(frame(time), repeat)
+          const after = weatherOffset(frame(time + step), repeat)
+          // The ground the wind covers east, in map units east.
+          const east = radius * Math.cos(latitude) * turn * step
+          const unit = 6_378_137 / ((Math.sqrt(7) / 2) * 0.5 * repeat.x)
+          const moved = after.x - before.x
+          const wrapped = moved - Math.round(moved + east / unit)
+          // Float64 through 1e9 seconds of turn: a millionth of a unit.
+          expect(
+            Math.abs(wrapped + east / unit - Math.round(wrapped + east / unit)),
+          ).toBeLessThan(1e-6)
+          expect(after.y).toBeCloseTo(before.y, 9)
+        },
+      ),
     )
   })
 })
