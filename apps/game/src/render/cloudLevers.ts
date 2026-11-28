@@ -1,6 +1,5 @@
 import { hashString } from '@inertialref/procedural'
 import { SCENARIO_IDS, type ScenarioId } from '@inertialref/rendering'
-import { CLOUD_MAX_STEPS_COUNTED } from './cloudKinds.ts'
 
 /*
  * The cloud system's levers: what a script sets on `engine.clouds` to draw
@@ -53,9 +52,11 @@ export const CLOUD_LIGHT_TAPS = [0, 2, 4, 6, 8] as const
  * the runner reads its rungs here and holds no copy. Unlike the taps these
  * are the ladders' rungs, not the levers' values: either lever takes any
  * positive number, so a script may set one between the rungs, and a step
- * budget up to `CLOUD_MAX_STEPS_COUNTED`, the most a ray's counts hold.
+ * budget up to `CLOUD_MAX_STEPS_COUNTED`.
  */
 export const CLOUD_MAX_STEPS = [96, 128, 192, 256] as const
+/** The largest step budget the `maxSteps` lever takes. */
+export const CLOUD_MAX_STEPS_COUNTED = 1006
 export const CLOUD_FAR_FOOTPRINTS = [200, 400, 800, 1600] as const
 
 /** How first-order light takes its phase's radius: the ray's mean, a few bins a level, or each sample's own. */

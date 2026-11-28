@@ -525,7 +525,7 @@ export class GameEngine {
   #cloudFront: CloudFrontHandle | null = null
 
   /**
-   * `?clouds=march`'s chunk, or the port's, resolved in the canvas's
+   * The port's chunk, resolved in the canvas's
    * renderer factory. Null when the canvas has no cloud renderer. What comes back builds a system
    * that writes this engine's front handle, so every chain the sensor builds
    * feeds the one handle the scene's materials hold.
@@ -558,9 +558,6 @@ export class GameEngine {
    * and name the body they are served on.
    */
   cloudTunables: CloudsHandle | null = null
-
-  /** Whether the canvas being built needs the native march's sky table. */
-  cloudSkyTable = false
 
   /**
    * What a material drawn after the composite reads the clouds in front of

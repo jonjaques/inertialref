@@ -1,9 +1,5 @@
 import { createTaskRegistry, type TaskRegistry } from '@inertialref/workers'
-import {
-  bakeAtmosphereTask,
-  convolvePhaseTask,
-} from '../render/atmosphereTask.ts'
-import { cloudStatisticsTask } from '../render/cloudStatisticsTask.ts'
+import { bakeAtmosphereTask } from '../render/atmosphereTask.ts'
 
 /**
  * What this client's workers serve: the shared registry, plus the tasks only
@@ -20,7 +16,5 @@ import { cloudStatisticsTask } from '../render/cloudStatisticsTask.ts'
 export function createGameTaskRegistry(): TaskRegistry {
   const registry = createTaskRegistry()
   registry.register(bakeAtmosphereTask)
-  registry.register(convolvePhaseTask)
-  registry.register(cloudStatisticsTask)
   return registry
 }

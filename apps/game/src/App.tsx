@@ -115,14 +115,12 @@ import {
 let singleton: GameEngine | null = null
 
 /**
- * The two cloud chunks, each its own `import()` so the page loads neither
- * until a canvas asks. `cloudsServed`, the air's mapping and the weather's are handed in
- * rather than imported by the takram chunk, which would re-partition the
+ * The cloud chunk, its own `import()` so the page loads none of it until a
+ * canvas asks. `cloudsServed`, the air's mapping and the weather's are handed
+ * in rather than imported by the takram chunk, which would re-partition the
  * page's chunks.
  */
 const CLOUD_LOADERS: CloudsLoaders = {
-  native: () =>
-    import('./render/cloudSystem.ts').then((chunk) => chunk.createCloudSystem),
   port: (preset) =>
     import('./render/clouds.ts').then((chunk) =>
       chunk.loadClouds(

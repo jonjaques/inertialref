@@ -4,8 +4,7 @@ import { MAX_CLOUD_LAYERS, type WeatherScenario } from './weatherScenario.ts'
 /*
  * The cloud shells' geometry from heights, in float64: the eye's height over
  * every boundary, the stable crossings, and altitude along a ray and at a
- * point. The CPU reference `cloudGeometry.ts` is held to, and the place a
- * crossing is formed from two heights rather than two radii (rule 52).
+ * point: the place a crossing is formed from two heights rather than two radii (rule 52).
  *
  * Each function takes the shader's own operations in the shader's own order,
  * so where the GPU test compares the two the only difference is the width of
@@ -35,8 +34,8 @@ const BOUNDARIES = 2 * MAX_CLOUD_LAYERS
 
 /**
  * A scenario's six boundaries, each layer's base and top in order, an absent
- * layer at the union's top as `cloudUniforms.ts` writes it, so a march that
- * unrolls over all three finds nothing there.
+ * layer at the union's top, so a march that unrolls over all three finds
+ * nothing there.
  */
 export function shellBoundaries(s: WeatherScenario): readonly number[] {
   const pairs = s.layers

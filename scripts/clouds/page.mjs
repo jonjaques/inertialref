@@ -23,7 +23,7 @@ import { histogramStats } from './diff.mjs'
 
 /*
  * Every read spans whole cycles of the far bake, which draws one of its 45
- * blocks a frame (`FAR_CYCLE`, `cloudFarAtlas.ts`) and whose blocks cost what
+ * blocks a frame (`FAR_CYCLE`) and whose blocks cost what
  * the layer rows under them hold: at far-shore over fair-cumulus, 2.6–2.9 ms
  * for a block of the first layer's rows and 0–0.13 ms for each of the 27 over
  * the two layers the scenario does not have (measured, one frame a read). A
@@ -116,7 +116,7 @@ export async function cloudStep(step) {
     stance() {
       if (typeof ir.clouds !== 'function' || engine.cloudsAvailable !== true)
         throw new Error(
-          'this page has no cloud system: the URL needs clouds=march, and the build ir.clouds()',
+          'this page has no cloud system: the URL needs clouds=1, and the build ir.clouds()',
         )
       set(step.levers)
       const at = step.stance

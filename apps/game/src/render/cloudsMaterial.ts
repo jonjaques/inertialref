@@ -11,9 +11,7 @@ import { Fn, mrt, output, vec4 } from 'three/tsl'
 import { sensorRadiance } from './radiance.ts'
 
 /*
- * The native composite's blend (`compositeOver`, `cloudComposite.ts`),
- * written again because that module is the native system's and this chunk
- * loads none of it: premultiplied over, (One, OneMinusSrcAlpha), and alpha
+ * The over-blend: premultiplied over, (One, OneMinusSrcAlpha), and alpha
  * left as the scene wrote it.
  */
 function compositeOver(material: MeshBasicNodeMaterial): void {

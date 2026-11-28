@@ -27,9 +27,7 @@ import { marchSkyFaces, skyMomentsAt } from './skyIrradiance.ts'
 import { crossingForm, UNSPREAD_SHAPE } from './weatherField.ts'
 
 /*
- * The crossing's law and the step's integral, the arithmetic the trace's
- * kernel is held to (`cloudTrace.gpu.test.ts` runs the kernel's own
- * functions against these).
+ * The crossing's law and the step's integral.
  *
  * Every quantity is drawn uniform in its value, or in its logarithm where
  * its range spans decades: fast-check's `fc.double` draws almost every value

@@ -17,9 +17,8 @@ import { uniform } from 'three/tsl'
 import { ATMOSPHERE_GAIN } from '@inertialref/rendering'
 import { LineSegments2 } from 'three/addons/lines/webgpu/LineSegments2.js'
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js'
-import { KNOT_PADDING } from './cloudKnots.ts'
-import { createCloudFrontHandle } from './cloudSystem.ts'
-import type { CloudTraceTextures } from './cloudTrace.ts'
+import { createCloudFrontHandle, KNOT_PADDING } from './cloudFront.ts'
+import type { CloudFrontTextures } from './cloudSystem.ts'
 import { createEntryTraceMaterials } from './entryTrace.ts'
 import { openGpu, type GpuSession } from './gpuHarness.ts'
 import { setSceneExposure } from './radiance.ts'
@@ -108,7 +107,7 @@ function slab(
   [entry, exit]: readonly [number, number],
   through: number,
   light: number,
-): CloudTraceTextures {
+): CloudFrontTextures {
   const half = (values: readonly number[]) =>
     new Uint16Array(values.map((v) => DataUtils.toHalfFloat(v)))
   const pad = KNOT_PADDING.depth
@@ -135,12 +134,9 @@ function slab(
   depth.needsUpdate = true
   knots.needsUpdate = true
   return {
-    light: depth,
-    aux: depth,
     knotDepth: depth,
     knotLight: knots,
-    extent: { width: 1, height: 1 },
-  } as unknown as CloudTraceTextures
+  } as unknown as CloudFrontTextures
 }
 
 describe('the trace seen through the clouds in front of it', () => {

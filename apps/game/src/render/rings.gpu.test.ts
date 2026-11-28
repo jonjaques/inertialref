@@ -12,9 +12,8 @@ import {
   Vector3,
 } from 'three/webgpu'
 import { ATMOSPHERE_GAIN } from '@inertialref/rendering'
-import { KNOT_PADDING } from './cloudKnots.ts'
-import { type CloudFrontHandle, createCloudFrontHandle } from './cloudSystem.ts'
-import type { CloudTraceTextures } from './cloudTrace.ts'
+import { createCloudFrontHandle, KNOT_PADDING } from './cloudFront.ts'
+import type { CloudFrontHandle, CloudFrontTextures } from './cloudSystem.ts'
 import { type GpuSession, openGpu } from './gpuHarness.ts'
 import { createRingMaterial } from './planet.ts'
 import { proceduralRingStrip } from './proceduralRings.ts'
@@ -208,12 +207,12 @@ describe('a ring against phase', () => {
  * page builds it before the first cloud frame.
  */
 
-/** A one-texel trace: one slab's knot, the other three padding. */
+/** One texel of knots: one slab's, the other three padding. */
 function slab(
   [entry, exit]: readonly [number, number],
   through: number,
   light: number,
-): CloudTraceTextures {
+): CloudFrontTextures {
   const half = (values: readonly number[]) =>
     new Uint16Array(values.map((v) => DataUtils.toHalfFloat(v)))
   const pad = KNOT_PADDING.depth
@@ -240,12 +239,9 @@ function slab(
   depth.needsUpdate = true
   knots.needsUpdate = true
   return {
-    light: depth,
-    aux: depth,
     knotDepth: depth,
     knotLight: knots,
-    extent: { width: 1, height: 1 },
-  } as unknown as CloudTraceTextures
+  } as unknown as CloudFrontTextures
 }
 
 describe('a ring seen through the clouds in front of it', () => {
@@ -254,7 +250,7 @@ describe('a ring seen through the clouds in front of it', () => {
   /** The knots are half floats: a step of 2⁻¹¹ under one, and the light's own beside it. */
   const WITHIN = 2e-3
 
-  async function drawn(front?: CloudFrontHandle, follow?: CloudTraceTextures) {
+  async function drawn(front?: CloudFrontHandle, follow?: CloudFrontTextures) {
     const ring = createRingMaterial(front)
     // Opaque: optical depth this deep blocks every line of sight.
     ring.opticalDepth.value = 50

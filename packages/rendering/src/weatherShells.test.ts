@@ -13,8 +13,7 @@ import {
 /*
  * The shells are where rule 52 is kept: a crossing and an altitude are formed
  * from heights, and the arithmetic is held here as a property of the formula
- * itself, beside `cloudGeometry.gpu.test.ts`, which holds the TSL port to the
- * same bounds on the real GPU.
+ * itself.
  */
 
 /** Bodies from a 100 km moon to a gas giant. */
@@ -103,7 +102,7 @@ describe('a ray meeting a shell', () => {
 const f = Math.fround
 
 /**
- * `cloudGeometry.ts`'s `heightFrom` an operation at a time in float32, from
+ * A shader's `heightFrom` an operation at a time in float32, from
  * the uniforms' float32 values: the datum radius and the eye's height
  * uploaded as floats, h_e(2R + h_e) formed in float64 and uploaded rounded,
  * r_e = R + h_e summed on the GPU, and μ and t the kernel's own floats.

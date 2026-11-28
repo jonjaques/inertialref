@@ -173,12 +173,6 @@ export function cloudsPlacement(
 /* The body and its sun                                                       */
 /* ------------------------------------------------------------------------- */
 
-/*
- * The two rules below are `cloudFrame.ts`'s own, `servedBody` and `trueSun`,
- * written again: that module is the native march's frame and reaches its
- * tables, and the clouds chunk loads none of them.
- */
-
 /**
  * The body the clouds are drawn on: the wet one whose air the eye is inside,
  * else the largest wet one by angular radius; `forced` wins, and one not in
@@ -226,7 +220,7 @@ function trueOffset(placement: RenderPlacement, eye: Vec3): Vec3 | null {
  * positions, which carry compression's parallax.
  *
  * A scene with no star, or a body on its star, has no sun to face, and the
- * body's pole stands in, as it does for the native frame (`bodySun`). The
+ * body's pole stands in. The
  * port's sun starts as the zero vector, which its own setup inspection
  * reports as `direction.invalid`, so a direction is written on every frame.
  */

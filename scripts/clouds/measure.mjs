@@ -635,7 +635,7 @@ export function session(run, { url, port, fresh }) {
   const cold = run.type === 'cold'
   const query = [
     ...(cold ? ['timing=full'] : []),
-    cold && !run.flag ? 'clouds=0' : 'clouds=march',
+    cold && !run.flag ? 'clouds=0' : 'clouds=1',
     ...QUERY,
     ...pageQuery(run),
   ]

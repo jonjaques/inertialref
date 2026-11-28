@@ -11,11 +11,7 @@ import type { GameEngine } from '../engine/GameEngine.ts'
 import { BOOT_PHASE } from '../engine/frameTiming.ts'
 import type { RendererHandle } from './createRenderer.ts'
 import type { CloudFrontHandle } from './cloudSystem.ts'
-import {
-  scatteringFor,
-  scatteringWants,
-  warmScattering,
-} from './atmosphereLuts.ts'
+import { scatteringFor, warmScattering } from './atmosphereLuts.ts'
 import { createAtmosphereMaterial, createStarMaterial } from './materials.ts'
 import {
   createCloudMaterial,
@@ -215,12 +211,7 @@ async function warm(
     units: bakes.length,
     run: async (done) => {
       for (const bake of bakes) {
-        const set = scatteringFor(
-          bake.haze,
-          bake.topRatio,
-          bake.heights,
-          scatteringWants(engine),
-        )
+        const set = scatteringFor(bake.haze, bake.topRatio, bake.heights)
         renderer.initTexture(set.transmittance)
         renderer.initTexture(set.multiScatter)
         done()
@@ -334,12 +325,7 @@ export function watchSystemAtmospheres(engine: GameEngine): () => void {
       return
     }
     queue = queue.slice(1)
-    scatteringFor(
-      next.haze,
-      next.topRatio,
-      next.heights,
-      scatteringWants(engine),
-    )
+    scatteringFor(next.haze, next.topRatio, next.heights)
     setTimeout(drain, 0)
   }
 
@@ -354,17 +340,13 @@ export function watchSystemAtmospheres(engine: GameEngine): () => void {
     const pool = engine.pool()
     if (pool !== null) {
       for (const bake of bakes) {
-        void warmScattering(
-          pool,
-          bake.haze,
-          bake.topRatio,
-          bake.heights,
-          scatteringWants(engine),
-        ).catch((cause: unknown) => {
-          // A pool that has gone away mid-session is the only rejection;
-          // the draw-time ask falls back to the synchronous bake.
-          log.warn('atmosphere prefetch declined', { cause: String(cause) })
-        })
+        void warmScattering(pool, bake.haze, bake.topRatio, bake.heights).catch(
+          (cause: unknown) => {
+            // A pool that has gone away mid-session is the only rejection;
+            // the draw-time ask falls back to the synchronous bake.
+            log.warn('atmosphere prefetch declined', { cause: String(cause) })
+          },
+        )
       }
       return
     }

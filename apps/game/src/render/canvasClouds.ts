@@ -1,6 +1,6 @@
 import { getLogger } from '@inertialref/shared'
-// Types only: both cloud systems are chunks of their own, reached by the
-// caller's `import()`, so the page loads neither through this module.
+// Types only: the cloud system is a chunk of its own, reached by the
+// caller's `import()`, so the page does not load it through this module.
 import type { CloudChainFactory } from './cloudSystem.ts'
 import type { CloudsHandle } from './cloudsTunables.ts'
 import {
@@ -12,8 +12,7 @@ import { buildingClouds } from './cloudBuild.ts'
 
 /*
  * What a canvas's renderer factory publishes to the engine about the
- * clouds: the chain's cloud system, the port's settings handle and the
- * atmosphere tables the build needs.
+ * clouds: the chain's cloud system and the port's settings handle.
  *
  * The cloud chunk is a choice made when the renderer is built, so the canvas
  * key rebuilds the renderer when the setting changes, as it does for the
@@ -28,19 +27,17 @@ import { buildingClouds } from './cloudBuild.ts'
 const log = getLogger('game.clouds')
 
 /**
- * The renderer a canvas builds the clouds with: the native march at `?clouds=march`,
- * the port by default or at `?clouds=1`, and at `?clouds=low` the port built at
- * that quality preset from its first frame. `optional` is the player's
- * setting's: an asset failure leaves an ordinary page drawing without clouds
- * and fails a diagnostic link. On WebGL the port is unavailable in either case.
+ * The renderer a canvas builds the clouds with: the port by default or at
+ * `?clouds=1`, and at `?clouds=low` the port built at that quality preset
+ * from its first frame. `optional` is the player's setting's: an asset
+ * failure leaves an ordinary page drawing without clouds and fails a
+ * diagnostic link. On WebGL the port is unavailable in either case.
  */
-export type CloudRenderer =
-  | { readonly kind: 'native' }
-  | {
-      readonly kind: 'port'
-      readonly preset: CloudQuality
-      readonly optional?: boolean
-    }
+export interface CloudRenderer {
+  readonly kind: 'port'
+  readonly preset: CloudQuality
+  readonly optional?: boolean
+}
 
 /** What `render.clouds` builds: takram's renderer at its own preset. */
 export const SETTING_CLOUDS: CloudRenderer = {
@@ -54,7 +51,6 @@ export function cloudRendererOf(
   value: string | null,
 ): CloudRenderer | null | undefined {
   if (value === '0') return null
-  if (value === 'march') return { kind: 'native' }
   const preset =
     value === '1'
       ? DEFAULT_CLOUD_QUALITY
@@ -66,12 +62,10 @@ export function cloudRendererOf(
 export interface CloudsTarget {
   cloudSystemFactory: CloudChainFactory | null
   cloudTunables: CloudsHandle | null
-  cloudSkyTable: boolean
 }
 
-/** The two chunks, each behind the caller's `import()`. */
+/** The cloud chunk, behind the caller's `import()`. */
 export interface CloudsLoaders {
-  readonly native: () => Promise<CloudChainFactory>
   readonly port: (preset: CloudQuality) => Promise<{
     readonly factory: CloudChainFactory
     readonly handle: CloudsHandle
@@ -120,18 +114,8 @@ export function canvasClouds(target: CloudsTarget, loaders: CloudsLoaders) {
       return async (props) => {
         // Before the renderer exists: its preload warms for the clouds.
         buildingClouds(true)
-        // The renderer can open the prebake while the cloud chunk is loading.
-        target.cloudSkyTable = clouds.kind === 'native'
         const build = ++builds
         const newest = (): boolean => build === builds
-        if (clouds.kind === 'native') {
-          const [renderer, system] = await Promise.all([
-            factory(props),
-            loaders.native(),
-          ])
-          if (newest()) publish(system, null)
-          return renderer
-        }
         const optional = clouds.optional === true
         const atLoad = optional ? quality : clouds.preset
         // Start both together. Handle a rejection even if the renderer falls
@@ -176,7 +160,6 @@ export function canvasClouds(target: CloudsTarget, loaders: CloudsLoaders) {
     withoutClouds<P, R>(factory: Factory<P, R>): Factory<P, R> {
       return (props) => {
         buildingClouds(false)
-        target.cloudSkyTable = false
         builds += 1
         publish(null, null)
         return factory(props)
