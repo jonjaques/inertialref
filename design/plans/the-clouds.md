@@ -255,24 +255,39 @@ both paths are held to.
 
 **The done-when** is the boot budget [perf](perf.md) holds for the page
 without clouds, ≤4 s cold on a 20 Mbit connection, plus two seconds, at
-`high`: 6 s. It is not yet established. The measured time from navigation to
-`ir.status().boot === 'booted'`, after the cover has faded, at G1, on the production build served locally, 1440 × 900 at DPR 2 on the M6
-mini with a fresh profile's `high`, is 5.53, 4.90 and 6.04 s with the clouds
-and 4.89, 4.90 and 4.49 s without: the clouds add 0.64 s at the median and at
-most 1.55 s across the samples, and one sample is over 6 s. The 20 Mbit
-connection is unmeasured, with or without the clouds.
+`high`: 6 s. The page without clouds does not hold its own 4 s, so the
+criterion as written cannot be met by the clouds. The time is from
+navigation to `ir.status().boot === 'booted'`, after the cover has faded, at
+G1, on the production build served by `cf dev`, 1440 × 900 at DPR 2 on the
+M6 mini with a fresh profile's `high`.
 
-**The route.** The runs boot with the warm-up the page has, whose census
-includes the cloud chain. The off-screen warm-up of the port's draw passes
-behind the cover is untested.
+| Connection                                      | With clouds           | Without               | The clouds add   |
+| ----------------------------------------------- | --------------------- | --------------------- | ---------------- |
+| Local, warm cache                               | 5.53, 4.90, 6.04 s    | 4.89, 4.90, 4.49 s    | 0.64 s at median |
+| 20 Mbit, 40 ms, cold (`drive.mjs --network 20`) | 29.28, 29.30, 29.28 s | 26.67, 26.57, 26.64 s | 2.64 s at median |
 
-**The download.** The four baked textures are 2.86 MB. `shape.bin` is
-2,097,152 bytes, 1,335,986 under brotli and 1,643,727 under gzip. Brotli
-would save 761,166 bytes a transfer, and gzip 453,425. `shape_detail.bin` is 32,768 bytes, 7,980
-less under brotli and 5,469 under gzip. The two PNGs gain nothing. The deployed
-`shape.bin` answers `content-type: application/octet-stream` with no
-`content-encoding`; why it goes uncompressed, and how often a boot fetches it
-rather than its cache, are open.
+The cold page downloads 60.8 MB before it boots, the clouds' 2.4 MB of it:
+the two hull models are 28 MB (`rocinante.glb` 14.6 MB, `enterprise-d.glb`
+13.6 MB) and the surface maps 25 MB. That is the page's boot, and perf's.
+The clouds' 2.64 s at 20 Mbit is over the two seconds the criterion allows
+them; their textures alone are 0.95 s of it at that rate.
+
+**The download.** The deployed `shape.bin` answers `content-type:
+application/octet-stream`, a type Cloudflare's default compression leaves
+alone, so it crossed the wire whole. The build now writes a gzip copy beside
+it, which the page inflates (`render/cloudsGzip.ts`): 1,643,727 bytes in
+place of 2,097,152, which at 20 Mbit arrives in 4.1 s against 5.1 s and
+boots 0.23 s sooner at the median of three. Brotli would save 307,741 bytes
+more, and no browser inflates brotli in a stream; a zone compression rule
+for `.bin` is the site's configuration and would give it. `shape_detail.bin`
+saves 5,469 bytes under gzip and is left. The service worker keeps every
+`/assets/` file cache-first, so a boot after the first fetches none of them.
+
+**The route.** The cloud chain is in the boot's census, so the page waits for
+the clouds before its cover fades. A boot that reveals without them and
+fades the volume in once its textures land takes their 2.64 s off the boot;
+the off-screen warm-up of the port's draw passes behind the cover is the
+other candidate. Neither is measured.
 
 ### 5.8 The grain
 

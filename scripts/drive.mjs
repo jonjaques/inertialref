@@ -144,6 +144,8 @@ const OPTIONS = {
   document: { type: 'boolean', default: false },
   javascript: { type: 'boolean', default: true },
   'block-url': { type: 'string', multiple: true },
+  /** A cold boot over a connection of this many Mbit, `<mbit>[,<ms>]`. */
+  network: { type: 'string' },
   /** Start `pnpm dev` when nothing answers `--url`; `--no-serve` to fail
    *  instead, which `allowNegative` gives for free. */
   serve: { type: 'boolean', default: true },
@@ -244,6 +246,12 @@ Session flags:
                      --js still evaluates inspection expressions through CDP.
   --block-url <glob> block matching requests before navigation; repeat for more.
                      Pair with --document to inspect a failed runtime startup.
+  --network <mbit>[,<ms>]
+                     a cold boot over a connection of that rate, 40 ms of
+                     latency unless given: the HTTP cache off, the service
+                     worker bypassed, and the origin's caches and databases
+                     cleared before the boot. What the perf budget's 20 Mbit
+                     boot is measured with; pair it with --fresh
   --no-serve         fail instead of starting \`pnpm dev\` when nothing answers
   --tree <path>      the checkout --url must be served from; default this
                      driver's own. After every boot and attach the page's
@@ -352,6 +360,16 @@ const SERVE = values.serve === true
 const JAVASCRIPT = values.javascript === true
 const DOCUMENT = values.document === true || !JAVASCRIPT
 const BLOCKED_URLS = values['block-url'] ?? []
+/** `--network`: the connection's rate in bytes a second and its latency, or null. */
+const NETWORK = (() => {
+  if (values.network === undefined) return null
+  const [mbit, ms = '40'] = values.network.split(',')
+  const rate = Number(mbit)
+  const latency = Number(ms)
+  if (!(rate > 0) || !(latency >= 0))
+    throw new Error(`--network takes <mbit>[,<ms>], not "${values.network}"`)
+  return { bytes: (rate * 1e6) / 8, latency }
+})()
 const STATE = sessionPath(PORT)
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -934,8 +952,19 @@ async function main() {
   // A service worker can satisfy a request without the network blocker seeing
   // it. Failure proofs bypass it; ordinary runs restore its offline behavior.
   await send('Network.setBypassServiceWorker', {
-    bypass: BLOCKED_URLS.length > 0,
+    bypass: BLOCKED_URLS.length > 0 || NETWORK !== null,
   })
+  // A cold boot over a set rate: no HTTP cache to answer from, and the
+  // throughput Chrome holds the page's every request to.
+  if (NETWORK !== null) {
+    await send('Network.setCacheDisabled', { cacheDisabled: true })
+    await send('Network.emulateNetworkConditions', {
+      offline: false,
+      latency: NETWORK.latency,
+      downloadThroughput: NETWORK.bytes,
+      uploadThroughput: NETWORK.bytes,
+    })
+  }
   await send('Emulation.setFocusEmulationEnabled', { enabled: true })
   await send('Emulation.setDeviceMetricsOverride', {
     width: WIDTH,
@@ -946,6 +975,19 @@ async function main() {
   await send('Page.bringToFront')
   const page = { url: URL_, document: DOCUMENT, note, sleep, now: Date.now }
   if (values['keep-storage'] !== true) await clearStorage(send, page)
+  // Cold means the archives too: the sky's cube, the service worker's copies
+  // and its registration would otherwise answer what the network is timing.
+  if (NETWORK !== null) {
+    await send('Page.navigate', { url: 'about:blank' })
+    await send('Storage.clearDataForOrigin', {
+      origin: new URL(URL_).origin,
+      storageTypes: 'cache_storage,indexeddb,service_workers',
+    })
+    note(
+      `network: ${values.network} — ${NETWORK.bytes / 125_000} Mbit, ` +
+        `${NETWORK.latency} ms, HTTP cache off, caches and databases cleared`,
+    )
+  }
   // The boot or the attach, then the guard, before the first step: a page at
   // another operating point, or served from another checkout, is refused
   // before anything is read from it. The session records the controls with
