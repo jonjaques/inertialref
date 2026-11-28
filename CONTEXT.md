@@ -14006,6 +14006,13 @@ missing. takram maps that texel to the ground radius, so the cause is in the
 bake, and it is not found. takram's own Earth hides it, because its aerosol is
 too thin to show it.
 
+The local gate passed and CI refused the page at 60 chunks against 59: the
+clouds chunk had imported `densityColumn` and `AEROSOL_ASYMMETRY` from
+`@inertialref/rendering`, and then `cloudsAirKey` from a module `App` also
+imports. The gate's `chunks` stage reads the last build; `pnpm build` in
+`apps/game` is what counts them. The mapping is handed to `loadClouds`, as
+`cloudsServed` is, and the chunk forms the rig's key itself.
+
 ## Known gaps
 
 - **The cloud guide still needs a human on headphones.** Spoken delivery across
