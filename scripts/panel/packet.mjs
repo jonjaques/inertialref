@@ -55,7 +55,7 @@ import { parseArgs } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
 import { CORNERSTONES } from '../../packages/devtools/src/index.ts'
-import { RIG, STILLS, tagOf } from '../weather/capture.mjs'
+import { CAST_BASELINES, RIG, STILLS, tagOf } from '../weather/capture.mjs'
 import { checkTake } from '../weather/sheet.mjs'
 import { HARNESS_FILES, PICTURES, rulesOf, skeletonOf } from './validate.mjs'
 
@@ -401,6 +401,9 @@ export function gather(inputs, { kind, only, references }) {
         (plate) => armOf(plate, as) === 'experiment' && plate.role !== 'deck',
       )
     for (const plate of plates) {
+      // A cast's baseline still is the cast's evidence, and no picture of a
+      // round: a guard is what is neither, and it would be read as one.
+      if (CAST_BASELINES.includes(plate.picture)) continue
       const arm = armOf(plate, as)
       if (experimentDecks && arm === 'experiment' && plate.role === 'deck')
         continue

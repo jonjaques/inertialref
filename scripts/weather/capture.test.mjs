@@ -132,7 +132,6 @@ describe('the capture’s plan', () => {
       'g6/slow',
       'g6/fast',
       'g6/climate',
-      'g6/injected',
       'g6/zoom',
       'g5/fly',
       'g1/fly',
@@ -269,8 +268,8 @@ describe('the capture’s plan', () => {
       ['volume', 'guard-pair'],
       ['deck', 'deck'],
     ])
-    const injected = plan.find((one) => one.preset.includes('injected'))
-    expect(injected).toMatchObject({ role: 'injected-defect', arm: 'on' })
+    // No cast injects a defect: none the port draws steps on its own.
+    expect(plan.some((one) => one.role === 'injected-defect')).toBe(false)
     expect(plan.filter((one) => one.role === 'clouds-off').length).toBe(9)
     const entry = plan.find((one) =>
       one.preset.startsWith('weather-g5-inside-fly'),
@@ -345,15 +344,15 @@ describe('the capture’s plan', () => {
     const off = castArgs(slow, false)
     expect(off.join(' ')).toContain('on: false')
     expect(castArgs(slow, true).join(' ')).not.toContain('on: false')
-    const injected = castByKey('weather-g6-descent-injected')
-    const args = castArgs(injected, true)
-    expect(jsOf(args)[0]).toBe(setLevers({ handoverBand: 1, maxSteps: 24 }))
+    const climate = castByKey('weather-g6-descent-climate')
+    const args = castArgs(climate, true)
+    expect(jsOf(args)[0]).toBe(setLevers({ weather: 'climate' }))
     // The answers come back in the `--js` order; a cut's settled read last.
     const answer = (values) => ({
       results: values.map((value) => ({ step: 'js', value })),
     })
     const values = jsOf(args).map((_, i) => i)
-    const reads = castReads(injected, true, answer(values))
+    const reads = castReads(climate, true, answer(values))
     expect(reads.levers).toBe(0)
     expect(jsOf(args)[reads.state]).toBe(STATE)
     expect(jsOf(args)[reads.stop]).toBe(stopPath())
@@ -713,9 +712,9 @@ describe('what the capture refuses', () => {
       jsOf(stillArgs('weather-e1-cumulus-orbit', 'deck', 'b.png', levers)),
     ).not.toContain(set)
     // A cast's clouds-on arm over its own; its control keeps its own alone.
-    const injected = castByKey('weather-g6-descent-injected')
-    expect(castLevers(injected, true, levers)).toEqual({
-      ...injected.levers,
+    const climate = castByKey('weather-g6-descent-climate')
+    expect(castLevers(climate, true, levers)).toEqual({
+      ...climate.levers,
       maxSteps: 24,
     })
     expect(castLevers(CASTS[0], false, levers)).toBeNull()
@@ -1620,9 +1619,9 @@ describe('the sheets', () => {
         {
           ...take,
           rate,
-          name: 'weather-g6-descent-injected-on',
+          name: 'weather-g6-descent-climate-on',
           id: 'weather-g6-descent',
-          speed: 'injected',
+          speed: 'climate',
           clouds: true,
           frames: 3,
           hz: 42.57,
@@ -1648,7 +1647,7 @@ describe('the sheets', () => {
       // The still's sheet, and each cast's: clouds off beside clouds on,
       // and a one-arm cast beside a blank naming its control.
       expect(sheets).toHaveLength(3)
-      expect(sheets[2]).toMatchObject({ speed: 'injected' })
+      expect(sheets[2]).toMatchObject({ speed: 'climate' })
       expect(sheets[1]).toMatchObject({
         id: 'weather-g6-descent',
         speed: 'slow',

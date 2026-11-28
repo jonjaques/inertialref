@@ -216,6 +216,10 @@ detector, run over a take kept by hand, finds no strobe and 32 steps of one
 or two levels the control lacks, between 296 and 50 km, where the stride
 does not change. Whether those are the port's history under motion, and
 whether a cast at a rate the rig can hold is clean, is the cast's work.
+The detector has no positive control for the port: the capture's injected
+cast stepped the native march's handover, and no lever the port reads injects
+a step. A control the port draws, a stride or tunable jumped at one frame,
+comes with the cast.
 
 ### 5.6 Motion, and what draws in front of a cloud
 
@@ -266,11 +270,11 @@ texels, against alpha.9's `experimental.freshTexelBlend` off and on.
 Each phase lands green on its own, with its picture and its numbers, as a pull
 request targeting `main`. Dependent phases can stack while a predecessor is in review.
 
-| Phase | Lands                                                                                                                                                  | Done when                                                                                                                    |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| F     | **Our air** in front of a cloud, if the panel asks (§5.3)                                                                                              | §5.3                                                                                                                         |
-| G     | **The descent cast** (§5.4): the stride is ADR-0079's                                                                                                  | A cast from 400 km to standing, at a rate the rig holds, with no frame that steps                                            |
-| H     | **Motion and the front** (§5.6), **boot** (§5.7)                                                                                                       | §5.6, §5.7                                                                                                                   |
+| Phase | Lands                                                     | Done when                                                                         |
+| ----- | --------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| F     | **Our air** in front of a cloud, if the panel asks (§5.3) | §5.3                                                                              |
+| G     | **The descent cast** (§5.4): the stride is ADR-0079's     | A cast from 400 km to standing, at a rate the rig holds, with no frame that steps |
+| H     | **Motion and the front** (§5.6), **boot** (§5.7)          | §5.6, §5.7                                                                        |
 
 There is no phase I: beside a numbered phase the letter reads as a numeral.
 The six phase C plates are the reference for later phases. F's first route

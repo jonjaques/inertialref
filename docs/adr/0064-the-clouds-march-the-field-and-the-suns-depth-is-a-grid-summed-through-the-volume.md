@@ -774,15 +774,15 @@ runs once.
 
 ## Related
 
-- The maps: [`cloudMaps.ts`](../../apps/game/src/render/cloudMaps.ts),
-  [`cloudClipmap.ts`](../../apps/game/src/render/cloudClipmap.ts). The field
+- The maps: [`cloudMaps.ts`](https://github.com/jonjaques/inertialref/blob/8ee90b99/apps/game/src/render/cloudMaps.ts),
+  [`cloudClipmap.ts`](https://github.com/jonjaques/inertialref/blob/8ee90b99/apps/game/src/render/cloudClipmap.ts). The field
   and its three media:
-  [`cloudDensity.ts`](../../apps/game/src/render/cloudDensity.ts),
-  [`cloudField.ts`](../../apps/game/src/render/cloudField.ts). The sun:
-  [`cloudVolume.ts`](../../apps/game/src/render/cloudVolume.ts),
-  [`cloudSunGrid.ts`](../../apps/game/src/render/cloudSunGrid.ts),
-  [`cloudSunlight.ts`](../../apps/game/src/render/cloudSunlight.ts). The far
-  field: [`cloudFarAtlas.ts`](../../apps/game/src/render/cloudFarAtlas.ts).
+  [`cloudDensity.ts`](https://github.com/jonjaques/inertialref/blob/8ee90b99/apps/game/src/render/cloudDensity.ts),
+  [`cloudField.ts`](https://github.com/jonjaques/inertialref/blob/8ee90b99/apps/game/src/render/cloudField.ts). The sun:
+  [`cloudVolume.ts`](https://github.com/jonjaques/inertialref/blob/8ee90b99/apps/game/src/render/cloudVolume.ts),
+  [`cloudSunGrid.ts`](https://github.com/jonjaques/inertialref/blob/8ee90b99/apps/game/src/render/cloudSunGrid.ts),
+  [`cloudSunlight.ts`](https://github.com/jonjaques/inertialref/blob/8ee90b99/apps/game/src/render/cloudSunlight.ts). The far
+  field: [`cloudFarAtlas.ts`](https://github.com/jonjaques/inertialref/blob/8ee90b99/apps/game/src/render/cloudFarAtlas.ts).
   The budget:
   [`packages/rendering/src/cloudBudget.ts`](../../packages/rendering/src/cloudBudget.ts).
 - The instruments, opt-in by `IR_CLOUD_MEASURE=1`: `cloudFarCompare.gpu.test.ts`

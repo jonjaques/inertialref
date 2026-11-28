@@ -140,10 +140,20 @@ export const ARM_WEATHER = Object.freeze({
 /** The tag a cornerstone is named by: `e1` for `weather-e1-cumulus-orbit`. */
 export const tagOf = (id) => id.split('-')[1]
 
-/** The stills: every cornerstone that is not only a cast's start pose. */
+/**
+ * G5 and G6: the casts' start poses. The capture takes them as stills, the
+ * casts' baselines, and the panel's rounds leave them out.
+ */
+export const CAST_BASELINES = Object.freeze(
+  CORNERSTONES.map((one) => one.id).filter((id) =>
+    ['g5', 'g6'].includes(tagOf(id)),
+  ),
+)
+
+/** The rubric's stills: every cornerstone that is not a cast's baseline. */
 export const STILLS = Object.freeze(
   CORNERSTONES.map((one) => one.id).filter(
-    (id) => !['g5', 'g6'].includes(tagOf(id)),
+    (id) => !CAST_BASELINES.includes(id),
   ),
 )
 

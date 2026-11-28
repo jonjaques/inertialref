@@ -939,79 +939,13 @@ the last reset.
 **Compare two images with the jitter held.** Set `jitterFrame`, capture with
 `ir.cloudRadiance()` on each side, and difference them.
 
-### The runner
+### Measuring the port
 
-`scripts/clouds/measure.mjs` runs the weather's batches on the rig, base and
-candidate interleaved in one boot, under one hold on the machine's GPU lock.
-`scripts/clouds/campaign.mjs` runs them end to end, detached, for the hours a
-campaign takes.
-
-```sh
-pnpm preview                                            # builds, then serves 8787
-node scripts/clouds/measure.mjs --batch stances         # every scenario's sun, passes and a still
-node scripts/clouds/measure.mjs --batch targets --gpu-wait 900
-node scripts/clouds/measure.mjs --batch images --dry-run   # the plan; nothing launches
-
-node scripts/clouds/campaign.mjs start landed           # detaches; prints where it writes
-node scripts/clouds/campaign.mjs status
-node scripts/clouds/campaign.mjs stop                   # rigs closed, lock and preview released
-node scripts/clouds/campaign.mjs start landed --resume  # where a stopped one left off
-```
-
-| Batch     | Measures                                                                                                                      |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `stances` | Each scenario's sun, its pass list and a still, before a batch stands on it                                                   |
-| `images`  | The radiance differences the quality ladders are read from                                                                    |
-| `targets` | The landed frame against clouds off: steady, `cut`, `scrub` and `fly`, on a generated world and on Earth with its deck priced |
-| `memory`  | Cold compile: three boots with the flag and three without at each size, each on a deleted Chrome profile                      |
-| `error`   | The composite's residuals on the scene as built, Enhanced off and on                                                          |
-
-A campaign is `choices` (`images`, then the instruments) or `landed`
-(`targets`, `memory`, `error`, then the instruments). Each batch writes
-`.data/clouds/<batch>-<time>.json` and prints its Markdown tables; a campaign
-keeps its state, its log and its summary in `.data/clouds/campaign/`.
-
-- **Production only.** Dev React costs about five times the shipped CPU, and
-  the second scene pass's traversal is a CPU cost. Every invocation passes
-  `--no-serve` against the preview, and the runner refuses a URL that does not
-  answer. The preview names no tree, so a figure is tied to the code by the
-  commit, a clean status and a build that carries the commit's build id (the
-  `git describe` that `vite.config.ts` defines into the bundle). A file's time
-  cannot say it: a bundle built at one commit is newer than an older commit
-  checked out after it. A dirty tree is refused without `--allow-dirty`, which
-  marks every row.
-- **A quiet machine is checked, not assumed.** The GPU lock keeps other GPU
-  jobs off the machine and nothing else. Before and after every run the runner
-  reads the one-minute load and scans the process table for `vitest`, `tsc`,
-  `tsgo`, `vite`, `astro`, `oxlint`, `knip`, `pnpm` and another rig's
-  `drive.mjs`. Quiet is a load of at most half the cores (`--max-load`) with
-  none of them running. It waits up to ten minutes for a quiet start, takes
-  again a run that ends under load, and a row marked not quiet counts toward
-  no decision. A Stop-hook gate in a sibling session is the usual cause.
-- **Every row records the rate it presented at.** `operatingPoint.presentHz`
-  is read with the clouds off before the row measures. A CPU span and a
-  late-frame count follow the rate; `ir.gpu()`'s difference does not. Compare
-  frame-paced figures only between rows at one rate.
-- **The rigs are the runner's own:** measurement on port 9341 and cold boots
-  on 9342. Before each cold boot the runner closes the rig and deletes
-  `.data/drive/profile-9342`, because `drive.mjs` keeps one Chrome profile a
-  port and Chrome's GPU caches live in it; `--fresh` only reboots the page. The
-  OS's Metal shader cache lives outside the profile and is not cleared, so a
-  cold figure is "a fresh Chrome profile, the OS cache possibly warm".
-- **Every stance starts from its preset's picture.** One page serves every run
-  of a size and preset in turn, and `ir.visit` sets no lens, so a stance
-  applies its preset first: its lens, time and processing, then the visit, the
-  rise or the raise over them. Without it, a run after the moon's rise looks
-  through the rise's lens. A forced row's clouds-off base and its
-  stance's steady one should agree; where they do not, the stance is not the
-  one specified.
-- **A row finishes its run only when it is quiet and whole.** A residual drawn
-  under the other processing, a radiance capture that answered null, or a
-  stance whose scene drive.mjs's settle gave up on is kept in the document,
-  named in the table's `quiet` column, and written as a failure of its run.
-- **A batch can be continued.** `--resume <file>` keeps the runs whose rows
-  finished them and runs the rest. Exit 1 is a batch that stopped and is worth
-  continuing; exit 2 is a refusal the same command would meet again.
+The port's evidence is the capture's (`scripts/weather/capture.mjs`, above):
+its stills, its casts read by `scripts/castSteps.mjs`, and its record of
+each take's build and tree. Its cost is `ir.gpu()`'s, with the page's own
+loop turned between figures. The levers the port does not read draw nothing,
+so a figure measured across one of them measures one picture twice.
 
 ---
 

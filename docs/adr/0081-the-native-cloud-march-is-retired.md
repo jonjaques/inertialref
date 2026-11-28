@@ -51,7 +51,16 @@ page, and a chunk check that held its march and its Mie table off the page.
   it in `wants` or bakes the air's two tables.
 - **The capture has one renderer.** `scripts/weather/capture.mjs` boots
   `clouds=1`, takes every cornerstone as a still, and holds a volume arm to
-  the picture's weather `drawn`.
+  the picture's weather `drawn`. G5 and G6 are the casts' baselines, which
+  the panel's rounds leave out. The injected-defect cast goes: it stepped the
+  march's handover through two levers the port does not read, so the step
+  detector has no positive control until one the port draws is written.
+- **The measurement runner goes.** `scripts/clouds/` timed and differenced
+  the march's levers, and every batch, its stances included, sets one the port
+  does not read; a figure across one would time one picture twice. The port's
+  evidence is the capture's, and its cost `ir.gpu()`'s.
+- **The source links of ADR-0063, ADR-0064 and ADR-0066 to the deleted modules
+  are pinned** to the last commit of `main` that holds them.
 
 ## Alternatives considered
 

@@ -298,6 +298,41 @@ describe('a transparent object between two cloud layers', () => {
   })
 })
 
+describe('a weak knot', () => {
+  it('is read as a crossing beside the padding, under 0.999 and over nothing', async () => {
+    // A crossing whose own transmittance is just under 0.999, as a thin
+    // wisp records it: through a half float 0.9985 holds 0.99853515625,
+    // three steps of 2⁻¹¹ under 1, beside padding knots at exactly 1.
+    const held = 0.99853515625
+    const light = 0.5
+    written.first.value.set(0.9985, light, 0, 0)
+    written.second.value.set(0.9985 * FAR.through, light, 0, 0)
+    written.code.value = 0
+    await gpu.compute(writer)
+    const camera = new PerspectiveCamera(FOV, 1, 0.05, 1e8)
+    camera.updateMatrixWorld()
+    // Between the layers: past the near exit at every pixel, short of the
+    // far entry, so the object stands behind the weak knot alone.
+    const pixels = await gpu.draw(objectsAt(4_000), camera, { float: true })
+    for (const [x, y] of [
+      [20, 4],
+      [28, 16],
+      [24, 30],
+    ] as const)
+      for (let c = 0; c < 3; c += 1) {
+        const expected =
+          ALPHA * (held * PAINTED[c]! + light * TINT[c]! * ATMOSPHERE_GAIN) +
+          (1 - ALPHA) * BACKGROUND
+        // Taken for padding, the knot would leave the object in clear air:
+        // no light in front of it, which is the alpha half's whole light.
+        const clear = ALPHA * PAINTED[c]! + (1 - ALPHA) * BACKGROUND
+        const got = pixels.at(x, y)[c]!
+        expect(Math.abs(got - expected)).toBeLessThanOrEqual(WITHIN * expected)
+        expect(Math.abs(got - clear)).toBeGreaterThan(WITHIN * expected)
+      }
+  })
+})
+
 describe('the knot lookup', () => {
   it('reads the trace texel nearest the object’s pixel, row 0 at the top', async () => {
     // Every texel's knots carry its own code in their light, the layers
