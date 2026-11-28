@@ -803,8 +803,8 @@ it, and a lock that cannot be written refuses the job.
 ### Rule 69
 
 **Never draw an object over the clouds without marking it for the OVER
-layer.** Both the default WebGPU port and the native diagnostic
-(`?clouds=march`) draw a cloud frame in two scene passes:
+layer.** The WebGPU cloud renderer, takram's port, draws a cloud frame in
+two scene passes:
 camera layer 0, everything a cloud can stand in front of, and then layer 1
 over the composite, loaded onto the same target
 (`render/cloudOverPass.ts`). A ring, a plume, a trace, the flare or any other

@@ -64,9 +64,9 @@ export interface BodyClimate {
    */
   sample(direction: Vec3, sun: Vec3, time: number): ClimateSample
   /**
-   * The climate as the frame's uniforms take it, under a sun at an instant:
-   * plain numbers to copy into `CloudClimateUniforms`, slot for slot, which
-   * the GPU's port of `sample` evaluates at every texel.
+   * The climate as a shader's uniforms take it, under a sun at an instant:
+   * plain numbers, slot for slot, for a GPU port of `sample` to evaluate at
+   * every texel.
    */
   coefficients(sun: Vec3, time: number): ClimateCoefficients
 }

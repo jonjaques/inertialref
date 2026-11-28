@@ -1,6 +1,6 @@
 # ADR-0064: The clouds march the field and the sun's depth is a grid summed through the volume, and the far field marches a layer atlas
 
-Status: accepted · 10 Nov 2026 · amended 12 Nov 2026: a grid cell holds an
+Status: superseded by [ADR-0081](0081-the-native-cloud-march-is-retired.md) · 28 Nov 2026. Accepted 10 Nov 2026 · amended 12 Nov 2026: a grid cell holds an
 opacity and a depth beside it in RG16F, the volume holds its 200 m and 800 m
 levels and not its 50 m one, and a march asks for the depth as it forms the
 sun. What the passes of
