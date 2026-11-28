@@ -300,17 +300,20 @@ const SLOW = {
 }
 const FAST = { ...SLOW, rate: 0.04 }
 /**
- * The slow descent with a step the port draws: at frame 240, 22 km up and
- * looking down on G6's deck, the low lane's density triples and stays. The
- * port reads `densityScale` every frame and our weather never writes it, so
- * the deck brightens at that one frame and nothing else moves. `coverage`
- * would not do: our weather's read places each lane's quantile on the
- * port's threshold whatever the coverage (ADR-0080), so a coverage step
- * draws nothing. The step detector must flag this cast and pass the slow one.
+ * The slow descent with a step the port draws: at frame 150, 65 km up and
+ * looking straight down on G6's deck, the low lane's density goes from 0.2 to
+ * 2 and stays. The port reads `densityScale` every frame and our weather never
+ * writes it, so the deck brightens at that one frame and nothing else moves:
+ * 31 levels of the frame's mean on the rig. The frame is clear of the path's
+ * own changes, which start at 20 km, where the pitch begins to turn; a
+ * tripled density there moved the frames by under two levels. `coverage`
+ * would draw no step at all: our weather's read places each lane's quantile
+ * on the port's threshold whatever the coverage (ADR-0080). The step
+ * detector must flag this cast and pass the slow one.
  */
 const STEPPED = {
   ...SLOW,
-  step: { frame: 240, tunables: { 'cloudLayers.0.densityScale': 0.6 } },
+  step: { frame: 150, tunables: { 'cloudLayers.0.densityScale': 2 } },
 }
 
 /** The frame in a cut or a scrub's cast its event falls at: half a second in. */

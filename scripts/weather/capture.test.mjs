@@ -1294,15 +1294,15 @@ describe('the page-side path', () => {
     await send(page, startPath(stepped.path))
     page.step(400)
     await send(page, stopPath())
-    // Set once, on frame 240 of the loop, and never again.
+    // Set once, on frame 150 of the loop, and never again.
     expect(page.calls.tunables).toEqual([
-      [240, { 'cloudLayers.0.densityScale': 0.6 }],
+      [150, { 'cloudLayers.0.densityScale': 2 }],
     ])
     const seeking = fakePage()
     await send(seeking, INSTALL_PATH)
-    await send(seeking, seekPath(stepped.path, 239))
+    await send(seeking, seekPath(stepped.path, 149))
     expect(seeking.calls.tunables).toEqual([])
-    await send(seeking, seekPath(stepped.path, 300))
+    await send(seeking, seekPath(stepped.path, 200))
     expect(seeking.calls.tunables).toHaveLength(1)
   })
 
