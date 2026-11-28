@@ -13,7 +13,7 @@ const URL_ = '/assets/shape.C0zrEmxc.bin'
 const TEXTURE = Uint8Array.from({ length: 65_536 }, (_, k) => (k * 7) % 251)
 
 const serving =
-  (body: Uint8Array | null, status = 200) =>
+  (body: Uint8Array<ArrayBuffer> | null, status = 200) =>
   (input: string): Promise<Response> => {
     expect(input).toBe(`${URL_}.gz`)
     return Promise.resolve(
@@ -28,7 +28,7 @@ const read = async (url: string): Promise<Uint8Array> =>
 
 describe('the shape noise’s gzip copy', () => {
   it('inflates the copy to the texture, byte for byte', async () => {
-    const zipped = gzipSync(TEXTURE)
+    const zipped = new Uint8Array(gzipSync(TEXTURE))
     expect(zipped.byteLength).toBeLessThan(TEXTURE.byteLength)
     const source = await gunzippedSource(URL_, {
       fetch: serving(zipped),

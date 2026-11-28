@@ -39,7 +39,7 @@ export async function gunzippedSource(
 ): Promise<TextureSource> {
   const plain: TextureSource = { url, release: () => {} }
   if (!host.built || typeof DecompressionStream === 'undefined') return plain
-  let bytes: Uint8Array
+  let bytes: Uint8Array<ArrayBuffer>
   try {
     const response = await host.fetch(`${url}.gz`)
     if (!response.ok) return plain
