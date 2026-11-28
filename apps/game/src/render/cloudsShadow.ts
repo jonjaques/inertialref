@@ -90,8 +90,10 @@ export interface CloudsShadow {
   /**
    * Copies `pass`'s shadow into what the materials read. Called after the
    * pass's `prepareShadow`, with this frame's camera and sun already set.
+   * `strength` is the share of its shadow the volume casts, the composite's
+   * own: 1 unless the volume is fading out (`volumeShare`).
    */
-  follow(pass: CloudsPassNode): void
+  follow(pass: CloudsPassNode, strength?: number): void
   /**
    * `pass` draws no cloud this frame, or is about to be disposed: when it is
    * the pass followed, every surface takes the whole beam, and no program
@@ -138,6 +140,8 @@ export function createCloudsShadow(): CloudsShadow {
   })
   const radius = float(DEFAULT_SHADOW_RADIUS)
   const jitter = float(0)
+  /** The share of the shadow cast: the composite's. */
+  const strength = uniform(1)
   let followed: CloudsPassNode | null = null
   const clear = (): void => {
     followed = null
@@ -156,15 +160,20 @@ export function createCloudsShadow(): CloudsShadow {
      */
     provider: (position) =>
       mix(
-        sample(position, radius, jitter),
         float(1),
-        smoothstep(
-          descriptor.far.mul(REACH_FADE),
-          descriptor.far,
-          length(position.sub(cameraPosition)),
+        mix(
+          sample(position, radius, jitter),
+          float(1),
+          smoothstep(
+            descriptor.far.mul(REACH_FADE),
+            descriptor.far,
+            length(position.sub(cameraPosition)),
+          ),
         ),
+        strength,
       ),
-    follow(pass) {
+    follow(pass, share = 1) {
+      strength.value = share
       const march = (pass as unknown as PassPrivates)._marchUniforms
       const parameters = (pass as unknown as PassPrivates)._parameterUniforms
       // Before the port's first build its uniforms do not exist yet.

@@ -772,7 +772,8 @@ function build(
       }
       camera.updateMatrixWorld()
       rig.pass.prepareShadow(renderer, camera)
-      assets.shadow.follow(rig.pass)
+      // As strongly as the composite: a volume fading out casts as it fades.
+      assets.shadow.follow(rig.pass, shown.value)
     },
     endFrame() {
       // The configured stride back in the context, where the settings and

@@ -440,6 +440,15 @@ describe('the hold', () => {
     // Unforced, the eye in another body's air: served, and not the picture's.
     const levers = { ...page.clouds, served: null }
     expect(servedOutcome(reportOf(levers, EARTH), levers, EARTH)).toBe('drawn')
+    // Served while its air's tables bake: nothing composited, nothing named.
+    const baking = reportOf(levers, EARTH)
+    expect(
+      servedOutcome(
+        { ...baking, pending: { ...baking.pending, maps: true } },
+        levers,
+        EARTH,
+      ),
+    ).toBeNull()
     expect(
       servedOutcome(reportOf(levers, 'g:milky-way/s:SOL/b:3'), levers, EARTH),
     ).toBe('unavailable')

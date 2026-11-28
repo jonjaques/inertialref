@@ -147,6 +147,12 @@ export interface SensorFrame {
   readonly noiseTick?: number
   /** The engine's inputs when a cloud system is available. */
   readonly clouds?: CloudEngineInputs | null
+  /**
+   * Told the body whose clouds this frame composites, or null, once the
+   * clouds' frame has begun and before the scene draws: what a deck yields
+   * to in the same frame (`engine.deckYield`).
+   */
+  readonly composited?: ((body: string | null) => void) | null
 }
 
 /**
@@ -563,6 +569,7 @@ export function createSensor(
           processing: reading?.processing ?? '',
           delta,
         })
+        state?.composited?.(clouds?.served ?? null)
         // Enhanced is already a composed visibility domain. Its sky has a
         // separate gain, so no scalar physical pre-exposure describes it.
         // Photographic radiance has one pre-exposure, tracked by FSR to keep

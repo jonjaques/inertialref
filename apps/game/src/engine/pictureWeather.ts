@@ -124,7 +124,8 @@ export function pictureWeatherLevers(
  * `'drawn'` if it applies the request, or `'renderer-default'` if it uses
  * its own weather. A frame serving another body or none is `'unavailable'`,
  * as is a renderer that cannot draw the clouds. Null while no frame on the
- * report reads these levers.
+ * report reads these levers, and while the served body's air's tables bake,
+ * when the frame serves it and composites nothing.
  */
 export function servedOutcome(
   report: CloudRenderReport | null,
@@ -139,6 +140,9 @@ export function servedOutcome(
   )
     return null
   if (!report.on || report.served !== address) return 'unavailable'
+  // A served body whose air's tables are still baking composites nothing
+  // yet: the frame has drawn no weather to name.
+  if (report.pending.maps) return null
   if (report.appliedWeather === null) return 'renderer-default'
   return report.appliedWeather === levers.weather ? 'drawn' : 'unavailable'
 }

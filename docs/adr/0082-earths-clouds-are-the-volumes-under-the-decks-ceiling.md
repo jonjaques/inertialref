@@ -50,7 +50,10 @@ draws whole at the picture's own height.**
   arc θ that leaves gives `h = R·(1/cos θ − 1)`, 316,449 m at WGS84's
   equatorial radius, and `DECK_CEILING` in `render/cloudLevers.ts` is
   316,400. `cloudsCover.test.ts` walks the boundary and holds the constant at
-  or under it. A cloud top stands over the horizon, so the farthest clouds the
+  or under it. The horizon is the spherical datum's, the one the port's
+  world is drawn on: Earth's flattened ground has another, and over a pole
+  at 300 km it reaches about 1,993 km, a few kilometers past the window's
+  nearest edge. A cloud top stands over the horizon, so the farthest clouds the
   eye sees, under 400 km past it at 12 km up, read the edge's cover clamped:
   a continuation of the window's last row, not our climate.
 - **The volume and the deck cross over one band.** `volumeShare` is 1 on a
@@ -61,12 +64,18 @@ draws whole at the picture's own height.**
   the deck's opacity and the shadow its map casts on the sphere. A body
   whose share is 0 is not a candidate, so the chain stops serving Earth
   exactly where its clouds have faded out.
-- **A deck yields to clouds that composited.** What the deck reads is the
-  body whose clouds the last frame composited, not the body it served: a
-  chain whose air's tables are still baking composites nothing, and the deck
-  stays whole until the volume over it draws (`cloudsComposite`). The read is
-  a frame late, so a descent onto Earth from over the ceiling draws both for
-  one frame.
+- **A deck yields to clouds that composite, in the same frame.** What the
+  deck reads is the body whose clouds the frame composites, not the body the
+  chain serves: a chain whose air's tables are still baking composites
+  nothing, and the deck stays whole until the volume over it draws
+  (`cloudsComposite`). The scene's frame callbacks run before the chain
+  picks its body, so the sensor names it once the clouds' frame has begun
+  and before the scene draws, through `engine.deckYield`, and the decks'
+  shares are set again from it. A deck and the volume over it are decided by
+  one frame, a cut and a forced lever included.
+- **The volume's shadow fades with it.** The ground, the sea and the sphere
+  take the volume's shadow at the composite's share, so a volume fading out
+  does not cast at full strength from under the deck.
 - **A picture forces a decked body.** The hold writes the picture's address
   into `served` when the body is outside the set or wears a deck, so E1 at
   400 km and E3's whole face keep the volume and report their weather.
