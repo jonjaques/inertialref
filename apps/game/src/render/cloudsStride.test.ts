@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   type CloudsStride,
   cloudsStride,
+  holdStride,
   ORBIT_EASE,
   ORBIT_STRIDE,
 } from './cloudsStride.ts'
@@ -77,5 +78,34 @@ describe('cloudsStride', () => {
       s.minStepSize + (s.perspectiveStepScale - 1) * distance
     expect(first(HIGH, 398_000)).toBeGreaterThan(4_000)
     expect(first(cloudsStride(398_000, HIGH), 398_000)).toBeCloseTo(200, 6)
+  })
+})
+
+describe('holdStride', () => {
+  it('keeps a configured value that equals the eased one through a descent', () => {
+    const fields = { ...HIGH }
+    const hold = holdStride(fields)
+    // In orbit: the march steps by the orbit stride, the context holds
+    // `high`'s between frames.
+    expect(hold.ease(400_000).minStepSize).toBeCloseTo(200, 9)
+    hold.restore()
+    expect(fields.minStepSize).toBe(50)
+    // Between frames the author writes `lowEnd`'s 200 m: the orbit value.
+    fields.minStepSize = 200
+    hold.ease(400_000)
+    hold.restore()
+    // Back on the ground the configured 200 m stands, not `high`'s 50.
+    expect(hold.ease(0).minStepSize).toBe(200)
+    hold.restore()
+    expect(fields).toEqual({ ...HIGH, minStepSize: 200 })
+  })
+
+  it('holds nothing to restore on a frame it did not ease', () => {
+    const fields = { ...HIGH }
+    const hold = holdStride(fields)
+    hold.restore()
+    fields.maxStepSize = 640
+    hold.restore()
+    expect(fields.maxStepSize).toBe(640)
   })
 })

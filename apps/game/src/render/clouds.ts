@@ -59,7 +59,7 @@ import { type CloudsShadow, createCloudsShadow } from './cloudsShadow.ts'
 import { cloudsTargetBytes } from './cloudsTargets.ts'
 import { sceneFarDepth } from './sceneDepth.ts'
 import { createCloudsAtmosphere } from './cloudsAtmosphere.ts'
-import { type CloudsStride, cloudsStride } from './cloudsStride.ts'
+import { type CloudsStrideFields, holdStride } from './cloudsStride.ts'
 import type { CloudsAirParameters } from './cloudsAir.ts'
 import { CloudRadianceMeter } from './cloudRadiance.ts'
 import { CloudsDepth } from './cloudsDepth.ts'
@@ -120,14 +120,6 @@ const SETTLE_FRAMES = 128
 
 /** The composite draws first among the over-cloud opaques, as the native one does. */
 const ORDER = -1e6
-
-/** The fields of the port's `clouds` the stride sets by the eye's height (`cloudsStride.ts`). */
-const STRIDE = [
-  'perspectiveStepScale',
-  'minStepSize',
-  'maxStepSize',
-  'maxIterationCount',
-] as const
 
 /** The air's lookup tables the port's light reads: four computes, each announced. */
 const ATMOSPHERE_TABLES = 4
@@ -397,33 +389,8 @@ function build(
   }
 
   let rig = createRig(null)
-  /*
-   * The stride's base, the preset's or the author's, and what this chain last
-   * wrote over it. The settings write a field only when it is owed, so a
-   * field that is not what was last written was written by them: that is
-   * the base the stride eases from.
-   */
-  const strideBase: Record<keyof CloudsStride, number> = {
-    perspectiveStepScale: 1,
-    minStepSize: 0,
-    maxStepSize: 0,
-    maxIterationCount: 0,
-  }
-  let strideWritten: Partial<Record<keyof CloudsStride, number>> = {}
-  const stride = (context: CloudsContext, over: number): CloudsStride => {
-    const fields = context.clouds as unknown as Record<
-      keyof CloudsStride,
-      number
-    >
-    for (const key of STRIDE)
-      if (fields[key] !== strideWritten[key]) strideBase[key] = fields[key]
-    const eased = cloudsStride(over, strideBase)
-    for (const key of STRIDE) {
-      fields[key] = eased[key]
-      strideWritten[key] = eased[key]
-    }
-    return eased
-  }
+  /** The stride eased over the rig's context for a frame (`holdStride`). */
+  let stride = holdStride(rig.context.clouds as unknown as CloudsStrideFields)
   // Those of the rigs this chain has dropped: what `last` reports.
   let marchesBefore = 0
   let shadowsBefore = 0
@@ -480,7 +447,7 @@ function build(
     assets.shadow.release(rig.pass)
     rig.dispose()
     rig = createRig(air)
-    strideWritten = {}
+    stride = holdStride(rig.context.clouds as unknown as CloudsStrideFields)
     rigs += 1
     mesh.material = rig.material
     alone.material = rig.material
@@ -630,7 +597,7 @@ function build(
       let top = 0
       for (const layer of context.cloudLayers)
         if (layer.height > 0) top = Math.max(top, layer.altitude + layer.height)
-      const eased = stride(context, placed.altitude - top)
+      const eased = stride.ease(placed.altitude - top)
       /*
        * The tables bake in idle slices while the march runs over them, and a
        * march over half-baked tables writes a cloud's opacity with no light
@@ -720,6 +687,9 @@ function build(
       assets.shadow.follow(rig.pass)
     },
     endFrame() {
+      // The configured stride back in the context, where the settings and
+      // the tuning panel read it between frames.
+      stride.restore()
       drawing = false
       mesh.visible = false
       inner.form = null

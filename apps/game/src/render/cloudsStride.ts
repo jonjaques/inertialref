@@ -68,3 +68,45 @@ export function cloudsStride(over: number, base: CloudsStride): CloudsStride {
     ),
   }
 }
+
+/** The four stride fields of a context's `clouds`, as plain numbers. */
+export type CloudsStrideFields = Record<keyof CloudsStride, number>
+
+const FIELDS = [
+  'perspectiveStepScale',
+  'minStepSize',
+  'maxStepSize',
+  'maxIterationCount',
+] as const
+
+/**
+ * The stride written over a context for one frame, and the configured one
+ * put back after it.
+ *
+ * The configured stride is the preset's or the author's, and the settings
+ * write it into the context when it is owed. So the context holds it between
+ * frames: `ease` takes it as the base at the start of a frame, after the
+ * settings have flushed, and writes the eased stride for the frame's march;
+ * `restore` puts the base back at the frame's end. A base inferred from the
+ * context instead lost a write that happened to equal the eased value,
+ * `lowEnd`'s 200 m among them, and the tuning panel, which reads the context,
+ * showed the eased stride for a field whose base it edits.
+ */
+export function holdStride(fields: CloudsStrideFields) {
+  const base: CloudsStrideFields = { ...fields }
+  let held = false
+  return {
+    ease(over: number): CloudsStride {
+      for (const key of FIELDS) base[key] = fields[key]
+      const eased = cloudsStride(over, base)
+      for (const key of FIELDS) fields[key] = eased[key]
+      held = true
+      return eased
+    },
+    restore(): void {
+      if (!held) return
+      for (const key of FIELDS) fields[key] = base[key]
+      held = false
+    },
+  }
+}
