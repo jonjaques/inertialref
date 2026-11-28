@@ -1,0 +1,151 @@
+import { expect, it } from 'vitest'
+import { context, vec3, vec4 } from 'three/tsl'
+import {
+  DataArrayTexture,
+  DataUtils,
+  HalfFloatType,
+  LinearFilter,
+  Matrix4,
+  type UniformNode,
+  type Vector2,
+  type Vector3,
+} from 'three/webgpu'
+import { clouds } from 'three-clouds-webgpu'
+import { createCloudsShadow } from './cloudsShadow.ts'
+import { cloudSunlight } from './cloudsSunlight.ts'
+import { openGpu } from './gpuHarness.ts'
+
+/*
+ * The shadow a material reads through `cloudSunlight` is the port's own: the
+ * same atlas, cascades and frame, copied into the page's nodes by `follow`.
+ * The atlas here is written by hand, a cumulus's optical depth of 2 over its
+ * left half and clear air over its right, and one cascade lays it over the
+ * ground in front of the camera; the port's `cloudShadowAt` over the pass
+ * that holds it is the reference.
+ */
+
+/** takram's ground, meters: render space sits on it at ECEF (R, 0, 0), up along +X. */
+const R = 6_360_000
+/** The cumulus's optical depth toward the sun, where the atlas holds it. */
+const DEPTH = 2
+const WIDTH = 64
+
+function atlas(): DataArrayTexture {
+  const data = new Uint16Array(WIDTH * 4)
+  for (let x = 0; x < WIDTH; x += 1) {
+    // r: the front's distance from the shadow's top, in units; g: mean
+    // extinction per unit; b: the column's whole depth.
+    const shadowed = x < WIDTH / 2
+    data[x * 4 + 0] = DataUtils.toHalfFloat(0)
+    data[x * 4 + 1] = DataUtils.toHalfFloat(shadowed ? 1 : 0)
+    data[x * 4 + 2] = DataUtils.toHalfFloat(shadowed ? DEPTH : 0)
+    data[x * 4 + 3] = DataUtils.toHalfFloat(1)
+  }
+  const map = new DataArrayTexture(data, WIDTH, 1, 1)
+  map.type = HalfFloatType
+  map.minFilter = LinearFilter
+  map.magFilter = LinearFilter
+  map.needsUpdate = true
+  return map
+}
+
+interface MarchValues {
+  readonly sunDirection: UniformNode<'vec3', Vector3>
+  readonly bottomRadius: UniformNode<'float', number>
+  readonly altitudeCorrection: UniformNode<'vec3', Vector3>
+  readonly worldToECEFMatrix: UniformNode<'mat4', Matrix4>
+  readonly ecefToWorldMatrix: UniformNode<'mat4', Matrix4>
+  readonly worldToUnit: UniformNode<'float', number>
+}
+
+it('gives a material the port’s own shadow, dark under a cloud and whole beside it', async () => {
+  const gpu = await openGpu()
+  const pass = clouds({ sceneDepth: null })
+  const shadow = createCloudsShadow()
+  try {
+    // A point under the cloud's half of the atlas and one under the clear
+    // half, on the ground 100 m in front of a camera looking along −Z.
+    const under = vec3(0, -35, -100)
+    const beside = vec3(0, 35, -100)
+    // Mints the pass's descriptor and march uniforms, as a first build does.
+    const reference = [pass.cloudShadowAt(under), pass.cloudShadowAt(beside)]
+
+    const map = atlas()
+    const descriptor = pass.cloudShadow
+    descriptor.map = map
+    descriptor.mapNode.value = map
+    descriptor.cascadeCount = 1
+    descriptor.cascadeCountNode.value = 1
+    ;(descriptor.intervals.array[0] as Vector2).set(0, 1)
+    // Ground y ∈ [−50, 50] across the atlas, z ∈ [−200, 0] along it.
+    const toAtlas = new Matrix4().set(
+      ...[0, 1 / 50, 0, 0],
+      ...[0, 0, 1 / 100, 1],
+      ...[0, 0, 0, 0],
+      ...[0, 0, 0, 1],
+    )
+    ;(descriptor.matrices.array[0] as Matrix4).copy(toAtlas)
+    ;(descriptor.inverseMatrices.array[0] as Matrix4).copy(toAtlas).invert()
+    descriptor.far.value = 1_000
+    descriptor.topHeight.value = 2_000
+    descriptor.texelSize.value.set(1 / WIDTH, 1)
+
+    const privates = pass as unknown as { _marchUniforms: MarchValues }
+    const march = privates._marchUniforms
+    march.sunDirection.value.set(1, 0, 0)
+    march.bottomRadius.value = R
+    march.altitudeCorrection.value.set(0, 0, 0)
+    march.worldToECEFMatrix.value.makeTranslation(R, 0, 0)
+    march.ecefToWorldMatrix.value.makeTranslation(-R, 0, 0)
+    march.worldToUnit.value = 1 / R
+    const camera = pass.cloudsContext.cameraUniforms
+    camera.viewMatrix.value.identity()
+    camera.cameraNear.value = 0.1
+
+    shadow.follow(pass)
+    gpu.renderer.contextNode = context({ getCloudSunlight: shadow.provider })
+    const read = await gpu.drawGraph(
+      vec4(
+        reference[0]!,
+        reference[1]!,
+        cloudSunlight(under),
+        cloudSunlight(beside),
+      ),
+      { width: 1, height: 1, float: true },
+    )
+    const [portUnder, portBeside, oursUnder, oursBeside] = read.at(0, 0)
+    // The hand-written atlas is in effect: e^−2 under the cloud, whole beside.
+    expect(portUnder).toBeCloseTo(Math.exp(-DEPTH), 2)
+    expect(portBeside).toBeCloseTo(1, 3)
+    // The plan's bound: the material's shadow within 5% of the port's.
+    expect(Math.abs(oursUnder! / portUnder! - 1)).toBeLessThan(0.05)
+    expect(Math.abs(oursBeside! / portBeside! - 1)).toBeLessThan(0.05)
+
+    // Released, no surface is shadowed.
+    shadow.release(pass)
+    const clear = await gpu.drawGraph(vec4(cloudSunlight(under), 0, 0, 1), {
+      width: 1,
+      height: 1,
+      float: true,
+    })
+    expect(clear.at(0, 0)[0]).toBeCloseTo(1, 5)
+  } finally {
+    shadow.release(pass)
+    pass.dispose()
+    pass.cloudsContext.dispose()
+    gpu.dispose()
+  }
+})
+
+it('builds no cloud into a material on a renderer without the clouds', async () => {
+  const gpu = await openGpu()
+  try {
+    const read = await gpu.drawGraph(
+      vec4(cloudSunlight(vec3(0, 0, -100)), 0, 0, 1),
+      { width: 1, height: 1, float: true },
+    )
+    expect(read.at(0, 0)[0]).toBe(1)
+  } finally {
+    gpu.dispose()
+  }
+})

@@ -329,7 +329,7 @@ describe('the scattering cache', () => {
     }
     const canvas = canvasClouds(engine, {
       native: async () => factory,
-      port: async () => ({ factory, handle }),
+      port: async () => ({ factory, handle, install: () => {} }),
       webgpu: () => true,
     })
     const renderer = async () => ({ backend: { isWebGPUBackend: true } })

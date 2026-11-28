@@ -75,6 +75,8 @@ export interface CloudsLoaders {
   readonly port: (preset: CloudQuality) => Promise<{
     readonly factory: CloudChainFactory
     readonly handle: CloudsHandle
+    /** Puts the clouds' shadow on the renderer, before it builds a program. */
+    readonly install: (renderer: never) => void
   }>
   /** Whether the browser offers WebGPU at all: `'gpu' in navigator`. */
   readonly webgpu: () => boolean
@@ -154,6 +156,8 @@ export function canvasClouds(target: CloudsTarget, loaders: CloudsLoaders) {
         if (newest()) {
           const adapter =
             result !== null && 'adapter' in result ? result.adapter : null
+          // Before R3F mounts a child, so no program is built without it.
+          adapter?.install(renderer as never)
           if (optional && adapter !== null) {
             if (adapter.handle.state().preset !== quality)
               adapter.handle.preset(quality)

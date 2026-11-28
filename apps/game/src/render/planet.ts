@@ -4,6 +4,7 @@ import {
   createAirUniforms,
   sunThrough,
 } from './air.ts'
+import { cloudSunlight } from './cloudsSunlight.ts'
 import { sensorRadiance } from './radiance.ts'
 import { cloudFrontThrough } from './cloudFront.ts'
 import type { CloudFrontHandle } from './cloudSystem.ts'
@@ -241,6 +242,11 @@ export interface PlanetMaterial {
    * two agree about where the air is.
    */
   readonly flattening: { value: number }
+  /**
+   * The body's render compression, `placement.compression`: the disk is the
+   * body scaled about the eye by it, which the clouds' shadow undoes.
+   */
+  readonly compression: { value: number }
   /** The air in front of the disk; `Bodies` points it at the body's tables. */
   readonly air: AirUniforms
   /** What deep water looks like from orbit; the map's bathymetry is not it. */
@@ -324,6 +330,7 @@ export function createPlanetMaterial(): PlanetMaterial {
   const specularStrength = uniform(0)
   const specularSharpness = uniform(420)
   const seaLevel = uniform(1)
+  const compression = uniform(1)
   const flattening = uniform(1)
   const air = createAirUniforms()
   // Open-ocean reflectance to start; `Bodies` writes the body's own liquid
@@ -502,7 +509,17 @@ export function createPlanetMaterial(): PlanetMaterial {
   const pointUnits = normalize(meshUnits).mul(max(length(meshUnits), float(1)))
   const eyeUnits = unstretch(cameraPosition.sub(center)).div(seaLevel)
   const dayColor = sunColor.mul(sunIntensity)
-  const sunlight = dayColor.mul(sunThrough(air, pointUnits, light))
+  /*
+   * Less what the clouds stand in front of the sun, as the ground under the
+   * gate takes it. The shadow is in true meters about the eye, and the disk
+   * is the body scaled about the eye by its compression.
+   */
+  const trueWorld = cameraPosition.add(
+    positionWorld.sub(cameraPosition).div(compression),
+  )
+  const sunlight = dayColor
+    .mul(sunThrough(air, pointUnits, light))
+    .mul(cloudSunlight(trueWorld))
   const lit = daylight.mul(ringShade).mul(cloudShade)
 
   /*
@@ -649,6 +666,7 @@ export function createPlanetMaterial(): PlanetMaterial {
     specularStrength,
     specularSharpness,
     seaLevel,
+    compression,
     flattening,
     air,
     oceanColor,

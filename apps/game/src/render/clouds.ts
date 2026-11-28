@@ -55,6 +55,7 @@ import type {
   CloudSystemDeps,
 } from './cloudSystem.ts'
 import { cloudsMaterial } from './cloudsMaterial.ts'
+import { type CloudsShadow, createCloudsShadow } from './cloudsShadow.ts'
 import { cloudsTargetBytes } from './cloudsTargets.ts'
 import { sceneFarDepth } from './sceneDepth.ts'
 import { createCloudsAtmosphere } from './cloudsAtmosphere.ts'
@@ -129,6 +130,8 @@ interface CloudsAssets {
   readonly wet: (body: Body) => boolean
   /** `cloudsAirParameters` at the aerosol's asymmetry: a body's recipe in takram's terms. */
   readonly air: CloudsAir
+  /** The shadow the page's materials read, which the chain on screen fills. */
+  readonly shadow: CloudsShadow
 }
 
 /** One string per distinct air: two bodies that share it share a rig. */
@@ -421,6 +424,7 @@ function build(
    */
   const swapRig = (air: CloudsAirParameters | null): void => {
     marchesBefore += rig.marches
+    assets.shadow.release(rig.pass)
     rig.dispose()
     rig = createRig(air)
     rigs += 1
@@ -529,6 +533,7 @@ function build(
       if (inputs === null || body === null || airPending) {
         served = null
         anchor = null
+        assets.shadow.release(rig.pass)
         settings.flush(rig.context)
         return
       }
@@ -581,6 +586,16 @@ function build(
       }
       frames += 1
       sinceReset += 1
+      /*
+       * The shadow the ground, the sea and the sphere take, before the scene
+       * pass draws them: the port's atlas for this frame's camera, sun and
+       * time, which its own march then reuses. The camera's matrix is the one
+       * the render will hold, or the port reads a moved camera and builds
+       * the atlas twice.
+       */
+      camera.updateMatrixWorld()
+      rig.pass.prepareShadow(renderer, camera)
+      assets.shadow.follow(rig.pass)
 
       const key = inputs.scene.stars[0]
       const light = inputs.visibility ? 1 : body.sunlight
@@ -682,6 +697,7 @@ function build(
     dispose() {
       if (disposed) return
       disposed = true
+      assets.shadow.release(rig.pass)
       radianceMeter.dispose()
       scene.remove(mesh)
       removeProviders()
@@ -697,6 +713,12 @@ function build(
 export interface Clouds {
   readonly factory: CloudChainFactory
   readonly handle: CloudsHandle
+  /**
+   * Puts the clouds' shadow where `renderer`'s materials find it
+   * (`cloudsSunlight.ts`). Before the renderer builds its first program: one
+   * built before it holds no cloud for its life.
+   */
+  install(renderer: WebGPURenderer): void
 }
 
 /** The page's one load, or null before it is asked for and after it fails. */
@@ -741,12 +763,16 @@ async function load(
     turbulence: turbulenceUrl,
   })
   const settings = createCloudsSettings(preset)
-  const assets: CloudsAssets = { textures, wet, air }
+  const shadow = createCloudsShadow()
+  const assets: CloudsAssets = { textures, wet, air, shadow }
   return {
     factory: Object.assign(
       (deps: CloudSystemDeps) => build(deps, assets, settings),
       { createFront, appliesWeather: false },
     ),
     handle: settings,
+    install(renderer) {
+      installProviders(renderer, { getCloudSunlight: shadow.provider })
+    },
   }
 }
