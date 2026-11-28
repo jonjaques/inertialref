@@ -74,8 +74,9 @@ marked as one.
   [ADR-0078](../../docs/adr/0078-a-clouds-shadow-is-one-term-in-the-ground-the-sea-and-the-sphere.md)
 - **The port draws orbit.** Over the layers' top its march steps by the layers'
   depth. [ADR-0079](../../docs/adr/0079-from-orbit-the-ports-march-steps-by-the-layers-depth.md)
-- **What the port does not do here.** Its weather is a stock 512² map tiled
-  round the globe. A cloud writes no motion
+- **The port draws our weather.** Its stock map is read through a weather read
+  of ours, which shifts each lane to the map's quantile of the body's cover.
+  [ADR-0080](../../docs/adr/0080-the-port-draws-our-weather-through-its-own-map.md) A cloud writes no motion
   vector and no transmittance for a transparent object in front of it. It has
   no compile-ahead. §5 takes each in turn.
 
@@ -177,23 +178,10 @@ hull and the flare take no shadow yet.
 
 ### 5.2 Our weather in its map
 
-**The defect.** The port reads a stock 512² weather map, tiled a hundred times
-round the globe. At G1 its texels show as square-footprint cells 400 to 800 m
-across, and the same weather stands over every place and every world.
-
-**The route is the adapter.** `localWeatherTexture` is an input. Our maps
-already bake coverage and genus round the eye from the field. A module renders
-them into the port's channel layout, one channel a layer, and sets the repeat
-so one tile spans our window. The cloud-type presets map from our regimes. The
-port's own detail noise stays: it is what makes its clouds read as clouds.
-
-**What is not known.** Whether the port's shadow cascades and its far field
-tolerate a map that is a window round the eye and not a globe. The first
-experiment is the map alone, at G1 and at one stance 500 km from it.
-
-**Size, estimated:** 400 lines of ours and no fork. **Done when** two
-cornerstones 500 km apart draw different skies from one field, a scrub of the
-clock moves the weather, and no square cell shows at G1 at device resolution.
+ADR-0080's. What is left: the lanes read the shift at the map's own mip,
+whose distribution the table does not hold, so far cover drifts from ours;
+the port's 3D shape noise repeats at every anchor; and the cloud-type
+presets do not yet follow our genera.
 
 ### 5.3 Our air in its light
 
@@ -288,7 +276,6 @@ request targeting `main`. Dependent phases can stack while a predecessor is in r
 | Phase | Lands                                                                                                                                                  | Done when                                                                                                                    |
 | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
 | F     | **Our air** in front of a cloud, if the panel asks (§5.3)                                                                                              | §5.3                                                                                                                         |
-| E     | **Our weather** (§5.2)                                                                                                                                 | §5.2                                                                                                                         |
 | G     | **The descent cast** (§5.4): the stride is ADR-0079's                                                                                                  | A cast from 400 km to standing, at a rate the rig holds, with no frame that steps                                            |
 | H     | **Motion and the front** (§5.6), **boot** (§5.7)                                                                                                       | §5.6, §5.7                                                                                                                   |
 | J     | **The march retires.** The modules of §4 marked J are deleted with their tests, `?clouds=march` with them, and `CLOUD_MODULES` shrinks to what is left | Nothing imports a deleted module; the page's chunk count is re-stated; ADR-0064 is superseded by the record of this renderer |
@@ -317,16 +304,24 @@ The ones a later phase would otherwise find again:
 - A chain is built beside the one still drawing. Anything the page holds for
   "the" cloud context is held per context.
 - A lazy chunk that imports a module the page also loads re-partitions the
-  page's chunks. The adapter takes `cloudsServed` as an argument.
+  page's chunks. The adapter takes `cloudsServed`, the air's mapping and the
+  weather's as arguments, and the gate's `chunks` stage reads the last build:
+  `pnpm build` in `apps/game` is what counts them.
+- The port's weather coordinate snaps in float32 along its cube face's middle
+  meridian, 1.4 km of weather a step. An anchor there drew cumulus with square
+  sides; the frame stands it at the face's cube coordinate (0.5, 0).
 
 ## 8. Open, and whose
 
 - **Earth's deck.** The weather plan keeps Earth's textured deck until a
-  volume can draw Earth with its shadow and its light. That rule stands; this
-  renderer reaches Earth after phase E gives it Earth's climate.
+  volume can draw Earth with its shadow, its light and its climate. The port
+  now has all three (ADR-0077, 0078, 0080); whether Earth leaves its deck for
+  the volume is the author's to decide, and a page keeps the deck until then.
 - **What goes upstream.** The far-plane fit of the shadow cascades and the
-  first-frame compile are defects any consumer with a large far plane meets.
-  Offering them to the port's author is cheaper than carrying a patch.
+  first-frame compile are defects any consumer with a large far plane meets,
+  and the face-middle cancellation any consumer whose camera stands there.
+  The weather-read seam is carried as a patch (ADR-0080) and offered with
+  them. Offering them to the port's author is cheaper than carrying patches.
 - **The glory.** It leaves with the Mie tables. "Over the deck" is one of the
   weather's pictures, and it is judged without a glory until someone asks for
   one.
