@@ -236,22 +236,41 @@ is taken. For transparents, the front handle answers from the port's layer
 depth where it has one, and otherwise an object over the clouds stays marked
 for the over pass, which is rule 69 as it stands.
 
-**Size:** not estimated; the first step is a measurement. [The frame](the-frame.md)
-§3 has the history rules both paths are held to.
+**What is measured.** `frameDiff` flags no strobe in either 390-frame cast
+of the fast G6 descent on the production build at 1440 × 900 at DPR 2, under
+`temporal:native` and `msaa:quality`. Their rates, 43.6 and 55.8 fps, are
+averages, which say nothing of their cadence, and `frameDiff` can miss a
+strobe while the camera moves. A descent has no stop, so the cast log holds
+no `stopAt` and `castSteps.mjs`'s trail measure (two frames at one pose
+after a stop) is unmeasured. The measurement the route needs is a cast that
+stops: a turn held at a rate the rig can trust, under temporal
+reconstruction, with the composite before and after the upscaler.
+
+**Size:** not estimated. [The frame](the-frame.md) §3 has the history rules
+both paths are held to.
 
 ### 5.7 Boot and the first frame
 
-**The defect.** The port's pipelines build on the first frame drawn. At G1
-the cloud history can settle while the cover still shows. At 2880 × 1800 the
-cover lifted at 20.67 s at G1 and 22.76 s at G3 (build log, 26 Nov 2026).
+**The done-when** is the boot budget [perf](perf.md) holds for the page
+without clouds, ≤4 s cold on a 20 Mbit connection, plus two seconds, at
+`high`: 6 s. It is not yet established. The measured time from navigation to
+`ir.status().boot === 'booted'`, after the cover has faded, at G1, on the production build served locally, 1440 × 900 at DPR 2 on the M6
+mini with a fresh profile's `high`, is 5.53, 4.90 and 6.04 s with the clouds
+and 4.89, 4.90 and 4.49 s without: the clouds add 0.64 s at the median and at
+most 1.55 s across the samples, and one sample is over 6 s. The 20 Mbit
+connection is unmeasured, with or without the clouds.
 
-**The route.** The adapter builds at the page's selected preset (ADR-0076).
-Measure an off-screen warm-up of the port's passes behind the cover. The
-four baked textures are 2.86 MB of download, 2.10 MB of it `shape.bin`;
-measure brotli on the files before considering another format.
+**The route.** The runs boot with the warm-up the page has, whose census
+includes the cloud chain. The off-screen warm-up of the port's draw passes
+behind the cover is untested.
 
-**Done when** the cover lifts within the boot budget [perf](perf.md) holds
-for the page without clouds, plus two seconds, at `high`.
+**The download.** The four baked textures are 2.86 MB. `shape.bin` is
+2,097,152 bytes, 1,335,986 under brotli and 1,643,727 under gzip. Brotli
+would save 761,166 bytes a transfer, and gzip 453,425. `shape_detail.bin` is 32,768 bytes, 7,980
+less under brotli and 5,469 under gzip. The two PNGs gain nothing. The deployed
+`shape.bin` answers `content-type: application/octet-stream` with no
+`content-encoding`; why it goes uncompressed, and how often a boot fetches it
+rather than its cache, are open.
 
 ### 5.8 The grain
 

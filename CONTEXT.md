@@ -14121,6 +14121,28 @@ one. Three things looked like the march's and are not:
 The capture's still count rose from 8 to 10: under the port G5 and G6 are
 the casts' baselines, so every cornerstone is a still.
 
+## The port's boot adds under two seconds locally, and its largest texture arrives uncompressed (28 Nov 2026)
+
+At G1 on the production build served locally, 1440 × 900 at DPR 2 on the M6
+mini with a fresh profile's `high`, the time from navigation to `ir.status().boot === 'booted'`, after the
+cover has faded, was 5.53,
+4.90 and 6.04 s with the clouds and 4.89, 4.90 and 4.49 s without: 0.64 s at
+the median and at most 1.55 s across the samples. The plan's done-when is the
+page's ≤4 s cold boot on a 20 Mbit connection plus two seconds, and the 6.04 s
+sample is over that 6 s even locally; the 20 Mbit boot is unmeasured. The runs
+used the page's warm-up, whose census includes the cloud chain; the
+off-screen warm-up of the port's draw passes is untested.
+
+`shape.bin` is 2,097,152 bytes, 1,335,986 under brotli and 1,643,727 under
+gzip. Brotli would save 761,166 bytes a transfer. `shape_detail.bin` saves 7,980 bytes under
+brotli, and the two PNGs nothing. The deployed `shape.bin` answered
+`content-type: application/octet-stream` with no `content-encoding`.
+
+The motion question of the plan's §5.6 is open. `frameDiff` flags no strobe
+in the fast G6 descent under `temporal:native` or `msaa:quality` (390 frames
+each, averaging 43.6 and 55.8 fps), and a descent has no stop for
+`castSteps.mjs`'s trail measure to read.
+
 ## Known gaps
 
 - **The cloud guide still needs a human on headphones.** Spoken delivery across
