@@ -63,6 +63,7 @@ import { type CoverBasis, coverBasis } from './cloudsCover.ts'
 import type { CloudWeather } from './cloudLevers.ts'
 import { cloudsTargetBytes } from './cloudsTargets.ts'
 import { sceneFarDepth } from './sceneDepth.ts'
+import { gunzippedSource } from './cloudsGzip.ts'
 import { createCloudsAtmosphere } from './cloudsAtmosphere.ts'
 import { type CloudsStrideFields, holdStride } from './cloudsStride.ts'
 import type { CloudsAirParameters } from './cloudsAir.ts'
@@ -889,12 +890,23 @@ async function load(
   weatherOf: CloudsAssets['weatherOf'],
   preset: string | null,
 ): Promise<Clouds> {
-  const textures = await loadBakedCloudTextures({
-    localWeather: localWeatherUrl,
-    shape: shapeUrl,
-    shapeDetail: shapeDetailUrl,
-    turbulence: turbulenceUrl,
+  // The shape noise is 2 MiB the site serves uncompressed: its gzip copy,
+  // inflated here (`cloudsGzip.ts`).
+  const shape = await gunzippedSource(shapeUrl, {
+    fetch: (input) => fetch(input),
+    built: import.meta.env.PROD,
   })
+  let textures: BakedCloudTextures
+  try {
+    textures = await loadBakedCloudTextures({
+      localWeather: localWeatherUrl,
+      shape: shape.url,
+      shapeDetail: shapeDetailUrl,
+      turbulence: turbulenceUrl,
+    })
+  } finally {
+    shape.release()
+  }
   const settings = createCloudsSettings(preset)
   const shadow = createCloudsShadow()
   const weather = createCloudsWeather()
