@@ -88,10 +88,11 @@ not meet. It waits for the blind panel to find a difference this one leaves.
 ## Consequences
 
 The port's haze in front of a cloud is now as dense as the ground's, and
-near clouds read softer than they did. The tables' first row stands 100 m
-over the ground, measured per medium in `cloudsAtmosphere.gpu.test.ts`, so
-the aerosol's column at the ground reads e^(−100/1200) of ours to every
-lookup. The cloud band at G1 keeps a hue the ground's horizon does not, a
+near clouds read softer than they did. The baked table reads the column at
+the ground as though its lowest 100 m were missing, measured per medium in
+`cloudsAtmosphere.gpu.test.ts`, so the aerosol's vertical depth there is
+e^(−100/1200) of ours to every lookup; takram maps that texel to the ground
+radius, and the cause in the bake is not found. The cloud band at G1 keeps a hue the ground's horizon does not, a
 neutral against its blue. A body of a new air rebuilds the port's programs
 on its first frame, and boot builds takram's Earth before the first served
 body's air is known: that rig is wasted when the first body is not Earth.

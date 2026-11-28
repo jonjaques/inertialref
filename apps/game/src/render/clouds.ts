@@ -258,10 +258,11 @@ interface Rig {
   readonly atmosphere: AtmosphereContext
   readonly pass: CloudsPassNode
   readonly context: CloudsContext
-  readonly layer: Node
   readonly material: MeshBasicNodeMaterial
   /** The air's tables the bake has announced. */
   tables: number
+  /** Whether a frame has composited this rig: none does before its four tables. */
+  lit: boolean
   /** How often the port's pass has run. */
   marches: number
   dispose(): void
@@ -282,6 +283,8 @@ function build(
   depth.tie(scenePass.renderTarget)
   /** Scene units for the port's luminance, times the key star's light. */
   const gain = uniform(new Vector3(1, 1, 1))
+  /** 0 until the rig's tables are baked: the march runs, and composites nothing. */
+  const shown = uniform(0)
   let last: Record<string, unknown> = {}
 
   const createRig = (air: CloudsAirParameters | null): Rig => {
@@ -325,7 +328,11 @@ function build(
      * neither.
      */
     layer.updateBeforeType = NodeUpdateType.RENDER
-    const material = cloudsMaterial(layer as unknown as Node<'vec4'>, gain)
+    const material = cloudsMaterial(
+      layer as unknown as Node<'vec4'>,
+      gain,
+      shown,
+    )
     material.vertexNode = vec4(positionGeometry.xy, sceneFarDepth, 1)
 
     const rig: Rig = {
@@ -333,9 +340,9 @@ function build(
       atmosphere,
       pass,
       context,
-      layer,
       material,
       tables: 0,
+      lit: false,
       marches: 0,
       dispose() {
         settings.detach(context)
@@ -406,7 +413,7 @@ function build(
    * Draws `air` from here on. The rig before it goes, and the port's
    * pipelines build on the next frame drawn, as they do on the first.
    */
-  const swapRig = (air: CloudsAirParameters): void => {
+  const swapRig = (air: CloudsAirParameters | null): void => {
     marchesBefore += rig.marches
     rig.dispose()
     rig = createRig(air)
@@ -451,7 +458,8 @@ function build(
 
   const reportOf = (): CloudRenderReport => {
     if (disposed) return cloudReportIdle()
-    const on = served !== null
+    // On while the served body's air is pending: a capture waits for it.
+    const on = served !== null || airPending
     const { pass, tables } = rig
     const layerTarget = pass.layerRT
     const rest: Omit<CloudRenderReport, 'settle'> = {
@@ -518,16 +526,18 @@ function build(
         settings.flush(rig.context)
         return
       }
-      if (scattering !== null) {
-        const air = cloudsAirParameters(
-          scattering.recipe,
-          body.trueRadius,
-          AEROSOL_ASYMMETRY,
-        )
-        if (cloudsAirKey(air) !== rig.key) {
-          swapRig(air)
-          anchor = null
-        }
+      // An airless body, which only a forced lever serves, takes takram's.
+      const air =
+        scattering === null
+          ? null
+          : cloudsAirParameters(
+              scattering.recipe,
+              body.trueRadius,
+              AEROSOL_ASYMMETRY,
+            )
+      if ((air === null ? null : cloudsAirKey(air)) !== rig.key) {
+        swapRig(air)
+        anchor = null
       }
       settings.flush(rig.context)
       const { context, atmosphere } = rig
@@ -555,6 +565,18 @@ function build(
       atmosphere.sunDirectionECEF.value.copy(context.sunDirection)
       context.time = inputs.renderTime % 86_400
       context.frame = inputs.levers.jitterFrame ?? frames
+      /*
+       * The tables bake in idle slices while the march runs over them, and a
+       * march over half-baked tables writes a cloud's opacity with no light
+       * in it. Nothing is composited until all four are in, and the history
+       * starts again on the first frame that is.
+       */
+      const ready = rig.tables >= ATMOSPHERE_TABLES
+      shown.value = ready ? 1 : 0
+      if (ready && !rig.lit) {
+        rig.lit = true
+        reset()
+      }
       frames += 1
       sinceReset += 1
 

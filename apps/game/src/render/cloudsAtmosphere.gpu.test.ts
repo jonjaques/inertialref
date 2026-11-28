@@ -77,13 +77,15 @@ const EARTH_HEIGHTS = airHeights(EARTH_RADIUS, 100_000, 8_500, 1_200)
 const RED_HAZE = { ...EARTH_HAZE, color: { r: 0.95, g: 0.4, b: 0.2 } }
 
 /**
- * Meters over the ground that the transmittance table's first row stands at,
- * measured: with each medium alone, the aerosol's column reads e^(−100/1200)
- * short of the ground's, the gas's e^(−100/8500), and the ozone, which starts
- * kilometers up, exact. Every lookup at the ground reads that row, so it is
- * the same air to everything that draws through it.
+ * Meters of column the baked table reads as missing at the ground, measured:
+ * with each medium alone, the first texel's depth comes back short by
+ * e^(−h/H) for one h, the aerosol's 8.1% (H 1,200 m) and the gas's 1.2%
+ * (H 8,500 m), and the ozone, which starts kilometers up, exact. takram maps
+ * that texel to the ground radius, so the cause is in the bake and not the
+ * mapping, and is not found. Every lookup at the ground reads the same
+ * texel, so it is the same air to everything that draws through it.
  */
-const FIRST_ROW = 100
+const MISSING_COLUMN = 100
 
 /** The column's vertical depth per channel over `from` meters, by the midpoint rule. */
 function verticalDepth(
@@ -136,7 +138,7 @@ it.each([
         vec4(table.sample(vec2(0.5 / width, 0.5 / height)).rgb, 1),
         { width: 1, height: 1, float: true },
       )
-      const expected = verticalDepth(air, FIRST_ROW).map((tau) =>
+      const expected = verticalDepth(air, MISSING_COLUMN).map((tau) =>
         Math.exp(-tau),
       )
       const got = read.at(0, 0)

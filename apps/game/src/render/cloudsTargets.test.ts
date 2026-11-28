@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { clouds } from 'three-clouds-webgpu'
-import { vec3, vec4 } from 'three/tsl'
+import { float, vec3, vec4 } from 'three/tsl'
 import type { Node } from 'three/webgpu'
 import { cloudsMaterial } from './cloudsMaterial.ts'
 import { cloudsTargetBytes } from './cloudsTargets.ts'
@@ -8,7 +8,11 @@ import { cloudsTargetBytes } from './cloudsTargets.ts'
 it('keys the material by the preset that builds its cloud layer', () => {
   const pass = clouds({ sceneDepth: null })
   const layer = pass.composite(vec4(0))
-  const material = cloudsMaterial(layer as unknown as Node<'vec4'>, vec3(1))
+  const material = cloudsMaterial(
+    layer as unknown as Node<'vec4'>,
+    vec3(1),
+    float(1),
+  )
   try {
     const context = pass.cloudsContext
     context.qualityPreset = 'low'
