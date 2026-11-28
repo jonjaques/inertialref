@@ -984,37 +984,42 @@ async function main() {
   // the network is timing. Never the saves: `inertialref` is the save
   // database (`engine/indexedDbStore.ts`), and a timing run on a rig a player
   // used must not erase them, so the databases go one by one and it stays.
-  // Chrome launched at a blank page for this, so nothing of the app ran
-  // unthrottled first, and the blank page commits before anything is cleared.
+  // They are cleared from the site's `robots.txt`, a document of the origin
+  // that runs nothing of the app, because the devtools' own IndexedDB calls
+  // need such a document and a blank page is none. Chrome launched at a blank
+  // page for this, so nothing of the app ran unthrottled first.
   if (NETWORK !== null) {
-    await send('Page.navigate', { url: 'about:blank' })
+    const origin = new URL(URL_).origin
+    await send('Page.navigate', { url: `${origin}/robots.txt` })
     for (let i = 0; ; i++) {
-      const blank = await evaluate(
+      const there = await evaluate(
         send,
-        "location.href === 'about:blank'",
+        "location.pathname === '/robots.txt' && document.readyState === 'complete'",
       ).catch(() => false)
-      if (blank) break
-      if (i === 100) throw new Error('page did not leave before a cold boot')
+      if (there) break
+      if (i === 200)
+        throw new Error('the origin did not answer before a cold boot')
       await sleep(50)
     }
-    const origin = new URL(URL_).origin
-    await send('Storage.clearDataForOrigin', {
-      origin,
-      storageTypes: 'cache_storage,service_workers',
-    })
-    const { databaseNames } = await send('IndexedDB.requestDatabaseNames', {
-      securityOrigin: origin,
-    })
-    for (const databaseName of databaseNames)
-      if (databaseName !== SAVE_DATABASE)
-        await send('IndexedDB.deleteDatabase', {
-          securityOrigin: origin,
-          databaseName,
-        })
+    const cleared = await evaluate(
+      send,
+      `(async () => {
+        const names = (await indexedDB.databases())
+          .map((one) => one.name)
+          .filter((name) => name && name !== ${JSON.stringify(SAVE_DATABASE)})
+        await Promise.all(names.map((name) => new Promise((done) => {
+          const request = indexedDB.deleteDatabase(name)
+          request.onsuccess = request.onerror = request.onblocked = () => done()
+        })))
+        for (const key of await caches.keys()) await caches.delete(key)
+        for (const one of await navigator.serviceWorker.getRegistrations())
+          await one.unregister()
+        return names.length
+      })()`,
+    )
     note(
       `network: ${values.network} — ${NETWORK.bytes / 125_000} Mbit, ` +
-        `${NETWORK.latency} ms, HTTP cache off, caches and ` +
-        `${databaseNames.filter((name) => name !== SAVE_DATABASE).length} ` +
+        `${NETWORK.latency} ms, HTTP cache off, caches and ${cleared} ` +
         'databases cleared, the saves kept',
     )
   }
