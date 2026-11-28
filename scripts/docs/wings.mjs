@@ -286,6 +286,10 @@ export const WINGS = [
             'docs/adr/0081-the-native-cloud-march-is-retired.md',
             'The march retired',
           ],
+          [
+            'docs/adr/0082-earths-clouds-are-the-volumes-under-the-decks-ceiling.md',
+            'Earth on the volume',
+          ],
         ],
       },
     ],

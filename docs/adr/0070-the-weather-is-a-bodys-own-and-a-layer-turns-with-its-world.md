@@ -5,7 +5,9 @@ Status: accepted · 12 Nov 2026. Amends
 maps: the weather cube is two RGBA8 targets and the clipmap one, a layer a
 cloud level. What a genus holds inside its clouds is
 [ADR-0069](0069-a-genus-is-its-water-and-its-columns-fall-in-isccps-classes.md)'s.
-Everything here draws only under `?clouds=1`.
+Everything here draws only under `?clouds=1`. Amended by
+[ADR-0082](0082-earths-clouds-are-the-volumes-under-the-decks-ceiling.md):
+the served set is every wet world, Earth among them, under the deck's ceiling.
 
 ## Context
 
