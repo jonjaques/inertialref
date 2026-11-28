@@ -642,7 +642,13 @@ function build(
       }
     },
     afterFrame(renderer) {
-      radianceMeter.measure(renderer, scenePass.renderTarget, drawing)
+      // A frame that composited nothing answers no clouds, whatever the
+      // hidden march wrote.
+      radianceMeter.measure(
+        renderer,
+        scenePass.renderTarget,
+        drawing && shown.value > 0,
+      )
     },
     captureRadiance: () => radianceMeter.request(),
     resetHistory() {
