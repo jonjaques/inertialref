@@ -419,9 +419,9 @@ export function volumeShare(decked: boolean, height: number): number {
  * `deck: 'hidden'`, which is how Earth's A/B prices the deck it replaces
  * (§8.3), and none on the body the clouds served when a lever names it. On a
  * body served unasked the deck takes the handover's share, the volume's
- * complement. `served` is the body whose clouds the last frame composited,
- * a frame late, so a chain whose tables are still baking leaves every deck
- * whole.
+ * complement. `served` is the body whose clouds the frame composites, which
+ * the sensor names once the clouds' frame has begun, so a chain whose tables
+ * are still baking leaves every deck whole.
  */
 export function deckShare(
   levers: CloudLevers,
