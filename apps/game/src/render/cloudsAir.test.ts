@@ -83,14 +83,12 @@ describe('cloudsAirParameters', () => {
         for (const c of [0, 1, 2] as const) {
           const tauGas = air.rayleighScattering[c] * gas
           const tauDust = air.mieExtinction[c] * dust
-          expect(tauGas).toBeCloseTo(
-            expected(recipe.betaRayleigh[c], recipe.hRayleigh),
-            4,
-          )
-          expect(tauDust).toBeCloseTo(
-            expected(recipe.mieExtinction[c], recipe.hMie),
-            4,
-          )
+          // The midpoint rule over 20,000 steps of the shell, against the
+          // closed form: a ten-thousandth of the column at the measured worst.
+          const gasColumn = expected(recipe.betaRayleigh[c], recipe.hRayleigh)
+          const dustColumn = expected(recipe.mieExtinction[c], recipe.hMie)
+          expect(Math.abs(tauGas / gasColumn - 1)).toBeLessThan(1e-3)
+          expect(Math.abs(tauDust / dustColumn - 1)).toBeLessThan(1e-3)
         }
         // The ozone's tent holds the recipe's column inside the shell: a
         // tall gas puts some of it, or all, over the ceiling.
