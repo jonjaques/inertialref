@@ -13,6 +13,7 @@ import { useLocation, useNavigate } from 'react-router'
 import type { StarCatalog } from '@inertialref/universe'
 import { AEROSOL_ASYMMETRY, cloudsServed } from '@inertialref/rendering'
 import { cloudsAirParameters } from './render/cloudsAir.ts'
+import { cloudsWeatherOf } from './render/cloudsClimate.ts'
 import { BUILD_ID, SERVED_TREE } from './build.ts'
 import { DEFAULT_FOV_DEG, GameEngine } from './engine/GameEngine.ts'
 import type { HudCommands, HudRenderState } from './hud/controls.ts'
@@ -115,7 +116,7 @@ let singleton: GameEngine | null = null
 
 /**
  * The two cloud chunks, each its own `import()` so the page loads neither
- * until a canvas asks. `cloudsServed` and the air's mapping are handed in
+ * until a canvas asks. `cloudsServed`, the air's mapping and the weather's are handed in
  * rather than imported by the takram chunk, which would re-partition the
  * page's chunks.
  */
@@ -128,6 +129,7 @@ const CLOUD_LOADERS: CloudsLoaders = {
         cloudsServed,
         (recipe, radius) =>
           cloudsAirParameters(recipe, radius, AEROSOL_ASYMMETRY),
+        cloudsWeatherOf,
         preset,
       ),
     ),
