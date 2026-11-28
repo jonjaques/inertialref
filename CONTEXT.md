@@ -14093,6 +14093,34 @@ cube coordinate 0.5 cured it with the plain read. The CPU twin in
 Mie tables, 190 kB gzipped; `check-chunks` refused `App`'s static chunks the
 moment the page asked for a body's weather. The table has a module of its own.
 
+## The native march is retired, and the front handle reads clear air (28 Nov 2026)
+
+`?clouds=march`, `createCloudSystem` and everything only they reached are
+deleted: 37 modules and 40 test files, with three landed measurement files.
+The code and the documents, against `c3b41072`, are 142 files, 607 insertions and 87,935
+deletions. `pnpm build` puts the game's page at 56 chunks where it was 59.
+[ADR-0081](docs/adr/0081-the-native-cloud-march-is-retired.md)
+
+Reachability decided every module. The worker registry imported the
+statistics task and the phase convolution statically, so they were on every
+page and went with the march; nothing else outside `render/cloud*.ts` held
+one. Three things looked like the march's and are not:
+
+- **The Mie tables.** The field's genera read the droplets' table for a
+  level's diffraction share (`genusDiffractionShare`), and `apps/ingest`
+  generates and reads the light's tables, so they stay, and ADR-0066 with
+  them. The glory and the cloudbow go anyway: only the native light drew
+  them.
+- **The front handle.** The ring, the plumes and the entry trace build on it.
+  The port's handle follows nothing, so they read clear air; the reader keeps
+  the knots' layout.
+- **`CloudFrameInputs`.** It lived in the deleted `cloudFrame.ts` and the
+  sensor hands it to the port, so it moved into `cloudSystem.ts`, which is now
+  types alone.
+
+The capture's still count rose from 8 to 10: under the port G5 and G6 are
+the casts' baselines, so every cornerstone is a still.
+
 ## Known gaps
 
 - **The cloud guide still needs a human on headphones.** Spoken delivery across
