@@ -260,11 +260,12 @@ has no velocity for it, and the port's `reactive` share is unwritten. Nothing
 reads the cloud in front of a transparent object: a ring or a plume beyond a
 cloud draws over it.
 
-**The route.** The port resolves its own history at display resolution, so
-under temporal reconstruction the cloud layer is composited after the
-upscaler and not before it, and needs no velocity. That is a change to where
-the composite stands and it is measured against ADR-0063's placement before it
-is taken. For transparents, the front handle answers from the port's layer
+**The candidate route.** The port resolves its own history at display
+resolution, so under temporal reconstruction the cloud layer could be
+composited after the upscaler and not before it, and need no velocity. That
+is a change to where the composite stands, taken only if a smear the
+settled-still comparison below finds asks for it, and measured against
+ADR-0063's placement first. For transparents, the front handle answers from the port's layer
 depth where it has one, and otherwise an object over the clouds stays marked
 for the over pass, which is rule 69 as it stands.
 
@@ -274,31 +275,32 @@ of the fast G6 descent on the production build at 1440 × 900 at DPR 2, under
 unmeasured; `g1/turn` is the cast that stops. From G1's stance it turns the
 heading 0.4° a frame for 200 frames and holds for a hundred, on the same
 build and rig, with the composite where it stands, before the upscaler. At
-the rates the clouds held, that is 16.5° a second under temporal
-reconstruction and 19.6° under MSAA.
+the cadence each clouds-on take held over frames 0 to 200, 41.0 and 49.0 Hz,
+the turn is 16.4° a second under temporal reconstruction and 19.6° under
+MSAA.
 
 | Picture           | Clouds on, dropped, coverage | Clouds off, dropped | After the stop, no blur | 3 px box | Floor |
 | ----------------- | ---------------------------- | ------------------- | ----------------------- | -------- | ----- |
 | `temporal:native` | 41.2 Hz, 0, 69%              | 60.6 Hz, 0          | 0.0018                  | 0.0013   | 0.005 |
 | `msaa:quality`    | 49.0 Hz, 2, 79%              | refused, 7.7%       | 0.0020                  | 0.0014   | 0.005 |
 
-The figure after the stop is `castSteps.mjs`'s trail measure: the mean
-absolute difference of the frames three and thirty-two after the stop. A
-trace texel is 1.78 px of the cast's 1280 × 800 frames, and the measure's box
-is a whole number of pixels, so it is given unblurred, which can only raise
-it, and with the 3 px box it takes for a size of 2. Both pictures are under
-the default floor of 0.005; the scene's own floor, twice the measure on a
-held cast at the turn's last heading, is not taken. Three takes of the
-temporal turn in four missed one of the two frames the measure reads, and
-MSAA's clouds-off arm drops past the capture's 3%.
+The rates and drops in the table are the capture's own `checkCast`, over the
+whole recorded path. The figure after the stop is `castSteps.mjs`'s trail
+measure: the mean absolute difference of the frames three and thirty-two
+after the stop. A trace texel is 1.78 px of the cast's 1280 × 800 frames, and
+the measure's box is a whole number of pixels, so it is given unblurred and
+with the 3 px box a size of 2 takes. Both are under the default floor of
+0.005 in both takes; the scene's own floor, twice the measure on a held cast
+at the turn's last heading, is not taken. Of four takes of the temporal
+turn, three miss one of the two frames the measure reads and the fourth
+holds both, and MSAA's clouds-off arm drops past the capture's 3%.
 
-So the composite before the upscaler leaves no difference after a stop over
-the default floor, under either picture. That is not the defect the move
-after the upscaler answers: a cloud with no motion vector smears while the
-camera turns, and can settle before the third frame after the stop. That is
-read against settled stills of the same path at frames 50, 100 and 150
-(rubric C8), with the composite on each side of the upscaler, and neither is
-taken.
+So in these two takes the composite before the upscaler leaves no
+difference after a stop over the default floor. Whether a cloud smears while
+the camera turns, as one with no motion vector could, and settles before the
+third frame after the stop, is what the comparison against settled stills of
+the same path at frames 50, 100 and 150 (rubric C8) answers, with the
+composite where it stands; it is not taken.
 
 **Size:** not estimated. [The frame](the-frame.md) §3 has the history rules
 both paths are held to.

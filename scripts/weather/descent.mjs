@@ -466,9 +466,9 @@ export const CASTS = Object.freeze([
     id: 'weather-g1-fair',
     speed: 'turn',
     // 0.4° of heading a frame, 24° a second at 60 Hz, from G1's own stance
-    // and pitch, stopping at frame 200: the trail a turn leaves once it
-    // stops, which temporal reconstruction is judged on (the clouds plan
-    // §5.6). The clouds move across the frame and the ground under them.
+    // and pitch, stopping at frame 200. The trail measure reads what the
+    // turn leaves once it stops; a smear while it turns is read against
+    // settled stills of the path (the clouds plan §5.6).
     path: { kind: 'turn', degreesAFrame: 0.4, stopAt: 200 },
     frames: 300,
     checks: ['C8'],
