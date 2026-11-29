@@ -1020,9 +1020,8 @@ const castDifferences = (cast) => [
   ...(cast.path?.step === undefined
     ? []
     : [
-        `at frame ${cast.path.step.frame}, tunables ` +
-          JSON.stringify(cast.path.step.tunables) +
-          (cast.path.step.cut === true ? ' and a cut of the history' : ''),
+        `at frame ${cast.path.step.frame}, levers ` +
+          JSON.stringify(cast.path.step.levers),
       ]),
 ]
 

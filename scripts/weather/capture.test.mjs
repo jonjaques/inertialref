@@ -1191,9 +1191,9 @@ function fakePage({ surface = true } = {}) {
     clock: [],
     preset: [],
     time: [],
-    tunables: [],
+    levers: [],
   }
-  const tunables = { 'cloudLayers.0.densityScale': 0.2 }
+  const levers = { on: true, weather: 'stratocumulus' }
   let lens = { focalLength: 20, gauge: 24, zoom: 1 }
   const frames = []
   const observatory = {
@@ -1230,13 +1230,13 @@ function fakePage({ surface = true } = {}) {
       frames.push(callback)
     },
     engine: {
-      cloudTunables: {
-        // The frame a set lands on: the heights the path set before it.
-        set: (patch) => {
-          calls.tunables.push([calls.height.length, patch])
-          Object.assign(tunables, patch)
-        },
-        read: () => ({ ...tunables }),
+      // The frame a write lands on: the heights the path set before it.
+      get clouds() {
+        return { ...levers }
+      },
+      set clouds(next) {
+        calls.levers.push([calls.height.length, next.weather])
+        Object.assign(levers, next)
       },
       framingLens: () => lens,
       requestLens: (next) => {
@@ -1299,7 +1299,7 @@ describe('the page-side path', () => {
     expect(page.calls.height).toHaveLength(slow.frames + 6)
   })
 
-  it('steps the port at one frame of the stepped descent and holds it, and a seek past the frame takes it too', async () => {
+  it('steps the weather at one frame of the stepped descent and holds it, and a seek past the frame takes it too', async () => {
     const page = fakePage()
     await send(page, INSTALL_PATH)
     const stepped = CASTS.find((one) => one.speed === 'stepped')
@@ -1307,29 +1307,21 @@ describe('the page-side path', () => {
     page.step(400)
     await send(page, stopPath())
     // Set once, on frame 150 of the loop, and never again.
-    expect(page.calls.tunables).toEqual([
-      [150, { 'cloudLayers.0.densityScale': 2 }],
-    ])
-    // And cut there: the instant set to itself, once.
-    expect(page.calls.time).toEqual([1000])
+    expect(page.calls.levers).toEqual([[150, 'overcast']])
     const seeking = fakePage()
     await send(seeking, INSTALL_PATH)
     await send(seeking, seekPath(stepped.path, 149))
-    expect(seeking.calls.tunables).toEqual([])
+    expect(seeking.calls.levers).toEqual([])
     await send(seeking, seekPath(stepped.path, 200))
-    expect(seeking.calls.tunables).toHaveLength(1)
-    // Back before the step, the density the step replaced comes back, and a
-    // cast started from there steps again at frame 150 from 0.2.
+    expect(seeking.calls.levers).toHaveLength(1)
+    // Back before the step, the weather the step replaced comes back, and a
+    // cast started from there steps again at frame 150.
     await send(seeking, seekPath(stepped.path, 149))
-    expect(seeking.calls.tunables.at(-1)[1]).toEqual({
-      'cloudLayers.0.densityScale': 0.2,
-    })
+    expect(seeking.calls.levers.at(-1)[1]).toBe('stratocumulus')
     await send(seeking, startPath(stepped.path))
     seeking.step(200)
     await send(seeking, stopPath())
-    expect(seeking.calls.tunables.at(-1)[1]).toEqual({
-      'cloudLayers.0.densityScale': 2,
-    })
+    expect(seeking.calls.levers.at(-1)[1]).toBe('overcast')
   })
 
   it('takes the capture’s own order, a seek to frame 0 and then a start, with one step', async () => {
@@ -1341,10 +1333,7 @@ describe('the page-side path', () => {
     page.step(400)
     await send(page, stopPath())
     // Once, on the loop's frame 150: the seek set one height before it.
-    expect(page.calls.tunables).toEqual([
-      [151, { 'cloudLayers.0.densityScale': 2 }],
-    ])
-    expect(page.calls.time).toEqual([1000])
+    expect(page.calls.levers).toEqual([[151, 'overcast']])
   })
 
   it('seeks a frame of a path from its own origin, however often it is asked', async () => {

@@ -148,29 +148,24 @@ export function weatherPath(command) {
   const heading = (path.heading ?? (stance0?.heading ?? 0) / DEG) * DEG
 
   // A step the port draws, for the detector's positive control: the
-  // path's tunables set at one frame and held from there (`STEPPED`).
+  // path's cloud levers set at one frame and held from there (`STEPPED`).
   let stepped = false
   const apply = (k) => {
     if (path.step !== undefined && !stepped && k >= path.step.frame) {
       // What the step replaces, kept on the page across invocations, so a
       // seek back before the step puts it back.
-      if (state.stepRestore === undefined) {
-        const now = engine.cloudTunables.read() ?? {}
+      if (state.stepRestore === undefined)
         state.stepRestore = Object.fromEntries(
-          Object.keys(path.step.tunables).map((key) => [key, now[key]]),
+          Object.keys(path.step.levers).map((key) => [key, engine.clouds[key]]),
         )
-      }
-      engine.cloudTunables.set(path.step.tunables)
-      // The instant set to itself: nothing moves, and the sensor cuts the
-      // history (`timeSets` in its key), so the step lands in one frame.
-      if (path.step.cut === true) observatory.setTime(observatory.time)
+      engine.clouds = { ...engine.clouds, ...path.step.levers }
       stepped = true
     } else if (
       path.step !== undefined &&
       k < path.step.frame &&
       state.stepRestore !== undefined
     ) {
-      engine.cloudTunables.set(state.stepRestore)
+      engine.clouds = { ...engine.clouds, ...state.stepRestore }
       state.stepRestore = undefined
     }
     if (path.kind === 'descent') {
@@ -318,27 +313,24 @@ const SLOW = {
 }
 const FAST = { ...SLOW, rate: 0.04 }
 /**
- * The slow descent with a step the port draws: at frame 150, 65 km up and
- * looking straight down on G6's deck, the low lane's density goes from 0.2 to
- * 2 and the history is cut. The port reads `densityScale` every frame and our
- * weather never writes it, and the cut is what lands it in one frame: the
- * port's history spreads any change it draws over 60 to 90 frames, so the
- * density alone moves the frame's mean 4 levels in its first three frames and
- * 25 by the ninetieth, a ramp a detector of one frame's steps does not see.
- * The cut drops the mean 22 levels at once, and a spurious cut mid-descent is
- * the step the port can draw. The frame is clear of the path's own changes,
- * which start at 20 km, where the pitch begins to turn. `coverage` would draw
- * nothing: our weather's read places each lane's quantile on the port's
- * threshold whatever the coverage (ADR-0080). The step detector must flag
- * this cast and pass the slow one.
+ * The slow descent with a step the clouds alone draw: at frame 150, 65 km up
+ * and looking straight down on G6's deck, the weather goes from G6's
+ * stratocumulus to overcast and stays. Another weather on the same body cuts
+ * the port's history (`clouds.ts`), so the change lands in one frame, and a
+ * page with the clouds off draws nothing of it: on the rig the frame's mean
+ * drops 6 levels at once, against a trend of one a frame.
+ *
+ * The port's history spreads any other change it draws over 60 to 90
+ * frames, a ramp a detector of one frame's steps does not see: the low lane's
+ * density from 0.2 to 2 moves the mean 4 levels in its first three frames.
+ * A cut of the sensor's history, the instant set to itself, lands at once and
+ * draws 16 levels with the clouds off too, so it is the sensor's step and not
+ * the clouds'. The step detector must flag this cast against its own off arm
+ * and pass the slow descent.
  */
 const STEPPED = {
   ...SLOW,
-  step: {
-    frame: 150,
-    tunables: { 'cloudLayers.0.densityScale': 2 },
-    cut: true,
-  },
+  step: { frame: 150, levers: { weather: 'overcast' } },
 }
 
 /** The frame in a cut or a scrub's cast its event falls at: half a second in. */

@@ -441,9 +441,9 @@ below is a gate.
   larger of 0.5% of full scale and twice the same measure on a held cast.
 - **The detector counts only from a run that proves it,** by two controls
   taken in the same run. It flags the injected step, `g6/stepped`: the slow
-  descent with the low lane's density from 0.2 to 2 and a cut of the history
-  at frame 150, read against its own clouds-off arm, which takes the same
-  cut. The classification calls it an error step. It passes the continuous entry:
+  descent with its weather changed to overcast at frame 150, which cuts the
+  port's history and none of the sensor's, read against its own clouds-off
+  arm. The classification calls it an error step. It passes the continuous entry:
   G5's path taken as settled stills, one a path frame (**proposed**). Settled
   stills remove the motion's history, not every possible discontinuity, so the
   detector passes when it flags nothing where the served opacity is steady. A
