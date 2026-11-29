@@ -14143,6 +14143,44 @@ in the fast G6 descent under `temporal:native` or `msaa:quality` (390 frames
 each, averaging 43.6 and 55.8 fps), and a descent has no stop for
 `castSteps.mjs`'s trail measure to read.
 
+## The port's clouds never converged under a running clock, because render space moves under a standing eye (29 Nov 2026)
+
+Standing on Earth with the clock at 1×, every frame drew another realization
+of the cloud field, and paused it settled in a second. The port finds last
+frame's cloud by the view matrix it was handed then, in the world it is
+handed now, and it was handed render space. At 39.3°N 102.8°W, 58 m up, the
+scene camera's render position moves 485 m a frame at 60 Hz, Earth's
+velocity, and goes back 3.6 km every tenth frame when the origin is taken
+again, while the eye's place in the port's ECEF does not move.
+[ADR-0083](docs/adr/0083-the-ports-world-is-the-anchors-frame.md)
+
+The port's world is the anchor's frame and its camera the scene's carried
+into it (`render/cloudsCamera.ts`). Neighboring frames' mean luminance
+difference at 160 × 90, at that stance at 1600 × 900 and 60 Hz, went from a
+median of 1.80 with peaks of 3.49 to 0.20, against 0.05 with the clock held.
+At the size of the recording that reported it, 1653 × 989 at DPR 2, where
+the rig holds 26 Hz, it went from 7.93 with 38 of 240 frames flashing to
+0.11 with none.
+
+- **A world handed to a renderer with a history has to be one its subject
+  stands still in.** Render space is not, for anything fixed to a body, once
+  the clock runs: the same holds for any later pass that reprojects.
+- **Every still and cast taken of the port held its instant.** A held
+  instant is what makes two takes the same frames, and it is also the one
+  condition this cannot show under. The catalogue's clock casts
+  (`weather-g1-fair` at `clock-1x`) run the clock, and the step detector
+  reads 196 cloud-only steps in that cast with render space as the world and
+  none with the anchor's frame, both with a quarter of the path's 300 frames
+  missing where its ruling allows 3%.
+- **A defect that scales with a frame's length shows at the reporter's
+  frame rate.** At 1600 × 900 and 60 Hz the rig drew a shimmer; at the
+  recording's 1653 × 989 and DPR 2 it drew the report. `castSteps.mjs` takes
+  `--path-frames`: without it the coverage it prints is of the log's frames,
+  29% where the record says 75%.
+- **`three` keeps a camera's reversed-depth flag in a private its renderer
+  writes.** `reversedDepth` has a getter alone, so a camera that stands in
+  for the scene's copies `_reversedDepth`.
+
 ## Known gaps
 
 - **The cloud guide still needs a human on headphones.** Spoken delivery across
