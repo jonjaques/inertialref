@@ -53,8 +53,10 @@ page, and a chunk check that held its march and its Mie table off the page.
   `clouds=1`, takes every cornerstone as a still, and holds a volume arm to
   the picture's weather `drawn`. G5 and G6 are the casts' baselines, which
   the panel's rounds leave out. The injected-defect cast goes: it stepped the
-  march's handover through two levers the port does not read, so the step
-  detector has no positive control until one the port draws is written.
+  march's handover through two levers the port does not read. The step
+  detector's positive control is `g6/stepped`, a step the port draws: a
+  density jump and a cut of the history at one frame of the slow descent
+  ([the clouds](../../design/plans/the-clouds.md) §5.4).
 - **The measurement runner goes.** `scripts/clouds/` timed and differenced
   the march's levers, and every batch, its stances included, sets one the port
   does not read; a figure across one would time one picture twice. The port's
