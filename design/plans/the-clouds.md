@@ -270,13 +270,27 @@ for the over pass, which is rule 69 as it stands.
 
 **What is measured.** `frameDiff` flags no strobe in either 390-frame cast
 of the fast G6 descent on the production build at 1440 × 900 at DPR 2, under
-`temporal:native` and `msaa:quality`. Their rates, 43.6 and 55.8 fps, are
-averages, which say nothing of their cadence, and `frameDiff` can miss a
-strobe while the camera moves. A descent has no stop, so the cast log holds
-no `stopAt` and `castSteps.mjs`'s trail measure (two frames at one pose
-after a stop) is unmeasured. The measurement the route needs is a cast that
-stops: a turn held at a rate the rig can trust, under temporal
-reconstruction, with the composite before and after the upscaler.
+`temporal:native` and `msaa:quality`. A descent has no stop, so its trail is
+unmeasured; `g1/turn` is the cast that stops. From G1's stance it turns the
+heading 0.4° a frame, 24° a second at 60 Hz, for 200 frames and holds for a
+hundred, on the same build and rig, with the composite where it stands,
+before the upscaler.
+
+| Picture           | Clouds on | Clouds off | Trail after the stop | Floor |
+| ----------------- | --------- | ---------- | -------------------- | ----- |
+| `temporal:native` | 40.7 Hz   | 60.0 Hz    | 0.0013               | 0.005 |
+| `msaa:quality`    | 48.7 Hz   | 60.0 Hz    | 0.0014               | 0.005 |
+
+The trail is `castSteps.mjs`'s: the mean absolute difference of the frames
+three and thirty-two after the stop, each blurred by a box of a trace
+texel, 2 px of the cast's frames. Under temporal reconstruction the cloud
+layer leaves no trail a frame the rig captures can show, no more than under
+MSAA, and neither cast strobes. Three takes of the temporal turn in four
+missed one of the two frames the measure reads, and the fourth held them. So the
+composite before the upscaler meets the measurement the route was to be
+judged by, and moving it after the upscaler has no measured defect to
+answer. The route stays written for a trail a faster turn, another picture
+or a cast at 60 Hz shows.
 
 **Size:** not estimated. [The frame](the-frame.md) §3 has the history rules
 both paths are held to.
