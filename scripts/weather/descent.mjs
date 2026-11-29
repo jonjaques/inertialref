@@ -152,11 +152,26 @@ export function weatherPath(command) {
   let stepped = false
   const apply = (k) => {
     if (path.step !== undefined && !stepped && k >= path.step.frame) {
+      // What the step replaces, kept on the page across invocations, so a
+      // seek back before the step puts it back.
+      if (state.stepRestore === undefined) {
+        const now = engine.cloudTunables.read() ?? {}
+        state.stepRestore = Object.fromEntries(
+          Object.keys(path.step.tunables).map((key) => [key, now[key]]),
+        )
+      }
       engine.cloudTunables.set(path.step.tunables)
       // The instant set to itself: nothing moves, and the sensor cuts the
       // history (`timeSets` in its key), so the step lands in one frame.
       if (path.step.cut === true) observatory.setTime(observatory.time)
       stepped = true
+    } else if (
+      path.step !== undefined &&
+      k < path.step.frame &&
+      state.stepRestore !== undefined
+    ) {
+      engine.cloudTunables.set(state.stepRestore)
+      state.stepRestore = undefined
     }
     if (path.kind === 'descent') {
       const height = descentHeight(h0, path.rate, k)
@@ -403,9 +418,10 @@ export const CASTS = Object.freeze([
     speed: 'stepped',
     path: STEPPED,
     frames: descentFrames(400_000, 0.012),
-    arms: ['on'],
+    // Its own clouds-off arm, which takes the same cut: the sensor's whole
+    // history goes with it, exposure and upscaler too, so only a step the
+    // off arm lacks is the clouds'.
     role: 'injected-defect',
-    control: `${G6}-slow-off`,
     checks: ['§4'],
     why: 'the detector’s positive control: a step the port draws at one frame',
   },

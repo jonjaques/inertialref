@@ -269,14 +269,21 @@ describe('the capture’s plan', () => {
       ['volume', 'guard-pair'],
       ['deck', 'deck'],
     ])
-    // One cast injects a defect, a step the port draws, on the slow
-    // descent's control: the detector's positive control.
+    // One cast injects a defect, a step the port draws, with its own off
+    // arm, which takes the same cut: the detector's positive control.
     expect(
       plan
         .filter((one) => one.role === 'injected-defect')
         .map((one) => `${one.preset} ${one.arm}`),
     ).toEqual(['weather-g6-descent stepped on'])
-    expect(plan.filter((one) => one.role === 'clouds-off').length).toBe(9)
+    expect(
+      plan.filter(
+        (one) =>
+          one.role === 'clouds-off' &&
+          one.preset === 'weather-g6-descent stepped',
+      ),
+    ).toHaveLength(1)
+    expect(plan.filter((one) => one.role === 'clouds-off').length).toBe(10)
     const entry = plan.find((one) =>
       one.preset.startsWith('weather-g5-inside-fly'),
     )
@@ -1186,6 +1193,7 @@ function fakePage({ surface = true } = {}) {
     time: [],
     tunables: [],
   }
+  const tunables = { 'cloudLayers.0.densityScale': 0.2 }
   let lens = { focalLength: 20, gauge: 24, zoom: 1 }
   const frames = []
   const observatory = {
@@ -1224,7 +1232,11 @@ function fakePage({ surface = true } = {}) {
     engine: {
       cloudTunables: {
         // The frame a set lands on: the heights the path set before it.
-        set: (patch) => calls.tunables.push([calls.height.length, patch]),
+        set: (patch) => {
+          calls.tunables.push([calls.height.length, patch])
+          Object.assign(tunables, patch)
+        },
+        read: () => ({ ...tunables }),
       },
       framingLens: () => lens,
       requestLens: (next) => {
@@ -1306,6 +1318,33 @@ describe('the page-side path', () => {
     expect(seeking.calls.tunables).toEqual([])
     await send(seeking, seekPath(stepped.path, 200))
     expect(seeking.calls.tunables).toHaveLength(1)
+    // Back before the step, the density the step replaced comes back, and a
+    // cast started from there steps again at frame 150 from 0.2.
+    await send(seeking, seekPath(stepped.path, 149))
+    expect(seeking.calls.tunables.at(-1)[1]).toEqual({
+      'cloudLayers.0.densityScale': 0.2,
+    })
+    await send(seeking, startPath(stepped.path))
+    seeking.step(200)
+    await send(seeking, stopPath())
+    expect(seeking.calls.tunables.at(-1)[1]).toEqual({
+      'cloudLayers.0.densityScale': 2,
+    })
+  })
+
+  it('takes the capture’s own order, a seek to frame 0 and then a start, with one step', async () => {
+    const page = fakePage()
+    await send(page, INSTALL_PATH)
+    const stepped = CASTS.find((one) => one.speed === 'stepped')
+    await send(page, seekPath(stepped.path, 0))
+    await send(page, startPath(stepped.path))
+    page.step(400)
+    await send(page, stopPath())
+    // Once, on the loop's frame 150: the seek set one height before it.
+    expect(page.calls.tunables).toEqual([
+      [151, { 'cloudLayers.0.densityScale': 2 }],
+    ])
+    expect(page.calls.time).toEqual([1000])
   })
 
   it('seeks a frame of a path from its own origin, however often it is asked', async () => {

@@ -1017,6 +1017,13 @@ const castDifferences = (cast) => [
   ...(cast.scrub === undefined
     ? []
     : [`booted ${cast.scrub} s early and scrubbed`]),
+  ...(cast.path?.step === undefined
+    ? []
+    : [
+        `at frame ${cast.path.step.frame}, tunables ` +
+          JSON.stringify(cast.path.step.tunables) +
+          (cast.path.step.cut === true ? ' and a cut of the history' : ''),
+      ]),
 ]
 
 /**
