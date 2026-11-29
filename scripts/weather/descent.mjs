@@ -150,29 +150,39 @@ export function weatherPath(command) {
   // A step the port draws, for the detector's positive control: the
   // path's cloud levers set at one frame and held from there (`STEPPED`).
   let stepped = false
+  // What an earlier step changed, put back: only the levers that still hold
+  // the step's value, so a picture taken since keeps its own.
+  const unstep = () => {
+    if (state.stepRestore === undefined) return
+    const { replaced, injected } = state.stepRestore
+    const back = Object.fromEntries(
+      Object.entries(replaced).filter(
+        ([key]) => engine.clouds[key] === injected[key],
+      ),
+    )
+    if (Object.keys(back).length > 0)
+      engine.clouds = { ...engine.clouds, ...back }
+    state.stepRestore = undefined
+  }
   const apply = (k) => {
     // Another path on the page puts back what an earlier one's step changed.
-    if (path.step === undefined && state.stepRestore !== undefined) {
-      engine.clouds = { ...engine.clouds, ...state.stepRestore }
-      state.stepRestore = undefined
-    }
+    if (path.step === undefined) unstep()
     if (path.step !== undefined && !stepped && k >= path.step.frame) {
       // What the step replaces, kept on the page across invocations, so a
       // seek back before the step puts it back.
       if (state.stepRestore === undefined)
-        state.stepRestore = Object.fromEntries(
-          Object.keys(path.step.levers).map((key) => [key, engine.clouds[key]]),
-        )
+        state.stepRestore = {
+          replaced: Object.fromEntries(
+            Object.keys(path.step.levers).map((key) => [
+              key,
+              engine.clouds[key],
+            ]),
+          ),
+          injected: path.step.levers,
+        }
       engine.clouds = { ...engine.clouds, ...path.step.levers }
       stepped = true
-    } else if (
-      path.step !== undefined &&
-      k < path.step.frame &&
-      state.stepRestore !== undefined
-    ) {
-      engine.clouds = { ...engine.clouds, ...state.stepRestore }
-      state.stepRestore = undefined
-    }
+    } else if (path.step !== undefined && k < path.step.frame) unstep()
     if (path.kind === 'descent') {
       const height = descentHeight(h0, path.rate, k)
       observatory.setStanceHeight(height)
@@ -212,9 +222,11 @@ export function weatherPath(command) {
       longitude: surface?.stance.longitude ?? null,
       time: observatory.time,
       regime: clouds?.regime ?? null,
-      // The weather the frame drew: a cast's step changes it, and the
-      // classifier reads a step across a change of it as that change.
+      // The weather the frame drew, and whether the path's step has fired:
+      // the classifier reads a step across the step's own change of weather
+      // as that change, and a cut's change of weather as anything else.
       weather: clouds?.appliedWeather ?? null,
+      stepped,
       resets: clouds?.resets ?? null,
       opacity: clouds?.opacity ?? null,
       range: clouds?.range ?? null,
@@ -227,8 +239,10 @@ export function weatherPath(command) {
       throw new Error(`weatherPath: seek to frame ${String(frame)}`)
     // A clock's frame 0 is its start instant, held: the settle before the
     // cast is taken there, and `start` then runs it.
-    if (path.kind === 'clock') observatory.setTime(path.start)
-    else apply(frame)
+    if (path.kind === 'clock') {
+      unstep()
+      observatory.setTime(path.start)
+    } else apply(frame)
     return read(frame)
   }
 

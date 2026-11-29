@@ -262,6 +262,32 @@ describe('the capture’s plan', () => {
         'weather-g6-descent-slow',
       ]),
     ).not.toThrow()
+    // The off arm alone takes no run lever; a settled sample of the path
+    // takes them, and would lose its step.
+    expect(() =>
+      parseCapture([
+        '--phase',
+        '1',
+        '--dry-run',
+        '--lever',
+        'weather=overcast',
+        '--cast',
+        'weather-g6-descent-stepped-off',
+      ]),
+    ).not.toThrow()
+    expect(() =>
+      parseCapture([
+        '--phase',
+        '1',
+        '--dry-run',
+        '--no-casts',
+        '--no-default-samples',
+        '--lever',
+        'weather=overcast',
+        '--samples',
+        'weather-g6-descent-stepped:149..150',
+      ]),
+    ).toThrow(/steps that lever itself/)
     // One arm by its name: C4's cast beside the control it is read against.
     const pair = parseCapture([
       '--phase',
@@ -1357,6 +1383,24 @@ describe('the page-side path', () => {
       'overcast',
       'stratocumulus',
     ])
+  })
+
+  it('puts back only what still holds the step’s value, and before a clock’s seek too', async () => {
+    const stepped = CASTS.find((one) => one.speed === 'stepped')
+    const clock = CASTS.find((one) => one.path.kind === 'clock')
+    // A picture taken since the step keeps its own weather.
+    const page = fakePage()
+    await send(page, INSTALL_PATH)
+    await send(page, seekPath(stepped.path, 200))
+    page.context.engine.clouds = { weather: 'fair-cumulus' }
+    await send(page, seekPath({ kind: 'hold' }, 0))
+    expect(page.context.engine.clouds.weather).toBe('fair-cumulus')
+    // A clock's seek puts the step's weather back before it settles.
+    const ticking = fakePage()
+    await send(ticking, INSTALL_PATH)
+    await send(ticking, seekPath(stepped.path, 200))
+    await send(ticking, seekPath(clock.path, 0))
+    expect(ticking.context.engine.clouds.weather).toBe('stratocumulus')
   })
 
   it('takes the capture’s own order, a seek to frame 0 and then a start, with one step', async () => {
