@@ -132,6 +132,8 @@ const ATMOSPHERE_TABLES = 4
 
 /** The port's shape noise: 128³ texels of one byte each. */
 const SHAPE_BYTES = 128 ** 3
+/** Its detail noise: 32³ texels of one byte each. */
+const SHAPE_DETAIL_BYTES = 32 ** 3
 
 /** Rec. 709 luminance weights, the atmosphere's own. */
 const LUMINANCE = new Vector3(0.2126, 0.7152, 0.0722)
@@ -906,7 +908,7 @@ async function load(
       shapeDetail: shapeDetailUrl,
       turbulence: turbulenceUrl,
     },
-    SHAPE_BYTES,
+    { shape: SHAPE_BYTES, shapeDetail: SHAPE_DETAIL_BYTES },
     { fetch: (input, init) => fetch(input, init), built: import.meta.env.PROD },
   )
   let textures: BakedCloudTextures

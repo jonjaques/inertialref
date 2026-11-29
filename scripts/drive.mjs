@@ -1012,8 +1012,10 @@ async function main() {
     const cleared = await evaluate(
       send,
       `(async () => {
-        const present = new Set((await indexedDB.databases()).map((one) => one.name))
-        const names = ${JSON.stringify(COLD_DATABASES)}.filter((name) => present.has(name))
+        // Both by name, present or not: a list of the databases is a
+        // snapshot an open queued elsewhere can miss, and deleting one that
+        // is not there succeeds.
+        const names = ${JSON.stringify(COLD_DATABASES)}
         for (const name of names)
           await new Promise((done, fail) => {
             const request = indexedDB.deleteDatabase(name)
@@ -1037,8 +1039,7 @@ async function main() {
     note(
       `network: ${values.network} — ${NETWORK.bytes / 125_000} Mbit, ` +
         `${NETWORK.latency} ms, HTTP cache off, caches cleared, ` +
-        `${cleared.length === 0 ? 'no archive' : cleared.join(' and ')} deleted, ` +
-        'the saves and a kept soundtrack left',
+        `${cleared.join(' and ')} deleted, the saves and a kept soundtrack left`,
     )
   }
   // The boot or the attach, then the guard, before the first step: a page at

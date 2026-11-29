@@ -51,6 +51,17 @@ export interface TextureSources {
 
 /** gzip's two magic bytes (RFC 1952 §2.3.1). */
 const GZIP_MAGIC = [0x1f, 0x8b] as const
+/** A PNG's signature's first four bytes (RFC 2083 §3.1). */
+const PNG_MAGIC = [0x89, 0x50, 0x4e, 0x47] as const
+
+/** Whether `blob` opens with `magic`. */
+async function opensWith(
+  blob: Blob,
+  magic: readonly number[],
+): Promise<boolean> {
+  const head = new Uint8Array(await blob.slice(0, magic.length).arrayBuffer())
+  return magic.every((byte, k) => head[k] === byte)
+}
 
 /** A 200's body, or null for anything else or a fetch that fails. */
 async function blobOf(
@@ -70,8 +81,7 @@ async function blobOf(
 /** `blob` inflated when it is gzip, as it is when it is not, or null. */
 async function inflated(blob: Blob): Promise<Blob | null> {
   try {
-    const head = new Uint8Array(await blob.slice(0, 2).arrayBuffer())
-    if (head[0] !== GZIP_MAGIC[0] || head[1] !== GZIP_MAGIC[1]) return blob
+    if (!(await opensWith(blob, GZIP_MAGIC))) return blob
     return await new Response(
       blob.stream().pipeThrough(new DecompressionStream('gzip')),
     ).blob()
@@ -82,13 +92,16 @@ async function inflated(blob: Blob): Promise<Blob | null> {
 
 /**
  * The port's textures in memory: the shape noise from its gzip copy when it
- * comes out at `shapeBytes`, else from its file, and the other three fetched
+ * comes out at `bytes.shape`, else from its file, and the other three fetched
  * beside it. The files themselves under the dev server, without
- * `DecompressionStream`, or as soon as one of the other three fails.
+ * `DecompressionStream`, or as soon as one of the other three fails, which a
+ * body that is not what it should be counts as: a PNG that does not open as
+ * one, and a detail noise not of its own size, as an HTML page served in a
+ * missing file's place is neither.
  */
 export async function textureSources(
   files: TextureUrls,
-  shapeBytes: number,
+  bytes: { readonly shape: number; readonly shapeDetail: number },
   host: TextureHost,
 ): Promise<TextureSources> {
   const plain: TextureSources = { urls: files, release: () => {} }
@@ -99,20 +112,27 @@ export async function textureSources(
   const failure = new Promise<null>((resolve) => {
     failed = () => resolve(null)
   })
-  const required = (url: string): Promise<Blob | null> =>
-    blobOf(host, url, signal).then((blob) => {
-      if (blob === null) failed()
-      return blob
+  const required = (
+    url: string,
+    valid: (blob: Blob) => Promise<boolean>,
+  ): Promise<Blob | null> =>
+    blobOf(host, url, signal).then(async (blob) => {
+      const kept = blob !== null && (await valid(blob)) ? blob : null
+      if (kept === null) failed()
+      return kept
     })
+  const png = (blob: Blob): Promise<boolean> => opensWith(blob, PNG_MAGIC)
   const shape = blobOf(host, `${files.shape}.gz`, signal).then(async (copy) => {
     const blob = copy === null ? null : await inflated(copy)
-    return blob !== null && blob.size === shapeBytes ? blob : null
+    return blob !== null && blob.size === bytes.shape ? blob : null
   })
   const fetched = Promise.all([
-    required(files.localWeather),
+    required(files.localWeather, png),
     shape,
-    required(files.shapeDetail),
-    required(files.turbulence),
+    required(files.shapeDetail, (blob) =>
+      Promise.resolve(blob.size === bytes.shapeDetail),
+    ),
+    required(files.turbulence, png),
   ])
   const blobs = await Promise.race([fetched, failure])
   if (

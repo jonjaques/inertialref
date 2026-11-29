@@ -23,6 +23,8 @@ const FILES: TextureUrls = {
 const TEXTURE = Uint8Array.from({ length: 65_536 }, (_, k) => (k * 7) % 251)
 const BYTES = TEXTURE.byteLength
 const PNG = Uint8Array.from([137, 80, 78, 71, 1, 2, 3])
+const DETAIL = Uint8Array.from({ length: 4096 }, (_, k) => k % 7)
+const SIZES = { shape: BYTES, shapeDetail: DETAIL.byteLength }
 const zipped = new Uint8Array(gzipSync(TEXTURE))
 
 type Body = Uint8Array<ArrayBuffer> | string | null
@@ -55,7 +57,7 @@ function serving(
 
 const others = {
   [FILES.localWeather]: PNG,
-  [FILES.shapeDetail]: PNG,
+  [FILES.shapeDetail]: DETAIL,
   [FILES.turbulence]: PNG,
 }
 
@@ -67,7 +69,7 @@ describe('the shape noise’s gzip copy', () => {
     expect(zipped.byteLength).toBeLessThan(BYTES)
     const sources = await textureSources(
       FILES,
-      BYTES,
+      SIZES,
       serving({ ...others, [`${FILES.shape}.gz`]: zipped }),
     )
     expect(sources.urls.shape).not.toBe(FILES.shape)
@@ -79,7 +81,7 @@ describe('the shape noise’s gzip copy', () => {
   it('takes a copy a server has already decoded as the texture it is', async () => {
     const sources = await textureSources(
       FILES,
-      BYTES,
+      SIZES,
       serving({ ...others, [`${FILES.shape}.gz`]: TEXTURE }),
     )
     expect(await read(sources.urls.shape)).toEqual(TEXTURE)
@@ -103,7 +105,7 @@ describe('the shape noise’s gzip copy', () => {
     for (const copy of copies) {
       const sources = await textureSources(
         FILES,
-        BYTES,
+        SIZES,
         serving({ ...others, [`${FILES.shape}.gz`]: copy }),
       )
       expect(sources.urls.shape).toBe(FILES.shape)
@@ -117,16 +119,32 @@ describe('the shape noise’s gzip copy', () => {
     const host = serving({
       [FILES.localWeather]: PNG,
       [`${FILES.shape}.gz`]: 'stall',
-      [FILES.shapeDetail]: PNG,
+      [FILES.shapeDetail]: DETAIL,
       // The turbulence map is missing.
     } as never)
-    const sources = await textureSources(FILES, BYTES, host)
+    const sources = await textureSources(FILES, SIZES, host)
     expect(sources.urls).toEqual(FILES)
     expect(host.aborted).toContain(`${FILES.shape}.gz`)
   })
 
+  it('counts a page served in a texture’s place as that texture failing', async () => {
+    for (const wrong of [
+      { [FILES.turbulence]: '<!doctype html><title>InertialRef</title>' },
+      { [FILES.shapeDetail]: DETAIL.slice(1) },
+    ]) {
+      const host = serving({
+        ...others,
+        [`${FILES.shape}.gz`]: 'stall',
+        ...wrong,
+      } as never)
+      const sources = await textureSources(FILES, SIZES, host)
+      expect(sources.urls).toEqual(FILES)
+      expect(host.aborted).toContain(`${FILES.shape}.gz`)
+    }
+  })
+
   it('leaves the loader to fetch for itself under the dev server', async () => {
-    const sources = await textureSources(FILES, BYTES, {
+    const sources = await textureSources(FILES, SIZES, {
       built: false,
       fetch: () => {
         throw new Error('the dev server writes no copy, and none is asked for')
