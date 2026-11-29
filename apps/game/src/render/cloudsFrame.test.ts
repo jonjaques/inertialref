@@ -9,6 +9,7 @@ import {
 } from '@inertialref/spatial'
 import { sphereToCube } from './cloudsCover.ts'
 import {
+  ANCHOR_TO_ECEF,
   CLOUDS_ANCHOR_LONGITUDE,
   type CloudsPlacement,
   cloudsAnchor,
@@ -176,6 +177,90 @@ describe('cloudsPlacement', () => {
           expect(second.eye.y - first.eye.y).toBeCloseTo(step, 5)
           expect(second.eye.z - first.eye.z).toBeCloseTo(0, 5)
           expect(second.drift).toBeCloseTo(Math.abs(step), 5)
+        },
+      ),
+    )
+  })
+})
+
+/** Row-major 4×4 `a` after `b`. */
+const after = (a: readonly number[], b: readonly number[]): number[] =>
+  Array.from({ length: 16 }, (_, k) => {
+    const row = k >> 2
+    const column = k & 3
+    let sum = 0
+    for (let j = 0; j < 4; j += 1) sum += a[row * 4 + j]! * b[j * 4 + column]!
+    return sum
+  })
+
+describe('the anchor’s frame', () => {
+  it('is the port’s ECEF less a constant: the anchor at the origin, and ANCHOR_TO_ECEF from there', () => {
+    fc.assert(
+      fc.property(stance, unit, ({ body, eye, sun }, away) => {
+        const anchor = cloudsAnchor(body, eye)
+        const placed = cloudsPlacement(body, anchor, eye, sun)
+        // The anchor's datum point, in render space.
+        const foot = Vec.add(
+          body.placement.position,
+          Q.rotate(body.orientation, anchor.point),
+        )
+        // Float64 through a body's radius of 2e7 m: a nanometer's worth, a few times over.
+        expect(Vec.length(through(placed.worldToAnchor, foot))).toBeLessThan(
+          1e-6,
+        )
+        const composed = after(ANCHOR_TO_ECEF, placed.worldToAnchor)
+        const point = Vec.add(eye, Vec.scale(away, 5000))
+        expect(
+          Vec.distance(
+            through(composed, point),
+            through(placed.worldToEcef, point),
+          ),
+        ).toBeLessThan(1e-6)
+      }),
+    )
+  })
+
+  it('holds a point of the body still while render space moves under it', () => {
+    fc.assert(
+      fc.property(
+        stance,
+        turn,
+        unit,
+        fc.double({ min: 0, max: 1e5, noNaN: true }),
+        unit,
+        fc.double({ min: 0, max: 50_000, noNaN: true }),
+        ({ body, eye, sun }, turned, along, moved, toward, reach) => {
+          const center = body.placement.position
+          const anchor = cloudsAnchor(body, eye)
+          // The eye and a point of the body, fixed in the body's own axes.
+          const fixed = (p: Vec3): Vec3 =>
+            Q.rotate(Q.conjugate(body.orientation), Vec.sub(p, center))
+          const stood = fixed(eye)
+          const cloud = Vec.add(stood, Vec.scale(toward, reach))
+          // Another instant: the body somewhere else in render space, as its
+          // orbit and a snapped origin leave it, and turned.
+          const later = bodyAt(
+            Vec.add(center, Vec.scale(along, moved)),
+            Q.multiply(turned, body.orientation),
+            body.trueRadius,
+          )
+          const rendered = (in_: RenderBody, p: Vec3): Vec3 =>
+            Vec.add(in_.placement.position, Q.rotate(in_.orientation, p))
+          const first = cloudsPlacement(body, anchor, eye, sun)
+          const second = cloudsPlacement(
+            later,
+            anchor,
+            rendered(later, stood),
+            sun,
+          )
+          // Float64 through a body's radius of 2e7 m and a 1e5 m move.
+          for (const point of [stood, cloud])
+            expect(
+              Vec.distance(
+                through(first.worldToAnchor, rendered(body, point)),
+                through(second.worldToAnchor, rendered(later, point)),
+              ),
+            ).toBeLessThan(1e-6)
         },
       ),
     )

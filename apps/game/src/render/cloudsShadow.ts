@@ -71,7 +71,6 @@ interface MarchValues {
   readonly sunDirection: UniformNode<'vec3', Vector3>
   readonly bottomRadius: UniformNode<'float', number>
   readonly altitudeCorrection: UniformNode<'vec3', Vector3>
-  readonly worldToECEFMatrix: UniformNode<'mat4', Matrix4>
   readonly ecefToWorldMatrix: UniformNode<'mat4', Matrix4>
   readonly worldToUnit: UniformNode<'float', number>
 }
@@ -90,10 +89,13 @@ export interface CloudsShadow {
   /**
    * Copies `pass`'s shadow into what the materials read. Called after the
    * pass's `prepareShadow`, with this frame's camera and sun already set.
-   * `strength` is the share of its shadow the volume casts, the composite's
-   * own: 1 unless the volume is fading out (`volumeShare`).
+   * `worldToEcef` is render space to the port's ECEF this frame: a material
+   * asks at a render-space point, and the port's own world is another
+   * (`cloudsFrame.ts`), which its cascades and its view are read in from
+   * ECEF on. `strength` is the share of its shadow the volume casts, the
+   * composite's own: 1 unless the volume is fading out (`volumeShare`).
    */
-  follow(pass: CloudsPassNode, strength?: number): void
+  follow(pass: CloudsPassNode, worldToEcef: Matrix4, strength?: number): void
   /**
    * `pass` draws no cloud this frame, or is about to be disposed: when it is
    * the pass followed, every surface takes the whole beam, and no program
@@ -172,7 +174,7 @@ export function createCloudsShadow(): CloudsShadow {
         ),
         strength,
       ),
-    follow(pass, share = 1) {
+    follow(pass, worldToEcef, share = 1) {
       strength.value = share
       const march = (pass as unknown as PassPrivates)._marchUniforms
       const parameters = (pass as unknown as PassPrivates)._parameterUniforms
@@ -198,7 +200,7 @@ export function createCloudsShadow(): CloudsShadow {
       frame.sunDirection.value.copy(march.sunDirection.value)
       frame.bottomRadius.value = march.bottomRadius.value
       frame.ecefToWorldMatrix.value.copy(march.ecefToWorldMatrix.value)
-      frame.worldToECEFMatrix.value.copy(march.worldToECEFMatrix.value)
+      frame.worldToECEFMatrix.value.copy(worldToEcef)
       frame.altitudeCorrection.value.copy(march.altitudeCorrection.value)
       frame.worldToUnit.value = march.worldToUnit.value
       frame.temporalJitter.value.copy(parameters.temporalJitter.value)

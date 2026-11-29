@@ -22,10 +22,21 @@ import { openGpu } from './gpuHarness.ts'
  * left half and clear air over its right, and one cascade lays it over the
  * ground in front of the camera; the port's `cloudShadowAt` over the pass
  * that holds it is the reference.
+ *
+ * The port's world is the anchor's frame and a material asks in render
+ * space (`cloudsFrame.ts`), so the two stand apart here as they do on the
+ * page: the port answers at its world's points, and the material at the
+ * render-space points that are the same places.
  */
 
-/** takram's ground, meters: render space sits on it at ECEF (R, 0, 0), up along +X. */
+/** takram's ground, meters: the port's world sits on it at ECEF (R, 0, 0), up along +X. */
 const R = 6_360_000
+/**
+ * Meters across the atlas from render space to the port's world: more than
+ * the cloud's half of it, so a point read in the wrong one of the two lands
+ * on the other side of the cloud's edge.
+ */
+const APART = 70
 /** The cumulus's optical depth toward the sun, where the atlas holds it. */
 const DEPTH = 2
 const WIDTH = 64
@@ -102,14 +113,19 @@ it('gives a material the port’s own shadow, dark under a cloud and whole besid
     camera.viewMatrix.value.identity()
     camera.cameraNear.value = 0.1
 
-    shadow.follow(pass)
+    // Render space to ECEF: to the port's world, then the port's own.
+    const worldToEcef = new Matrix4()
+      .makeTranslation(R, 0, 0)
+      .multiply(new Matrix4().makeTranslation(0, APART, 0))
+    shadow.follow(pass, worldToEcef)
     gpu.renderer.contextNode = context({ getCloudSunlight: shadow.provider })
     const read = await gpu.drawGraph(
       vec4(
         reference[0]!,
         reference[1]!,
-        cloudSunlight(under),
-        cloudSunlight(beside),
+        // The same two places, as render space holds them.
+        cloudSunlight(under.sub(vec3(0, APART, 0))),
+        cloudSunlight(beside.sub(vec3(0, APART, 0))),
       ),
       { width: 1, height: 1, float: true },
     )
