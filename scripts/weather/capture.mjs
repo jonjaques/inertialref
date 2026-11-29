@@ -292,8 +292,14 @@ export function parseCapture(argv) {
   ].filter((one) => wanted(castByKey(one.cast).id))
   const levers = parseLevers(values.lever ?? [])
   // A run lever over the one a cast's step changes would start the cast at
-  // the step's value, and the step would change nothing.
-  for (const cast of casts) {
+  // the step's value, and the step would change nothing. Run levers reach a
+  // cast's clouds-on arm and every settled sample of its path, so those are
+  // what is checked; an off arm alone takes none.
+  const stepping = [
+    ...casts.filter((cast) => (cast.arms ?? ['on', 'off']).includes('on')),
+    ...samples.map((one) => castByKey(one.cast)),
+  ]
+  for (const cast of stepping) {
     const stepped = Object.keys(cast.path?.step?.levers ?? {}).filter(
       (name) => levers !== null && name in levers,
     )

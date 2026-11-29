@@ -107,12 +107,17 @@ export function boundaryOf(entries, fieldAt = null) {
  */
 export function classifyStep({ step, cast, settled, entries, fieldAt = null }) {
   const at = { from: step.from, to: step.to, series: step.series }
-  // The weather drawn changes across the step: a lever changed it, as the
-  // positive control's step does (`g6/stepped`), and the step is that change.
+  // The path's own step fires across it and the weather drawn changes with
+  // it, as the positive control's does (`g6/stepped`): the step is that
+  // change. A cut's change of picture changes the weather too, and is read
+  // as any other step.
   const weathers = new Set(
     entries.map((entry) => entry.weather).filter((one) => one != null),
   )
-  if (weathers.size > 1)
+  const fired =
+    entries.some((entry) => entry.stepped === true) &&
+    entries.some((entry) => entry.stepped === false)
+  if (fired && weathers.size > 1)
     return {
       ...at,
       kind: 'error',
