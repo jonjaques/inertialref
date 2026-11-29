@@ -215,26 +215,32 @@ so the port draws orbit. What is left is a descent that does not step.
 
 **The rate holds.** On the production build at the rubric's 1440 × 900 at
 DPR 2, the slow descent from 400 km to 2 m draws at 43.7 Hz with 12 of its
-1,102 frames dropped, 1.1%, and two more takes of its path at 44.2 and
-44.6 Hz with 11 and 7: each is kept under the capture's 3%. Its clouds-off
-control draws at 53.2 Hz.
+1,102 frames dropped, 1.1%, and four more takes of its path at 44.1 to
+45.0 Hz with 7 to 14: each is kept under the capture's 3%. Its clouds-off
+control draws at 52.1 to 53.2 Hz.
 
-**The detector's floor is under the noise.** With no held cast, or with
-G6's held one (whose noise times three is under it), the floor is 0.4% of
-full scale, about one level. Over that floor two takes of the same descent
-each flag about a hundred steps of one to three levels the control lacks,
-above the deck, and share about two-thirds of them: they are the take's
-noise, and a floor from two takes of one path is what would set it.
+**The detector's floor is under the take-to-take difference.** With no held
+cast, or with G6's held one (whose noise times three is under it), the floor
+is 0.4% of full scale, about one level. Over that floor two takes of the
+same descent flag about a hundred steps each of one to three levels the
+control lacks, above the deck, and share about 65 of them. What the shared
+ones are, repeatable change or noise that happens to repeat, is open; the
+spread of two takes' residuals at matched path frames is what would set a
+floor between them.
 
-**A step the port draws is a ramp, unless the history is cut.** The port's
-history spreads any change it draws over 60 to 90 frames. On the rig at
+**A step the port draws is a ramp, unless its history is cut.** The port's
+history spreads any change it draws over 60 to 90 frames: on the rig at
 65 km over G6's deck, the low lane's density from 0.2 to 2 moves the frame's
-mean 4 levels in its first three frames and 25 by the ninetieth, and a take
-with that step parts from the slow descent by 2 to 3 levels. A cut, the
-instant set to itself, starts the history again and drops the mean 22
-levels at once. So the positive control, `g6/stepped`, is the density's
-step and a cut at frame 150, and the detector flags it: a whole-frame step
-of −16.97 at frame 151, against a threshold of 1.26.
+mean 4 levels in its first three frames and 25 by the ninetieth, a ramp the
+detector does not see. A cut of the sensor's history, the instant set to
+itself, lands at once but is the sensor's: with the clouds off it drops the
+whole frame 15.8 levels, exposure and the upscaler restarting with the port.
+Another weather on the same body cuts the port's history alone. So the
+positive control, `g6/stepped`, changes G6's weather to overcast at frame
+150, against its own clouds-off arm, and the detector flags it there and
+nowhere the off arm steps: two cells at frame 151 whose residuals, what is
+left of their differences once the motion their windows predict is taken
+out, are −6.90 and −6.64 against thresholds of 2.55 and 2.09.
 
 **The clean descent steps inside the deck.** At frame 504, 911 m up and
 inside the deck's 800 to 1,300 m, one cell of the frame drops 28 levels and
@@ -242,9 +248,9 @@ recovers 27 the next. In that one frame the clouds' shadow on the ground
 spreads and darkens and the clouds nearest the eye turn sharp and grainy, as
 a history thrown away would draw them; frame 505 is as 503 was. Both takes
 have it, at the same frame. From 800 to 600 m, as the eye leaves the deck's
-base, frames 516 to 538 flag steps of 4 to 14 levels the control lacks. The
-shadow and the march stepping together point at something they share for a
-frame, the shadow's cascades or the history's reprojection; which, is the
+base, frames 516 to 538 flag steps of 4 to 14 levels the control lacks. It
+is a discontinuity that repeats, with its cause open. The shadow and the
+march stepping together point at something they share for a frame, the shadow's cascades or the history's reprojection; which, is the
 next work, and the done-when is not met until the frame does not step.
 
 ### 5.6 Motion, and what draws in front of a cloud
