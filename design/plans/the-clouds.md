@@ -274,10 +274,9 @@ of the fast G6 descent on the production build at 1440 × 900 at DPR 2, under
 `temporal:native` and `msaa:quality`. A descent has no stop, so its trail is
 unmeasured; `g1/turn` is the cast that stops. From G1's stance it turns the
 heading 0.4° a frame for 200 frames and holds for a hundred, on the same
-build and rig, with the composite where it stands, before the upscaler. At
-the cadence each clouds-on take held over frames 0 to 200, 41.0 and 49.0 Hz,
-the turn is 16.4° a second under temporal reconstruction and 19.6° under
-MSAA.
+build and rig, with the composite where it stands, before the upscaler. Over
+frames 0 to 200 the clouds-on takes run at 41.0 and 49.0 Hz, so the turn is
+16.4° a second under temporal reconstruction and 19.6° under MSAA.
 
 | Picture           | Clouds on, dropped, coverage | Clouds off, dropped | After the stop, no blur | 3 px box | Floor |
 | ----------------- | ---------------------------- | ------------------- | ----------------------- | -------- | ----- |
@@ -295,12 +294,12 @@ at the turn's last heading, is not taken. Of four takes of the temporal
 turn, three miss one of the two frames the measure reads and the fourth
 holds both, and MSAA's clouds-off arm drops past the capture's 3%.
 
-So in these two takes the composite before the upscaler leaves no
-difference after a stop over the default floor. Whether a cloud smears while
-the camera turns, as one with no motion vector could, and settles before the
-third frame after the stop, is what the comparison against settled stills of
-the same path at frames 50, 100 and 150 (rubric C8) answers, with the
-composite where it stands; it is not taken.
+So in these two takes, under the composite before the upscaler, the frames
+three and thirty-two after the stop differ by less than the default floor.
+Whether a cloud smears while the camera turns, as one with no motion vector
+could, is what settled stills of the same path at frames 50, 100 and 150
+(rubric C8) measure at those poses, with the composite where it stands; they
+are not taken.
 
 **Size:** not estimated. [The frame](the-frame.md) §3 has the history rules
 both paths are held to.
