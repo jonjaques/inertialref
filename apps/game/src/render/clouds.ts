@@ -63,7 +63,7 @@ import { type CoverBasis, coverBasis } from './cloudsCover.ts'
 import type { CloudWeather } from './cloudLevers.ts'
 import { cloudsTargetBytes } from './cloudsTargets.ts'
 import { sceneFarDepth } from './sceneDepth.ts'
-import { fetchedSource, gunzippedSource } from './cloudsGzip.ts'
+import { textureSources } from './cloudsGzip.ts'
 import { createCloudsAtmosphere } from './cloudsAtmosphere.ts'
 import { type CloudsStrideFields, holdStride } from './cloudsStride.ts'
 import type { CloudsAirParameters } from './cloudsAir.ts'
@@ -132,6 +132,8 @@ const ATMOSPHERE_TABLES = 4
 
 /** The port's shape noise: 128³ texels of one byte each. */
 const SHAPE_BYTES = 128 ** 3
+/** Its detail noise: 32³ texels of one byte each. */
+const SHAPE_DETAIL_BYTES = 32 ** 3
 
 /** Rec. 709 luminance weights, the atmosphere's own. */
 const LUMINANCE = new Vector3(0.2126, 0.7152, 0.0722)
@@ -899,27 +901,21 @@ async function load(
 ): Promise<Clouds> {
   // The shape noise is 2 MiB the site serves uncompressed: its gzip copy,
   // inflated, and the other three fetched beside it (`cloudsGzip.ts`).
-  const host = {
-    fetch: (input: string) => fetch(input),
-    built: import.meta.env.PROD,
-  }
-  const sources = await Promise.all([
-    fetchedSource(localWeatherUrl, host),
-    gunzippedSource(shapeUrl, SHAPE_BYTES, host),
-    fetchedSource(shapeDetailUrl, host),
-    fetchedSource(turbulenceUrl, host),
-  ])
-  const [localWeather, shape, shapeDetail, turbulence] = sources
+  const sources = await textureSources(
+    {
+      localWeather: localWeatherUrl,
+      shape: shapeUrl,
+      shapeDetail: shapeDetailUrl,
+      turbulence: turbulenceUrl,
+    },
+    { shape: SHAPE_BYTES, shapeDetail: SHAPE_DETAIL_BYTES },
+    { fetch: (input, init) => fetch(input, init), built: import.meta.env.PROD },
+  )
   let textures: BakedCloudTextures
   try {
-    textures = await loadBakedCloudTextures({
-      localWeather: localWeather.url,
-      shape: shape.url,
-      shapeDetail: shapeDetail.url,
-      turbulence: turbulence.url,
-    })
+    textures = await loadBakedCloudTextures(sources.urls)
   } finally {
-    for (const source of sources) source.release()
+    sources.release()
   }
   const settings = createCloudsSettings(preset)
   const shadow = createCloudsShadow()

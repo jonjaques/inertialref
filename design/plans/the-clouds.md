@@ -312,7 +312,7 @@ place of 2,097,152. At 20 Mbit those bytes alone take 0.66 s against 0.84 s;
 sharing the connection with the rest of the boot, the request took 4.1 s
 against 5.1 s from start to end, and the page booted at a median of
 29.28 s against 29.51 s, three runs each, 0.23 s sooner. Brotli would save 307,741 bytes
-more, and no browser inflates brotli in a stream; a zone compression rule
+more, and Chrome's `DecompressionStream` inflates no brotli (Chrome 158); a zone compression rule
 for `.bin` is the site's configuration and would give it. `shape_detail.bin`
 saves 5,469 bytes under gzip and is left. The service worker keeps every
 `/assets/` file cache-first, so a boot after the first fetches none of them.

@@ -249,8 +249,8 @@ Session flags:
   --network <mbit>[,<ms>]
                      a cold boot over a connection of that rate, 40 ms of
                      latency unless given: the HTTP cache off, the service
-                     worker bypassed, and the origin's caches and every
-                     database but the saves cleared before a forced boot. What the perf budget's 20 Mbit
+                     worker bypassed, and the page's archives cleared, the
+                     saves and a kept soundtrack left, before a forced boot. What the perf budget's 20 Mbit
                      boot is measured with; pair it with --fresh
   --no-serve         fail instead of starting \`pnpm dev\` when nothing answers
   --tree <path>      the checkout --url must be served from; default this
@@ -360,8 +360,14 @@ const SERVE = values.serve === true
 const JAVASCRIPT = values.javascript === true
 const DOCUMENT = values.document === true || !JAVASCRIPT
 const BLOCKED_URLS = values['block-url'] ?? []
-/** The save database a cold boot keeps (`engine/indexedDbStore.ts`). */
-const SAVE_DATABASE = 'inertialref'
+/**
+ * What a cold boot clears: the archives the page regenerates. The terrain's
+ * (`engine/terrainStore.ts`) and the galaxy sky's (`engine/galaxySkyStore.ts`)
+ * databases, and every Cache Storage bucket but the soundtrack the player
+ * chose to keep (`audio/offline.ts`). Never the saves (`inertialref`).
+ */
+const COLD_DATABASES = ['inertialref-terrain', 'inertialref-galaxy-sky']
+const KEPT_CACHE = 'inertialref-music'
 /** `--network`: the connection's rate in bytes a second and its latency, or null. */
 const NETWORK = (() => {
   if (values.network === undefined) return null
@@ -981,46 +987,59 @@ async function main() {
   if (values['keep-storage'] !== true) await clearStorage(send, page)
   // Cold means the archives too: the sky's cube, the terrain's and the
   // service worker's copies and its registration would otherwise answer what
-  // the network is timing. Never the saves: `inertialref` is the save
-  // database (`engine/indexedDbStore.ts`), and a timing run on a rig a player
-  // used must not erase them, so the databases go one by one and it stays.
+  // the network is timing. Only what the page regenerates goes
+  // (`COLD_DATABASES`, `KEPT_CACHE`): the saves and a kept soundtrack stay.
   // They are cleared from the site's `robots.txt`, a document of the origin
-  // that runs nothing of the app, because the devtools' own IndexedDB calls
-  // need such a document and a blank page is none. Chrome launched at a blank
-  // page for this, so nothing of the app ran unthrottled first.
+  // that runs nothing of the app, because a blank page has no origin to clear
+  // and the devtools' own IndexedDB calls need such a document. The page must
+  // stand on the origin asked for, not one a redirect took it to, and a
+  // deletion another tab blocks or that fails stops the run: a boot timed
+  // over an archive left in place would be a warm one. Chrome launched at a
+  // blank page for this, so nothing of the app ran unthrottled first.
   if (NETWORK !== null) {
     const origin = new URL(URL_).origin
     await send('Page.navigate', { url: `${origin}/robots.txt` })
     for (let i = 0; ; i++) {
       const there = await evaluate(
         send,
-        "location.pathname === '/robots.txt' && document.readyState === 'complete'",
+        `location.origin === ${JSON.stringify(origin)} && location.pathname === '/robots.txt' && document.readyState === 'complete'`,
       ).catch(() => false)
       if (there) break
       if (i === 200)
-        throw new Error('the origin did not answer before a cold boot')
+        throw new Error(`${origin}/robots.txt did not load before a cold boot`)
       await sleep(50)
     }
     const cleared = await evaluate(
       send,
       `(async () => {
-        const names = (await indexedDB.databases())
-          .map((one) => one.name)
-          .filter((name) => name && name !== ${JSON.stringify(SAVE_DATABASE)})
-        await Promise.all(names.map((name) => new Promise((done) => {
-          const request = indexedDB.deleteDatabase(name)
-          request.onsuccess = request.onerror = request.onblocked = () => done()
-        })))
-        for (const key of await caches.keys()) await caches.delete(key)
+        // Both by name, present or not: a list of the databases is a
+        // snapshot an open queued elsewhere can miss, and deleting one that
+        // is not there succeeds.
+        const names = ${JSON.stringify(COLD_DATABASES)}
+        for (const name of names)
+          await new Promise((done, fail) => {
+            const request = indexedDB.deleteDatabase(name)
+            const late = setTimeout(
+              () => fail(new Error('another page holds ' + name + ' open')),
+              5000,
+            )
+            request.onsuccess = () => { clearTimeout(late); done() }
+            request.onerror = () => {
+              clearTimeout(late)
+              fail(new Error('could not delete ' + name + ': ' + request.error))
+            }
+          })
+        for (const key of await caches.keys())
+          if (key !== ${JSON.stringify(KEPT_CACHE)}) await caches.delete(key)
         for (const one of await navigator.serviceWorker.getRegistrations())
           await one.unregister()
-        return names.length
+        return names
       })()`,
     )
     note(
       `network: ${values.network} — ${NETWORK.bytes / 125_000} Mbit, ` +
-        `${NETWORK.latency} ms, HTTP cache off, caches and ${cleared} ` +
-        'databases cleared, the saves kept',
+        `${NETWORK.latency} ms, HTTP cache off, caches cleared, ` +
+        `${cleared.join(' and ')} deleted, the saves and a kept soundtrack left`,
     )
   }
   // The boot or the attach, then the guard, before the first step: a page at
