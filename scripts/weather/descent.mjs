@@ -78,7 +78,7 @@ export function weatherPath(command) {
   // The surface verbs do nothing without a stance, and a cast of a still
   // page read as a pass would be the worst kind of green. A cut, a scrub
   // and the clock move no eye, and a cut may start from any picture.
-  const moves = ['descent', 'fly', 'zoom'].includes(path.kind)
+  const moves = ['descent', 'fly', 'zoom', 'turn'].includes(path.kind)
   const key = JSON.stringify(path)
   /*
    * The path's origin is read once, at its first start or seek. A second
@@ -183,6 +183,10 @@ export function weatherPath(command) {
       const at = along(stance0.latitude, stance0.longitude, heading, moved)
       observatory.moveTo(at)
       observatory.setHeading(heading)
+    } else if (path.kind === 'turn') {
+      // A fixed angle of heading a frame, held from `stopAt` on.
+      const turned = path.degreesAFrame * Math.min(k, path.stopAt ?? Infinity)
+      observatory.setHeading(heading + turned * DEG)
     } else if (path.kind === 'zoom') {
       const f0 = focalFor(path.from)
       const f1 = focalFor(path.to)
@@ -443,6 +447,18 @@ export const CASTS = Object.freeze([
     frames: 1600,
     checks: ['C6'],
     why: 'the range falls and returns, and no frame steps',
+  },
+  {
+    id: 'weather-g1-fair',
+    speed: 'turn',
+    // 0.4° of heading a frame, 24° a second at 60 Hz, from G1's own stance
+    // and pitch, stopping at frame 200: the trail a turn leaves once it
+    // stops, which temporal reconstruction is judged on (the clouds plan
+    // §5.6). The clouds move across the frame and the ground under them.
+    path: { kind: 'turn', degreesAFrame: 0.4, stopAt: 200 },
+    frames: 300,
+    checks: ['C8'],
+    why: 'the trail three frames after a turn stops, under the clouds',
   },
   {
     id: 'weather-g1-fair',
