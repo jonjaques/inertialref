@@ -151,6 +151,11 @@ export function weatherPath(command) {
   // path's cloud levers set at one frame and held from there (`STEPPED`).
   let stepped = false
   const apply = (k) => {
+    // Another path on the page puts back what an earlier one's step changed.
+    if (path.step === undefined && state.stepRestore !== undefined) {
+      engine.clouds = { ...engine.clouds, ...state.stepRestore }
+      state.stepRestore = undefined
+    }
     if (path.step !== undefined && !stepped && k >= path.step.frame) {
       // What the step replaces, kept on the page across invocations, so a
       // seek back before the step puts it back.
@@ -207,6 +212,9 @@ export function weatherPath(command) {
       longitude: surface?.stance.longitude ?? null,
       time: observatory.time,
       regime: clouds?.regime ?? null,
+      // The weather the frame drew: a cast's step changes it, and the
+      // classifier reads a step across a change of it as that change.
+      weather: clouds?.appliedWeather ?? null,
       resets: clouds?.resets ?? null,
       opacity: clouds?.opacity ?? null,
       range: clouds?.range ?? null,

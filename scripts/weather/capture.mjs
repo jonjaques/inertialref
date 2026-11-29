@@ -290,10 +290,22 @@ export function parseCapture(argv) {
     ...(values['default-samples'] ? SAMPLES : []),
     ...(values.samples ?? []).map(parseSample),
   ].filter((one) => wanted(castByKey(one.cast).id))
+  const levers = parseLevers(values.lever ?? [])
+  // A run lever over the one a cast's step changes would start the cast at
+  // the step's value, and the step would change nothing.
+  for (const cast of casts) {
+    const stepped = Object.keys(cast.path?.step?.levers ?? {}).filter(
+      (name) => levers !== null && name in levers,
+    )
+    if (stepped.length > 0)
+      throw new Error(
+        `--lever ${stepped.join(', ')}: ${castName(cast)} steps that lever itself; leave it out, or name the casts with --cast`,
+      )
+  }
   return {
     help: false,
     dryRun,
-    levers: parseLevers(values.lever ?? []),
+    levers,
     phase: Number(values.phase),
     url: values.url === undefined ? null : new URL(values.url).toString(),
     gpuWaitMs: wait * 1000,

@@ -107,6 +107,19 @@ export function boundaryOf(entries, fieldAt = null) {
  */
 export function classifyStep({ step, cast, settled, entries, fieldAt = null }) {
   const at = { from: step.from, to: step.to, series: step.series }
+  // The weather drawn changes across the step: a lever changed it, as the
+  // positive control's step does (`g6/stepped`), and the step is that change.
+  const weathers = new Set(
+    entries.map((entry) => entry.weather).filter((one) => one != null),
+  )
+  if (weathers.size > 1)
+    return {
+      ...at,
+      kind: 'error',
+      cause: 'weather',
+      fails: true,
+      reason: `the weather drawn changed across it, ${[...weathers].join(' to ')}: a change the levers made`,
+    }
   if (settled === null || settled.a === null || settled.b === null)
     return {
       ...at,

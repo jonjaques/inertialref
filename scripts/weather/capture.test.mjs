@@ -241,6 +241,27 @@ describe('the capture’s plan', () => {
     expect(() =>
       parseCapture(['--phase', '1', '--dry-run', '--cast', 'weather-g9']),
     ).toThrow(/names no cast/)
+    // A run lever over the one the control steps would leave it no step.
+    expect(() =>
+      parseCapture([
+        '--phase',
+        '1',
+        '--dry-run',
+        '--lever',
+        'weather=overcast',
+      ]),
+    ).toThrow(/steps that lever itself/)
+    expect(() =>
+      parseCapture([
+        '--phase',
+        '1',
+        '--dry-run',
+        '--lever',
+        'weather=overcast',
+        '--cast',
+        'weather-g6-descent-slow',
+      ]),
+    ).not.toThrow()
     // One arm by its name: C4's cast beside the control it is read against.
     const pair = parseCapture([
       '--phase',
@@ -1322,6 +1343,20 @@ describe('the page-side path', () => {
     seeking.step(200)
     await send(seeking, stopPath())
     expect(seeking.calls.levers.at(-1)[1]).toBe('overcast')
+  })
+
+  it('puts the weather back when another path starts on a page a step changed', async () => {
+    const page = fakePage()
+    await send(page, INSTALL_PATH)
+    const stepped = CASTS.find((one) => one.speed === 'stepped')
+    await send(page, seekPath(stepped.path, 200))
+    await send(page, startPath(CASTS[0].path))
+    page.step(2)
+    await send(page, stopPath())
+    expect(page.calls.levers.map(([, weather]) => weather)).toEqual([
+      'overcast',
+      'stratocumulus',
+    ])
   })
 
   it('takes the capture’s own order, a seek to frame 0 and then a start, with one step', async () => {
