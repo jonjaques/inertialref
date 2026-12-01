@@ -1,5 +1,3 @@
-import { attribution as shapeAttribution } from '../../../../data/shapes/manifest.json'
-import { attribution as textureAttribution } from '../../../../data/textures/manifest.json'
 import { MODEL_ATTRIBUTION } from '../render/ships.ts'
 
 /*
@@ -11,13 +9,33 @@ import { MODEL_ATTRIBUTION } from '../render/ships.ts'
  * from the work itself. The same lines are in each data directory's
  * `LICENSE.md`, so the page and the repository cannot credit differently.
  *
- * The maps and the shapes are read from their manifests, not from
- * `render/planetTextures.ts` and `render/shapeModels.ts`, which export the
- * same arrays: those two import `three/webgpu` and glob every map and model,
- * and this file is in the shell every page renders on the server. Only the
- * `attribution` binding is imported, so the per-file records stay out of the
- * shell's chunk. `render/ships.ts` is a leaf that carries only JSON.
+ * The maps' and the shapes' lines are written out here, and `pages.test.ts`
+ * holds them equal to `data/textures/manifest.json` and
+ * `data/shapes/manifest.json`. Neither manifest can be imported, even for its
+ * `attribution` binding alone: this file is in the shell every page renders on
+ * the server, a manifest is one module, and a module the shell and `App` both
+ * read is moved out of `App` into a chunk they share — whole, because the
+ * renderer reads every record of it. The maps' manifest becomes a 57th chunk
+ * on the game's page, which `check-site-chunks.mjs` refuses, and the shapes'
+ * 18 kB land in a chunk `Root` loads on every page. `render/planetTextures.ts`
+ * and `render/shapeModels.ts` export the same arrays beside `three/webgpu` and
+ * a glob of every map and model. `render/ships.ts` is a leaf that carries only
+ * JSON the shell already holds.
  */
+
+const MAP_ATTRIBUTION = [
+  'Earth and Moon imagery: NASA Earth Observatory (Blue Marble Next Generation, Black Marble) and NASA Scientific Visualization Studio (LRO LROC color, LOLA topography). Public domain.',
+  'Io, Europa, Ganymede and Callisto: NASA / JPL / USGS Astrogeology Science Center global mosaics, from Voyager and Galileo. Public domain.',
+  'Mercury, Venus, Mars, Jupiter, Saturn, Uranus, Neptune and Saturn’s rings: Solar System Scope (https://www.solarsystemscope.com/textures/), licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: resized and re-encoded.',
+]
+
+const SHAPE_ATTRIBUTION = [
+  'NASA / OSIRIS-REx / University of Arizona (PDS Small Bodies Node)',
+  'P. C. Thomas, PDS Small Bodies Node (ast-sat.thomas.shape-models)',
+  'P. J. Stooke, PDS Small Bodies Node (small_bodies.stooke.shape-models)',
+  'PDS Small Bodies Node radar shape model compilation',
+  'R. W. Gaskell, PDS Small Bodies Node',
+]
 
 interface AssetCredits {
   readonly id: string
@@ -37,13 +55,13 @@ export const ASSET_CREDITS: readonly AssetCredits[] = [
     id: 'surface-maps',
     title: 'Planetary surface maps',
     note: 'Surface, cloud and ring maps of the Solar System. NASA and USGS imagery is public domain; the rest is under the license its line names.',
-    lines: textureAttribution,
+    lines: MAP_ATTRIBUTION,
   },
   {
     id: 'shape-models',
     title: 'Shape models',
     note: 'Measured figures of the small bodies gravity never rounded off, from models archived at the NASA Planetary Data System Small Bodies Node. Public domain; the credit is whose measurement each one is.',
-    lines: shapeAttribution,
+    lines: SHAPE_ATTRIBUTION,
   },
 ]
 

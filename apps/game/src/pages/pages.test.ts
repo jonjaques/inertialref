@@ -6,6 +6,7 @@ import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { licenseOf } from '@inertialref/protocol'
 import { shellPaths } from '../../astro/siteRoutes.ts'
+import shapes from '../../../../data/shapes/manifest.json'
 import textures from '../../../../data/textures/manifest.json'
 import { SOUNDTRACK } from '../audio/catalog.ts'
 import {
@@ -317,6 +318,13 @@ describe('the routed dialogs', () => {
       ).toBe(true)
       if (ship.license === 'cc-by-4.0') expect(line, file).toContain(CC_BY_4)
     }
+  })
+
+  // The page's map and shape lines are written out beside it, because the
+  // shell cannot carry a manifest; what keeps them the manifests' is this.
+  it('credits the maps and the shapes in their manifests’ own lines', () => {
+    expect(linesOf('surface-maps')).toEqual(textures.attribution)
+    expect(linesOf('shape-models')).toEqual(shapes.attribution)
   })
 
   it('owes no CC BY map its credit', () => {
