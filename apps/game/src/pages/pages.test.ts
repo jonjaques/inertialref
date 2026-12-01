@@ -1,10 +1,12 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { type Location, MemoryRouter } from 'react-router'
+import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { licenseOf } from '@inertialref/protocol'
 import { shellPaths } from '../../astro/siteRoutes.ts'
+import textures from '../../../../data/textures/manifest.json'
 import { SOUNDTRACK } from '../audio/catalog.ts'
 import {
   ABOUT,
@@ -26,7 +28,9 @@ import {
   SIGN_UP,
 } from './paths.ts'
 import { KeymapProvider } from '../input/KeymapProvider.tsx'
+import { SHIP_SPECS } from '../render/ships.ts'
 import { AccountPage } from './AccountPage.tsx'
+import { ASSET_CREDITS, creditParts } from './assetCredits.ts'
 import { OverlayRoutes } from './OverlayRoutes.tsx'
 import { SOFTWARE_CREDITS, TECHNIQUE_CREDITS } from './creditsData.ts'
 
@@ -38,6 +42,21 @@ const escaped = (text: string): string =>
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#x27;')
+
+const CC_BY_4 = 'https://creativecommons.org/licenses/by/4.0/'
+
+/**
+ * The models no ship record describes, by the author their credit names.
+ * `null` is InertialRef's own work, which owes nobody a line.
+ */
+const OTHER_MODELS: Readonly<Record<string, string | null>> = {
+  'iss.glb':
+    'NASA/JSC/Integrated Graphics, Operations, and Analysis Laboratory',
+  'mars-pad.glb': null,
+}
+
+const linesOf = (id: string): readonly string[] =>
+  ASSET_CREDITS.find((section) => section.id === id)?.lines ?? []
 
 /*
  * The routed dialogs, in Node, with no DOM — the same bargain `hud/hud.test.ts`
@@ -238,6 +257,126 @@ describe('the routed dialogs', () => {
         `${credit.name}\n  ${credit.authors}, ${credit.url}`,
       )
     }
+  })
+
+  /*
+   * A model or a map is credited as a track is: the manifest's line printed
+   * whole, with every address in it a link. The line is the credit, so a page
+   * that printed part of one would be paraphrasing a licensor.
+   */
+  it('prints every model and map credit its manifests carry', () => {
+    const credits = at(CREDITS)
+    for (const { id, title, lines } of ASSET_CREDITS) {
+      expect(credits, id).toContain(`id="${id}"`)
+      expect(credits, id).toContain(`>${title}</h2>`)
+      expect(lines.length, id).toBeGreaterThan(0)
+      for (const line of lines)
+        for (const { text, href } of creditParts(line))
+          expect(
+            credits.includes(
+              href === null ? escaped(text) : `href="${escaped(href)}"`,
+            ),
+            `${id}: ${text}`,
+          ).toBe(true)
+    }
+  })
+
+  /*
+   * What CC BY 4.0 asks of a credit is the author, the source, the license and
+   * what was changed, and each is held here against the record the manifest
+   * keeps of the file — so a hull or a map that arrives without a line, or a
+   * line that drops one of the four, fails before it ships.
+   */
+  it('owes no model its credit', () => {
+    const lines = linesOf('models')
+    const notice = readFileSync(
+      new URL('../../../../NOTICE', import.meta.url),
+      'utf8',
+    )
+    const models = readdirSync(
+      new URL('../../../../data/models/', import.meta.url),
+    ).filter((file) => file.endsWith('.glb'))
+    expect(models.length).toBeGreaterThanOrEqual(SHIP_SPECS.length)
+    for (const file of models) {
+      const ship = SHIP_SPECS.find((spec) => spec.file === file)
+      const author = ship === undefined ? OTHER_MODELS[file] : ship.author
+      expect(
+        author,
+        `${file} has no credit and is not recorded as InertialRef’s own`,
+      ).not.toBeUndefined()
+      if (author === null || author === undefined) continue
+      const line = lines.find((candidate) => candidate.includes(author))
+      expect(line, file).toBeDefined()
+      expect(line, file).toMatch(/Used as published|Modified:/)
+      expect(notice.includes(`\n  ${author}, `), file).toBe(true)
+      if (ship === undefined) continue
+      expect(line, file).toContain(ship.source)
+      expect(
+        notice.includes(`\n  ${ship.author}, ${ship.source}\n`),
+        file,
+      ).toBe(true)
+      if (ship.license === 'cc-by-4.0') expect(line, file).toContain(CC_BY_4)
+    }
+  })
+
+  it('owes no CC BY map its credit', () => {
+    const lines = linesOf('surface-maps')
+    const owed = textures.textures.filter((map) => map.license === 'cc-by-4.0')
+    expect(owed.length).toBeGreaterThan(0)
+    for (const map of owed) {
+      // The line names the bodies its maps are of, and the licensor once; the
+      // record names the licensor and then how to reach them.
+      const licensor = map.credit.slice(0, map.credit.indexOf(' ('))
+      const body = map.body.split('-')[0]!
+      const line = lines.find(
+        (candidate) =>
+          candidate.includes(licensor) &&
+          candidate.toLowerCase().includes(body),
+      )
+      expect(line, map.file).toBeDefined()
+      expect(line, map.file).toContain(new URL(map.source).hostname)
+      expect(line, map.file).toContain(CC_BY_4)
+      expect(line, map.file).toContain('Modified:')
+    }
+  })
+
+  it('links an address in a credit without rewriting the credit', () => {
+    fc.assert(
+      fc.property(
+        fc.array(
+          fc.oneof(
+            fc.string(),
+            fc.webUrl(),
+            fc.constantFrom(' ', '(', ')', '.', ', ', ' — '),
+          ),
+        ),
+        (runs) => {
+          const line = runs.join('')
+          const parts = creditParts(line)
+          expect(parts.map((part) => part.text).join('')).toBe(line)
+          for (const { text, href } of parts) {
+            if (href === null) continue
+            expect(href).toBe(text)
+            expect(href).toMatch(/^https?:\/\/\S*$/)
+            expect(href).not.toMatch(/[.,;:]$/)
+          }
+        },
+      ),
+    )
+    // A bracket belongs to the address that opened it, and to the sentence
+    // otherwise.
+    const station =
+      'https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/International%20Space%20Station%20(ISS)%20(D)%20(IGOAL)'
+    expect(creditParts(`From ${station}. Used.`)).toEqual([
+      { text: 'From ', href: null },
+      { text: station, href: station },
+      { text: '. Used.', href: null },
+    ])
+    expect(creditParts(`CC BY 4.0 (${CC_BY_4}).`)).toEqual([
+      { text: 'CC BY 4.0 (', href: null },
+      { text: CC_BY_4, href: CC_BY_4 },
+      { text: ').', href: null },
+    ])
   })
 
   it('draws the account pages as pages of the menu, never as dialogs', () => {

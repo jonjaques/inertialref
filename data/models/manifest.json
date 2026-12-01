@@ -25,7 +25,8 @@
     }
   ],
   "attribution": [
-    "“Star Trek Online | USS Enterprise D” by LoganRolphh (https://sketchfab.com/LoganRolphh), licensed CC BY 4.0 — https://sketchfab.com/3d-models/star-trek-online-uss-enterprise-d-595123c3348646a4a7e6871ebf0e9fae",
-    "“MCRN Tachi [Expanse TV Show]” by Jakub.Vildomec (https://sketchfab.com/Jakub.Vildomec), licensed CC BY 4.0 — https://sketchfab.com/3d-models/mcrn-tachi-expanse-tv-show-76fc983ab08c449b9042491a00e621cf"
+    "“Star Trek Online | USS Enterprise D” by LoganRolphh (https://sketchfab.com/LoganRolphh), licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) — https://sketchfab.com/3d-models/star-trek-online-uss-enterprise-d-595123c3348646a4a7e6871ebf0e9fae. Used as published.",
+    "“MCRN Tachi [Expanse TV Show]” by Jakub.Vildomec (https://sketchfab.com/Jakub.Vildomec), licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) — https://sketchfab.com/3d-models/mcrn-tachi-expanse-tv-show-76fc983ab08c449b9042491a00e621cf. Modified: authored PBR finishes, reduced normal relief and static mesh batching.",
+    "“International Space Station (ISS) (D) (IGOAL)” by NASA/JSC/Integrated Graphics, Operations, and Analysis Laboratory, distributed by NASA 3D Resources — https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/International%20Space%20Station%20(ISS)%20(D)%20(IGOAL). Used under the NASA Images and Media Usage Guidelines (https://www.nasa.gov/nasa-brand-center/images-and-media/). Modified: rescaled, decimated, re-encoded and stripped of every agency insignia, national flag, company logo and mission patch. NASA does not endorse InertialRef."
   ]
 }

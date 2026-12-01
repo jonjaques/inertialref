@@ -49,5 +49,5 @@ export const DEFAULT_SHIP = 'enterprise-d'
 export const shipSpec = (id: string): ShipModelSpec | undefined =>
   SHIP_SPECS.find((spec) => spec.id === id)
 
-/** Every attribution the shipped hulls require, for the credits screen. */
+/** Every credit the shipped models carry, the station's with the hulls'. */
 export const MODEL_ATTRIBUTION = manifest.attribution as readonly string[]
