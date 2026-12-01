@@ -1,30 +1,35 @@
 # The shadows: one answer to how much of the sun reaches a point
 
-Nothing in the frame casts a shadow on anything else. A surface is dark where
-it faces away from the star and lit everywhere else: a crater rim lays nothing
+One thing in the frame casts a shadow on another: a cloud, on the ground, the
+sea and the sphere within 200 km of the eye. Everything else is dark where it
+faces away from the star and lit everywhere else: a crater rim lays nothing
 across its floor, a hull lays nothing on its pad, Io's shadow never crosses
 Jupiter, and the station flies lit through the 36 minutes of each orbit it
 spends behind Earth. This plan gives every material one question to ask, how
 much of the sun's disk reaches this point, and answers it in layers, each from
-the cheapest thing that can answer at its scale.
+the cheapest thing that can answer at its scale. The cloud's answer is the
+first layer in the tree, and the rest stand beside it.
 
 It is a plan, so it promises. When a phase lands, its decision moves into an
 ADR and the section here goes.
 
-| Reads with                                                                                                   | For                                                                         |
-| ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
-| [The clouds](the-clouds.md) §5.1, phase D                                                                    | The cloud's shadow, which is that plan's to land and one factor of this one |
-| [The weather](the-weather.md) §6                                                                             | What a cloud's shadow does to the ground, the air, the hull and the flare   |
-| [The air](the-air.md#the-terminator-steps-at-the-descent-gate)                                               | The terminator's step at the gate, which §5.2 closes                        |
-| [The frame](the-frame.md) §4, §6                                                                             | One depth for many readers, and the hull's light from everywhere but a sun  |
-| [Stations](satellites.md#not-in-this-plan)                                                                   | The hull eclipse it left out                                                |
-| [ADR-0027](../../docs/adr/0027-the-rings.md)                                                                 | The two ring shadows that exist                                             |
-| [ADR-0063](../../docs/adr/0063-the-weather-draws-between-a-scene-pass-under-the-clouds-and-one-over-them.md) | The two scene passes a shadow map is drawn beside                           |
-| [Perf](perf.md#the-camera)                                                                                   | The frame the shadows have to fit in                                        |
+| Reads with                                                                                                   | For                                                                        |
+| ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| [ADR-0078](../../docs/adr/0078-a-clouds-shadow-is-one-term-in-the-ground-the-sea-and-the-sphere.md)          | The cloud's shadow: one term in the direct beam, which this product joins  |
+| [The clouds](the-clouds.md) §5.1                                                                             | What the cloud's shadow still lacks: orbit, the hull and the flare         |
+| [The weather](the-weather.md) §6                                                                             | What a cloud's shadow does to the ground, the air, the hull and the flare  |
+| [The air](the-air.md#the-terminator-steps-at-the-descent-gate)                                               | The terminator's step at the gate, which §5.2 closes                       |
+| [The frame](the-frame.md) §4, §6                                                                             | One depth for many readers, and the hull's light from everywhere but a sun |
+| [Stations](satellites.md#not-in-this-plan)                                                                   | The hull eclipse it left out                                               |
+| [ADR-0027](../../docs/adr/0027-the-rings.md)                                                                 | The two ring shadows that exist                                            |
+| [ADR-0063](../../docs/adr/0063-the-weather-draws-between-a-scene-pass-under-the-clouds-and-one-over-them.md) | The two scene passes a shadow map is drawn beside                          |
+| [Perf](perf.md#the-camera)                                                                                   | The frame the shadows have to fit in                                       |
 
-**Where the numbers come from.** Nothing here is measured by us. A length or a
-width is arithmetic from a body's radius and the sun's angular size. A cost is
-its author's, on their hardware, and is named with it. A state of three.js is
+**Where the numbers come from.** One cost here is measured in this tree: the
+cloud shadow's, which is ADR-0078's, at its own operating point. A length or a
+width is arithmetic from a body's radius and the sun's angular size. Any other
+cost is its author's, on their hardware, and is named with it. A state of
+three.js is
 the `r187` tag's, read on 28 Nov 2026. A size is an estimate of mine in lines
 of our own code, made from reading and not from building, and is marked as
 one.
@@ -33,9 +38,17 @@ one.
 
 ## 1. What casts today
 
-Four terms darken a point for something other than its own facing, and each is
+Five terms darken a point for something other than its own facing, and each is
 a body's own feature:
 
+- **The volume's shadow on the ground, the sea and the sphere.**
+  `cloudSunlight` multiplies each material's direct beam where the beam is
+  formed (`render/cloudsSunlight.ts`). It reads the port's shadow cascades
+  through uniforms and an atlas stand-in the page owns
+  (`render/cloudsShadow.ts`), and fades to the whole beam between 150 and
+  200 km from the eye. It is the one term of the five that all three surfaces
+  take
+  ([ADR-0078](../../docs/adr/0078-a-clouds-shadow-is-one-term-in-the-ground-the-sea-and-the-sphere.md)).
 - **The planet's shadow on its rings.** A cylinder behind the body along the
   sun, on the ring material alone (`render/planet.ts`, `createRingMaterial`).
   Its edge is a fixed ±3% of the body's radius, whatever the sun's size there.
@@ -43,8 +56,10 @@ a body's own feature:
   and the strip's alpha read at that radius, with a hard step at the ring's
   two radii (`createPlanetMaterial`). The ground and the sea do not take it,
   and `solar/smallBodies.ts` gives four solid bodies rings.
-- **The 2D deck's shadow on the sphere,** a displaced read of the deck's map.
-  It yields where the volume draws.
+- **The 2D deck's shadow on the sphere,** a displaced read of the deck's map,
+  scaled by the deck's share of the clouds. Earth wears the one deck, which
+  draws from 316 km up, with the volume under it
+  ([ADR-0082](../../docs/adr/0082-earths-clouds-are-the-volumes-under-the-decks-ceiling.md)).
 - **The planet's own shadow in its air,** in the transmittance table: a ray
   that meets the datum sphere is zero.
 
@@ -53,17 +68,21 @@ alone: it dims the flare behind a body's limb.
 
 Who shadows whom, today:
 
-| Caster ↓ / receiver → | Sphere       | Ground and sea | Rocks | Hulls, stations, the pad, the walker | Rings | Air                | Volumetric clouds |
-| --------------------- | ------------ | -------------- | ----- | ------------------------------------ | ----- | ------------------ | ----------------- |
-| The body's own bulk   | yes          | yes            | yes   | no                                   | yes   | yes                | yes               |
-| Its relief            | no           | no             | no    | no                                   | —     | no                 | no                |
-| Another body          | no           | no             | no    | no                                   | no    | no                 | no                |
-| Its rings             | yes          | no             | no    | no                                   | —     | sphere's veil only | no                |
-| Its clouds            | 2D deck only | no             | no    | no                                   | no    | no                 | themselves        |
-| A hull, a pad, a rock | no           | no             | no    | no                                   | no    | no                 | no                |
+| Caster ↓ / receiver → | Sphere                             | Ground and sea | Rocks         | Hulls, stations, the pad, the walker | Rings | Air                | Volumetric clouds |
+| --------------------- | ---------------------------------- | -------------- | ------------- | ------------------------------------ | ----- | ------------------ | ----------------- |
+| The body's own bulk   | yes                                | yes            | yes           | no                                   | yes   | yes                | yes               |
+| Its relief            | no                                 | no             | no            | no                                   | —     | no                 | no                |
+| Another body          | no                                 | no             | no            | no                                   | no    | no                 | no                |
+| Its rings             | yes                                | no             | no            | no                                   | —     | sphere's veil only | no                |
+| Its clouds            | within 200 km; Earth's deck beyond | within 200 km  | within 200 km | no                                   | no    | no                 | themselves        |
+| A hull, a pad, a rock | no                                 | no             | no            | no                                   | no    | no                 | no                |
 
-No material holds a shadow map. `castShadow` and `receiveShadow` appear
-nowhere under `apps/game/src`.
+The rocks take the cloud's shadow because they wear the ground's material.
+From orbit over a generated wet world nothing casts: the cascades stop at
+200 km from the eye, and only Earth has a deck.
+
+The one shadow map any material reads is the clouds' atlas. `castShadow` and
+`receiveShadow` appear nowhere under `apps/game/src`.
 
 **Two lighting systems meet in the frame.** Everything planetary is a
 `MeshBasicNodeMaterial` with a hand-written light: the sphere, the ground, the
@@ -120,20 +139,31 @@ takes the difference of the two true offsets from the eye, "never of the two
 render positions, which carry compression's parallax"
 (`render/cloudsFrame.ts`). An eclipse is decided inside a quarter of a degree,
 so every occluder and the sun reach a shadow term as true offsets from the
-receiver, formed in float64 on the CPU. What the two directions differ by on a
-plate is not measured.
+receiver, formed in float64 on the CPU. The cloud's shadow is cast along the
+true direction, which is the port's sun, onto a ground lit along the other.
+What the two differ by on a plate is not measured.
 
 **The ground and the sphere shade alike** (rule 59). Every factor that lands
 on `render/terrain.ts` lands on `render/planet.ts` and `render/water.ts` in
 the same change, through one node, and a GPU test holds them to one value at
-the descent gate. Two of the four terms of §1 break the rule as they stand.
+the descent gate. The cloud's term lands that way. The ring's and the deck's,
+two of the five terms of §1, break the rule as they stand.
 
 **No shader sees an absolute planetary position** (rules 52 and 58). The
 ground's point is `positionLocal`, anchor-relative, with the eye as
-`eyeLocal`. Phase 2 of the weather wrote the form a surface hands a light
-term: the point less the eye in body-fixed meters, and the pixel's footprint
-([its design](weather/phase2/design.md) §5.3). This plan takes the same pair,
-so the cloud's factor and these enter by one convention.
+`eyeLocal`. ADR-0078 set the form a surface hands a light term that is asked
+at a point: the point in render space, in true meters about the eye. The
+ground and the sea hand `positionWorld`, and the sphere undoes its compression
+about the eye first. The product takes the same point, so the cloud's factor
+and these enter by one convention.
+
+**A material holds nodes of the page's own, and never a rig's.** The cloud's
+shadow is built once a page over its own uniforms and a stand-in with the real
+atlas's sampling contract, and the chain on screen copies its values in each
+frame, because a material built over a rig's nodes holds a disposed pass once
+the rig is rebuilt (ADR-0078). A caster's map and the near map are read the
+same way: a fixed set of slots, filled a frame, so that a caster arriving
+changes a value and no program.
 
 **Tiles are not on the GPU.** The producer's buffers are read back and reused
 a batch at a time; the CPU keeps the fields, 36 KB each, up to 3,840 of them
@@ -174,7 +204,7 @@ patch, a fork. What exists, with its license and its state on 28 Nov 2026:
 | `SunLight` and `SunShadowNode`: two cascades in one atlas, fitted by bounding sphere, texel-snapped                                                             | three.js addon, `examples/jsm/lights/`, MIT                                                                                                                                                              | §5.4         | In r187. The cascade count is a module constant of 2                                                                   |
 | `CSMShadowNode`: N cascades, `maxFar`, reversed depth                                                                                                           | three.js addon, `examples/jsm/csm/`, MIT                                                                                                                                                                 | §5.4, second | In r187. One depth texture a cascade in every receiver; a fixed up axis; a custom filter is not copied to the cascades |
 | `ScreenSpaceShadowNode`: Bend Studio's screen-space shadows as a compute pass, 60 samples                                                                       | `@takram/three-geospatial`, vendored here already and credited in `NOTICE`; Sony's Apache-2.0 notice on the file                                                                                         | §5.5         | Needs single-sample depth before lighting                                                                              |
-| `cloudShadowAt(worldPosition)`: the sun's transmittance through the port's cascades                                                                             | `three-clouds-webgpu`, a dependency                                                                                                                                                                      | §5.6         | [The clouds](the-clouds.md) phase D                                                                                    |
+| `createCloudShadowNode`: the sun's transmittance through the port's cascades, at any point                                                                      | `three-clouds-webgpu`, a dependency                                                                                                                                                                      | §5.6         | In the tree as `cloudSunlight` (ADR-0078), to 200 km from the eye                                                      |
 | Sky visibility from a height map: a horizon search in 16 directions, the cosine-weighted sky above it in closed form, and the hidden share lit by what hides it | [Houston, "Enhancing Slop New York's Lighting"](https://ben3d.ca/blog/enhanced-slop-new-york-lighting), code in `bhouston/slop-newyork`, MIT                                                             | §5.7         | A fork's branch. The contract is what is taken                                                                         |
 
 A three.js addon enters `apps/game` by name in rule 60's list, as `GLTFLoader`
@@ -184,7 +214,9 @@ does ([the frame](the-frame.md) §8).
 
 Every layer is a factor in 0..1 of one product, **the sun's reach**: the share
 of the sun's disk a point sees. It multiplies the direct beam and nothing
-else. The skylight a surface keeps in shadow is §5.7's. A layer with nothing
+else, at the one line where each material forms that beam,
+`dayColor · sunThrough(…) · cloudSunlight(…)`. The skylight a surface keeps
+in shadow is §5.7's. A layer with nothing
 to say is a uniform branch not taken, so a dry airless moon with no neighbor
 in the sky pays for its own relief and no more.
 
@@ -219,8 +251,10 @@ in `packages/rendering`.
 - **A model takes it per object.** A hull is small against any penumbra that
   crosses it, so the reach is evaluated at its center on the CPU and enters
   the key light through three's own shadow seam, `light.shadow.shadowNode`,
-  as a uniform updated per object. Whether that seam composes with §5.3's map
-  in one node is its first experiment.
+  as a uniform updated per object. The seam takes a node, so the cloud's
+  factor at the hull's center multiplies in on the GPU with no readback, which
+  is how [the weather](the-weather.md) §6.4 asks for it. Whether that seam
+  composes with §5.3's map in one node is its first experiment.
 - **The flare and the clouds take one scalar each:** the eye's, which the
   flare has, and the served body's under the eye, which scales the sun the
   cloud adapter hands the port.
@@ -354,7 +388,8 @@ arrays, and nothing a model stands on is darker under it.
   snap never moves its texels. A budget of two to four maps, given to the
   nearest casters.
 - **The ground under it reads the same map.** The ground's material calls the
-  node itself, with its point in render meters. A hull is always in true
+  node itself, through the page's own slots (§3), with the point it hands the
+  cloud's shadow. A hull is always in true
   meters, and a structure is drawn only within 100 km on a body that is not
   compressed (`packages/rendering/src/scene.ts`), so the frame is metric
   there. The map's far plane reaches the ground along the
@@ -374,6 +409,12 @@ arrays, and nothing a model stands on is darker under it.
   needs it, once a camera a frame. The frame draws the scene twice where the
   clouds draw, on two layer masks (rule 69), and the shadow camera's layers
   decide what casts. The casters are on both layers.
+- **The jitter.** Under temporal reconstruction the upscaler jitters the
+  projection before the scene pass. The clouds' atlas, prepared before the
+  jitter, was rendered twice a frame, and it is prepared in the sensor's
+  `beforeScene` for that reason (ADR-0078). A caster's map is fitted to the
+  caster and not to the view, so the jitter should not move it; a count of
+  shadow passes a frame under `temporal:native` says.
 - **Compile-ahead.** `compileAsync` builds no shadow pipeline
   ([three.js #35086](https://github.com/mrdoob/three.js/issues/35086)), so
   `render/warmup.ts` draws each map once behind the cover (rule 61).
@@ -404,7 +445,9 @@ the ground: the rocks, the structures, any hull and the walker. The ground
 does not cast into it, because §5.2 is its shadow, which keeps several
 hundred patches out of every shadow pass. `SunLight` as shipped is two
 cascades in one atlas, sphere-fitted and texel-snapped, with its far set to a
-few hundred meters. The rocks are four instanced draws.
+few hundred meters. It fades to the whole beam over the last quarter of its
+reach, as the cloud's does, so its edge is never a line on the ground. The
+rocks are four instanced draws.
 
 **If two cascades do not serve,** `CSMShadowNode` behind a subclass that
 gives it an up axis that holds still on a planet and snaps against the anchor
@@ -437,10 +480,33 @@ pyramid, and this layer is a setting. If it gets slower, this layer waits.
 
 ### 5.6 The clouds
 
-The cloud's shadow on the ground, the sea and the sphere is
-[the clouds](the-clouds.md) §5.1, and that plan lands it. It is one factor of
-this product, taken by the same pair of arguments. Whichever plan lands
-second moves the other's factor into the product; neither waits.
+A cloud shadows the ground, the sea and the sphere through `cloudSunlight`
+(ADR-0078). It is the first factor of this product in the tree, and where it
+multiplies the beam is where the product goes: phase 1 puts the sun's reach
+on the same line of the three materials and moves the ring's and the deck's
+factors onto it from `lit`. `cloudSunlight` stays its own node, asked for by
+name through the renderer's context, because the port is a chunk a page may
+never load.
+
+Its cost is the one measured row here: eight PCF taps a fragment on the three
+materials take G1's frame from 14.46 to 15.18 ms at 1920 × 1080 on the dev
+build.
+
+What it lacks is [the clouds](the-clouds.md)' to close (§5.1 and §5.4
+there), and three parts of that meet this plan:
+
+- **A hull.** The cloud's factor enters the key light by the seam §5.1 opens
+  for the eclipse.
+- **Orbit.** Past 200 km from the eye nothing casts, and the descent gate on
+  G1's world, between 1,200 and 2,500 km, has no cloud shadow on either side.
+  `experimental.distantCloudShadows` is that plan's candidate. The sphere's
+  relief shadow at that range is the horizon record in the orbital bake
+  (§5.2), and the two are judged on one orbital plate.
+- **Inside a deck.** The clean descent steps for one frame at 911 m, with the
+  shadow on the ground spreading as the march turns grainy. Phase 1's view
+  draws each factor alone,
+  the cloud's among them, which says whether the cascades step or the history
+  does.
 
 This plan owes that one two things: the eclipse's scalar on the sun the
 adapter hands the port (§5.1), and no edit to `render/clouds*.ts` outside a
@@ -479,25 +545,29 @@ and carried to the engine by `state/engineKnobs.ts`, in the manner of
 `render/quality.ts`: each step is one lever with a measured cost, and not a
 ladder of looks.
 
-| Lever                 | Steps               | Pays                            |
-| --------------------- | ------------------- | ------------------------------- |
-| The eclipse (§5.1)    | Always on           | A few operations a fragment     |
-| The horizon (§5.2)    | Always on           | A vertex, and memory            |
-| A caster's map (§5.3) | 0, 1 or 3 maps      | A depth pass a map, one compare |
-| The near map (§5.4)   | Off, 1,024², 2,048² | Two depth passes, two compares  |
-| Contact (§5.5)        | Off, on             | A pre-pass and a compute pass   |
+| Lever                 | Steps               | Pays                                       |
+| --------------------- | ------------------- | ------------------------------------------ |
+| The eclipse (§5.1)    | Always on           | A few operations a fragment                |
+| The horizon (§5.2)    | Always on           | A vertex, and memory                       |
+| A caster's map (§5.3) | 0, 1 or 3 maps      | A depth pass a map, one compare            |
+| The near map (§5.4)   | Off, 1,024², 2,048² | Two depth passes, two compares             |
+| Contact (§5.5)        | Off, on             | A pre-pass and a compute pass              |
+| The clouds' (§5.6)    | On with the clouds  | Eight taps a fragment: 0.72 ms, as in §5.6 |
 
 The two that are always on are also the two that run on the WebGL 2 path,
-which has no compute and takes no maps in this plan.
+which has no compute and takes no maps in this plan. The clouds' row is not
+this setting's: it follows the clouds' own switch and preset.
 
-**The budget is a target until a row is measured.** At the default the Retina
-ground row moves by no more than 1.5 ms, and the watchdog's ladder drops the
-near map before it drops the render scale.
+**The budget is a target until a row is measured,** and one is. At the
+default the Retina ground row moves by no more than 1.5 ms over the frame
+with the clouds' shadow in it, and the watchdog's ladder drops the near map
+before it drops the render scale.
 
-**Bindings.** The sphere holds ten sampled textures by a static count
-([phase 2's design](weather/phase2/design.md) §3). A caster's map and the
-atlas are one each. The compiled counts are taken before a map is added to
-any surface.
+**Bindings.** On a page that loads the clouds, the ground, the sea and the
+sphere each hold the clouds' atlas, one sampled array texture more than a
+static reading of their materials shows. A caster's map and the near atlas
+are one each. The compiled counts on the three are taken, with the clouds
+on, before a map is added to any surface.
 
 ## 7. The order
 
@@ -505,21 +575,22 @@ Each phase lands green on its own, with its picture and its numbers, as a
 pull request targeting `main`. Every plate set has one point in a generated
 system, and the dark pictures are compared with `presets:compare --all`.
 
-| Phase | Lands                                                                                                                                                                                                                | Done when                                                                                   |
-| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| 1     | **The instrument and the seam.** A debug view of the sun's reach alone on a white world; the Node oracle; the product, with the ring's and the deck's factors moved into it; the true sun direction on every surface | `presets:compare` shows no picture moved but by the direction, and that move is stated      |
-| 2     | **The eclipse and the rings** (§5.1)                                                                                                                                                                                 | §5.1                                                                                        |
-| 3     | **The horizon** (§5.2): the experiment, then the ground, the sea and the rocks, then the sphere and the gate                                                                                                         | §5.2                                                                                        |
-| 4     | **The light that is left** (§5.7), with the hull's environment from [the frame](the-frame.md) §6                                                                                                                     | §5.7                                                                                        |
-| 5     | **A caster's map** (§5.3)                                                                                                                                                                                            | §5.3                                                                                        |
-| 6     | **The near map** (§5.4)                                                                                                                                                                                              | §5.4                                                                                        |
-| 7     | **Contact** (§5.5), if its experiment says so                                                                                                                                                                        | A plate at a standing stance where a gully has a dark side the normal alone did not give it |
+| Phase | Lands                                                                                                                                                                                                                                                                 | Done when                                                                                   |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| 1     | **The instrument and the seam.** A debug view of the sun's reach on a white world, whole and a factor at a time; the Node oracle; the product on the cloud term's line, with the ring's and the deck's factors moved onto it; the true sun direction on every surface | `presets:compare` shows no picture moved but by the direction, and that move is stated      |
+| 2     | **The eclipse and the rings** (§5.1)                                                                                                                                                                                                                                  | §5.1                                                                                        |
+| 3     | **The horizon** (§5.2): the experiment, then the ground, the sea and the rocks, then the sphere and the gate                                                                                                                                                          | §5.2                                                                                        |
+| 4     | **The light that is left** (§5.7), with the hull's environment from [the frame](the-frame.md) §6                                                                                                                                                                      | §5.7                                                                                        |
+| 5     | **A caster's map** (§5.3)                                                                                                                                                                                                                                             | §5.3                                                                                        |
+| 6     | **The near map** (§5.4)                                                                                                                                                                                                                                               | §5.4                                                                                        |
+| 7     | **Contact** (§5.5), if its experiment says so                                                                                                                                                                                                                         | A plate at a standing stance where a gully has a dark side the normal alone did not give it |
 
-Phase 1 comes first because every later phase is judged through its view, and
-because it is the one change that touches the three materials where
-[the clouds](the-clouds.md) phase D also will. It is small, and it lands
-before D or straight after it. Phase 4 comes before the maps so that no plate
-is taken of a hull that is black on its far side.
+Phase 1 comes first because every later phase is judged through its view. It
+edits the three materials at the line where ADR-0078 put `cloudSunlight`, and
+nothing under `render/clouds*.ts`. [The clouds](the-clouds.md)' open phases,
+F, G and H, work the port's side of that seam: its air, its descent and its
+motion. Phase 4 comes before the maps so that no plate is taken of a hull
+that is black on its far side.
 
 ## 8. Traps others have paid for
 
@@ -537,18 +608,26 @@ is taken of a hull that is black on its far side.
 - **A cost row is refused when the console holds a `THREE.TSL` error.** A
   pipeline the device refuses makes the frame cheaper
   ([the clouds](the-clouds.md) §7).
+- **A last cascade has no far edge.** The port's, fitted to the view's first
+  200 km, lay on the ground below the eye under a high sun, and from 600 km
+  up drew a rectangle of shadow in the middle of the disk (ADR-0078). Every
+  map here fades out inside its own reach.
+- **A far cascade's texel is wider than what casts.** From 100 km up a
+  cumulus's shadow is a blot several times the cloud (ADR-0078). The near
+  map's reach is set by the texel a rock needs, and not by the view.
 
 ## 9. Not in this plan
 
-| Left out                                        | Why                                                                                                                                                                                            |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Virtual shadow maps                             | three's `VirtualShadowNode` was closed unmerged on 6 Nov 2026, at about 30 fps on a Mac mini by its reviewer. The one library, Sundial (MIT), takes a fixed scene box and a narrow three range |
-| Ray-traced shadows                              | No browser ships WebGPU ray tracing; the `rayQuery` proposals were opened on 13 Oct 2026. `three-mesh-bvh`'s WGSL traversal is marked unstable and has no published timing                     |
-| The ground in a cascade                         | §2. It is also 877 patches a shadow pass                                                                                                                                                       |
-| Shafts of sun through relief                    | takram's shadow length reads a cascade the ground is not in. The seam is a height of shadow along a ray, §5.2's fallback record, and it is named, not scheduled                                |
-| Relief's shadow on a cloud, a cloud's on a hull | The first needs the same record. The second is [the weather](the-weather.md) §6.4                                                                                                              |
-| Variance and moment filters                     | Two blur passes a map and light that leaks. three's own sun shadow refuses them                                                                                                                |
-| Shadows inside a station                        | [The frame](the-frame.md) §6: r188's kit                                                                                                                                                       |
+| Left out                                    | Why                                                                                                                                                                                            |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Virtual shadow maps                         | three's `VirtualShadowNode` was closed unmerged on 6 Nov 2026, at about 30 fps on a Mac mini by its reviewer. The one library, Sundial (MIT), takes a fixed scene box and a narrow three range |
+| Ray-traced shadows                          | No browser ships WebGPU ray tracing; the `rayQuery` proposals were opened on 13 Oct 2026. `three-mesh-bvh`'s WGSL traversal is marked unstable and has no published timing                     |
+| The ground in a cascade                     | §2. It is also 877 patches a shadow pass                                                                                                                                                       |
+| Shafts of sun through relief                | takram's shadow length reads a cascade the ground is not in. The seam is a height of shadow along a ray, §5.2's fallback record, and it is named, not scheduled                                |
+| Relief's shadow on a cloud                  | It needs the shadow along a ray above the ground (§5.2), read inside the port's march                                                                                                          |
+| A cloud's shadow on the air, and its shafts | [The weather](the-weather.md) §6.3, with the port's `lightShafts`                                                                                                                              |
+| Variance and moment filters                 | Two blur passes a map and light that leaks. three's own sun shadow refuses them                                                                                                                |
+| Shadows inside a station                    | [The frame](the-frame.md) §6: r188's kit                                                                                                                                                       |
 
 ## 10. Open, and whose
 
@@ -562,7 +641,8 @@ is taken of a hull that is black on its far side.
 
 ## Related
 
-- [The clouds](the-clouds.md) — the cloud's shadow, and the borrowing order
+- [The clouds](the-clouds.md) — what the cloud's shadow still lacks, and the borrowing order
+- [ADR-0078](../../docs/adr/0078-a-clouds-shadow-is-one-term-in-the-ground-the-sea-and-the-sphere.md) — the cloud's shadow as it stands
 - [The weather](the-weather.md) — what a shadow does to the air under it
 - [The frame](the-frame.md) — the depth pyramid and the hull's environment
 - [The air](the-air.md) — the terminator's step, and the sky a shadow keeps

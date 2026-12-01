@@ -123,6 +123,12 @@ asset: CHORD, RGB↔X, FLUX.2's `dev` and 9B `klein`, SUPIR. Tencent's
 Hunyuan3D 2.1 license does not extend to the EU, the UK or South Korea. A
 free tier that licenses its output CC BY, as Meshy's does, is not relabeled.
 
+**A file is download.** Cold over 20 Mbit the page transfers 59.4 MiB and
+boots in 26.6 s with the clouds off, against a budget of 4 s, and the two
+hull models are 27.6 MiB of it ([perf](perf.md#boot)). A generator ships as
+source and its baked layer loads with the ground's set on a descent
+([the scans](the-scans.md) §3). Nothing a model makes joins the boot.
+
 **The key is not the Worker's.** The guide's secret stays where it is. An
 offline run reads a key from the developer's environment, under its own
 spend cap, and no key is in the client, in a committed file, or in the
@@ -223,6 +229,9 @@ A model's part in it is flat: a tileable panel-and-greeble height sheet, a
 decal sheet on transparency, stencils as SVG. They are taken with
 [the frame](the-frame.md) §6, because a hull with nothing to reflect shows no
 wear. A generated mesh is a sketch to model over and is never exported.
+The hulls are already the heaviest files the boot fetches, 14.3 and
+13.3 MiB, so a sheet is shared by every hull that wears it and is stated in
+bytes before it lands.
 
 ## 6. Not taken
 

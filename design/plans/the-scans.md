@@ -28,7 +28,8 @@ pixel of any scan was looked at: a candidate is named for its title, its tags
 and its capture method, and a plate decides. A byte count for a compressed
 set is an estimate from a codec's published bitrates, and is marked as one.
 A frame cost is [ADR-0026](../../docs/adr/0026-the-liquid.md)'s, on its own
-operating point.
+operating point. A boot figure is [perf](perf.md#boot)'s, measured on the
+production build with `scripts/drive.mjs --network 20`.
 
 ---
 
@@ -52,7 +53,9 @@ operating point.
   drawn as four instanced meshes in the ground's own material.
 - **No compressed textures.** The 25 surface maps are WebP through
   `TextureLoader`, 25 MB in the repository, and warming them is 1,569 ms of an
-  1,843 ms preload. Nothing loads KTX2.
+  1,843 ms preload. They are 24.9 MiB of the 59.4 MiB a cold boot transfers
+  with the clouds off, and that boot takes 26.6 s over 20 Mbit. Nothing loads
+  KTX2.
 - **Credits that stop at the repository.** `data/textures/` and `data/models/`
   each carry a manifest and a `LICENSE.md`. `NOTICE` credits the surface maps
   and not the models. The `/credits` page shows the soundtrack, the software
@@ -128,8 +131,11 @@ five drew 16.3 (ADR-0026). The ground reads three today.
 any array has loaded, against a stand-in filtered as the array will be, one
 stand-in object a node.
 
-**Boot is the texture warm.** Nothing here joins the preload. A set loads
-when a descent first asks for the ground.
+**Boot is the download on a slow connection and the texture warm on a fast
+one** ([perf](perf.md#boot)). Cold over 20 Mbit the page is more than 22 s
+over its 4 s budget before a scan exists. Nothing here joins the preload or the boot's
+download. A set loads when a descent first asks for the ground, and the
+ground draws its noise until the set lands.
 
 ## 4. Borrow first
 
@@ -270,8 +276,10 @@ and the riverbed, are 4 to 8 MB in the one-texture layout and twice that in
 two. That is under
 [the technical budget](../../docs/design/technical.md)'s 12 MB a biome by an
 order, and it replaces the 40 to 120 MB
-[the modes page](../../docs/design/modes.md) feared. Three scans are encoded
-and weighed before a budget is written down.
+[the modes page](../../docs/design/modes.md) feared. At 20 Mbit, 4 to 8 MB is
+1.6 to 3.2 s of the connection alone, which is why a set trails a descent
+and never the boot. Three scans are encoded and weighed before a budget is
+written down.
 
 **Where they are served from** follows the bytes: a file under 25 MiB can be
 a static asset, cached across builds by the service worker, and
@@ -325,13 +333,23 @@ plate set has one site in Sol and one in a generated system, in daylight.
 | 3     | **One family, end to end.** Regolith, rock and basalt, on Luna and on a generated airless moon                                                                                             | The blind panel prefers the plates at a stance and at a hover; a cast across the gate shows no step; `presets:compare` moves no picture above the fade; the ground row is no slower on `ir.gpu` |
 | 4     | **The other deposits,** with §5.4's stand-ins, and the blend of §5.2                                                                                                                       | A plate a deposit on a world that has it; the panel's ledger                                                                                                                                    |
 | 5     | **Rocks** (§5.6)                                                                                                                                                                           | §5.6                                                                                                                                                                                            |
-| 6     | **The surface maps in the same container,** which is [the frame](the-frame.md) §12's item 7 and [perf](perf.md#boot)'s boot line                                                           | `warming surface maps` is re-measured on a cold boot at two window sizes                                                                                                                        |
+| 6     | **The surface maps in the same container,** which is [the frame](the-frame.md) §12's item 7 and [perf](perf.md#boot)'s boot line                                                           | `warming surface maps` is re-measured on a cold boot at two window sizes, and the maps' 24.9 MiB and the 20 Mbit boot are re-measured beside it: neither may grow                               |
 
 Phase 1 comes first and changes no pixel. It closes a debt the tree already
 has, and every later file, a scan or [a generated one](generated-assets.md),
 lands through it. Phase 3 edits `render/terrain.ts` where the grain is read.
-[The shadows](the-shadows.md) and [the clouds](the-clouds.md) phase D edit it
-at the beam, some hundreds of lines away.
+The cloud's shadow multiplies the beam some hundreds of lines away
+([ADR-0078](../../docs/adr/0078-a-clouds-shadow-is-one-term-in-the-ground-the-sea-and-the-sphere.md)),
+and [the shadows](the-shadows.md) phase 1 edits that line and no other.
+
+Phase 6 trades one boot line for another. A block-compressed container ends
+the decode, which is the fast connection's cost. The 25 maps are 172
+megapixels in 24.9 MiB, 1.2 bits a pixel as WebP, read from the files'
+headers. At the 3 to 5 bits §5.5 assumes for UASTC they are 61 to 103 MiB,
+which is the slow connection's cost two to four times over. So the phase
+weighs ETC1S against UASTC on the same maps, lets the maps of bodies out of
+view trail the reveal as [perf](perf.md#boot) asks, and takes a container
+only if both figures hold.
 
 ## 7. Risks
 
@@ -345,6 +363,9 @@ at the beam, some hundreds of lines away.
   plate review is the control, and the lunar set is the proof that a scan can
   read as somewhere else.
 - **A period at a hover.** §5.3's hex tiling is the answer held back.
+- **Bytes on a slow connection.** The boot is download-bound at 20 Mbit, and
+  every set is more download. A set is fetched on a descent, one family at a
+  time, and a build stage states the bytes each world's ground asks for.
 - **Taste.** "Reads as a Moon, not as noise" is [terrain](terrain.md)'s open
   plate review, and this is what it has been waiting to judge.
 
