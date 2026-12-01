@@ -245,7 +245,8 @@ Candidates, by name and tag. All are CC0 photogrammetry unless marked.
 planet gives color, so cracked mud under an evaporite's 1.9 reflectance is a
 salt pan's color on a mud pan's cracks, and dusted simulant under a tholin
 world's palette is dark dust. That is a likeness of form and not of
-substance, and it is a stand-in until something better exists.
+substance. Every stand-in in the table ships, and each is a layer a better
+one replaces with no change to code.
 
 **What no scan covers,** on either library: salt-crust polygons, fresh lava,
 sulfur plains, glacier and ridged ice, nitrogen ice, tholin deposits and a
@@ -331,7 +332,7 @@ plate set has one site in Sol and one in a generated system, in daylight.
 | 1     | **The ledger.** The license set as a type; one manifest schema for textures, models and scans; `/credits` and `NOTICE` generated from it; a check stage that fails on a file with no entry | The surface maps, the hulls, the station and the walker are credited on `/credits`; a file added with no entry fails `pnpm check`                                                               |
 | 2     | **The loader and the layout.** `KTX2Loader` and an array node behind the stand-in rules; three scans encoded both ways                                                                     | A GPU test reads each layer of a two-layer array at a stated level; the two layouts are weighed in bytes, in transcode time and on a normal buffer; the layout is chosen                        |
 | 3     | **One family, end to end.** Regolith, rock and basalt, on Luna and on a generated airless moon                                                                                             | The blind panel prefers the plates at a stance and at a hover; a cast across the gate shows no step; `presets:compare` moves no picture above the fade; the ground row is no slower on `ir.gpu` |
-| 4     | **The other deposits,** with §5.4's stand-ins, and the blend of §5.2                                                                                                                       | A plate a deposit on a world that has it; the panel's ledger                                                                                                                                    |
+| 4     | **The other deposits,** with §5.4's stand-ins, and the blend of §5.2                                                                                                                       | A plate a deposit on a world that has it, stand-ins among them                                                                                                                                  |
 | 5     | **Rocks** (§5.6)                                                                                                                                                                           | §5.6                                                                                                                                                                                            |
 | 6     | **The surface maps in the same container,** which is [the frame](the-frame.md) §12's item 7 and [perf](perf.md#boot)'s boot line                                                           | `warming surface maps` is re-measured on a cold boot at two window sizes, and the maps' 24.9 MiB and the 20 Mbit boot are re-measured beside it: neither may grow                               |
 
@@ -369,19 +370,29 @@ only if both figures hold.
 - **Taste.** "Reads as a Moon, not as noise" is [terrain](terrain.md)'s open
   plate review, and this is what it has been waiting to judge.
 
-## 8. Open, and whose
+## 8. Decided, and what is still open
 
-- **Whether a stand-in ships.** Cracked mud as a salt pan and snow as an icy
-  moon's shell are likenesses of form. The owner judges each on its plate, or
-  the deposit keeps its noise until [a generated set](generated-assets.md)
-  serves it.
-- **What the build calls itself to a library.** Poly Haven's API asks for a
-  user agent that names the caller. A fetch that names this project is the
-  owner's to allow.
+**Decided,** by the owner on 30 Nov 2026:
+
+1. **Every stand-in ships.** Cracked mud as a salt pan and snow as an icy
+   moon's shell go in with the rest, with no review a plate. A
+   [generated layer](generated-assets.md) or a real scan replaces one when
+   it exists (§5.4).
+2. **The build names itself to a library.** The fetch from Poly Haven's API
+   sends a user agent that names this project and its repository, as their
+   terms ask.
+3. **CC BY is taken one asset at a time,** each on the owner's yes, with its
+   full credit on `/credits` (§2). The Mastcam-Z outcrops are the first
+   asked for.
+4. **The credits the tree owes today are paid ahead of phase 1.** A small
+   change renders the surface maps', the shape models' and the hulls'
+   attribution lists on `/credits` and adds the models to `NOTICE`. Phase 1
+   replaces those hand-kept lists with the manifest's.
+
+**Open.**
+
 - **A hue channel.** Dropping a scan's two tones is the cheap layout. Whether
   regolith reads flat without them is phase 3's first plate.
-- **CC BY, per asset.** The Mastcam-Z outcrops are the one reason the set
-  holds it. Each is the owner's yes.
 
 ## Related
 

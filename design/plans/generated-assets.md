@@ -4,9 +4,10 @@ The project holds OpenAI keys for the guide's voice. This plan is what else a
 model can make for the game in November 2026, read against what the game is: a
 deterministic universe whose data is real and whose ground is a function. The
 short answer is that the best use of a model here is to write a generator, and
-the second best is to make a picture offline that a person then judges. A
-model makes nothing while the game runs, and nothing a player can check
-against a catalog.
+the second best is to make a picture offline. Either ships where the owner
+passes it in the game: the codebase is written by models, and its art will be
+in some part too. A model makes nothing while the game runs, and nothing a
+player can check against a catalog.
 
 It is a plan, so it promises. When a phase lands, its decision moves into an
 ADR and the section here goes.
@@ -17,12 +18,12 @@ ADR and the section here goes.
 | [Art](../../docs/design/art.md#where-license-is-granted-and-where-it-is-not)    | What is never tuned, and where detail is licensed                    |
 | [ADR-0059](../../docs/adr/0059-the-planetarium-plays-music-anyone-may-share.md) | The soundtrack's closed license set, which no model widens           |
 | [The guide](the-guide.md)                                                       | The one provider call the tree makes                                 |
-| [The look council](look-council.md)                                             | The blind protocol a generated picture is judged by                  |
+| [The look council](look-council.md)                                             | The blind protocol, for a choice the owner finds close               |
 | [The frame](the-frame.md) §6                                                    | The hull's light, which a hull's detail waits on                     |
 
 **Where the numbers come from.** A model's name, a price and a license were
-read from the vendor's own page or model card on 28 Nov 2026, and a claim read
-only at second hand says so. Nothing was called and nothing was paid for. A
+read from the vendor's own page or model card on 28 Nov 2026, and OpenRouter's
+on 30 Nov. A claim read only at second hand says so. Nothing was called and nothing was paid for. A
 cost is arithmetic on a published rate. No seconds-a-picture was measured on
 either Mac. Nothing here is legal advice.
 
@@ -83,6 +84,20 @@ and [its prices](https://developers.openai.com/api/docs/pricing).
 - **Ownership.** The [Services Agreement](https://openai.com/policies/services-agreement/)
   of 1 Jan 2026 assigns all output to the customer.
 
+**The second vendors are OpenRouter and fal, and they are equals.** A run
+starts on OpenAI's own API and goes to either when it needs what OpenAI lacks.
+
+- **OpenRouter** has [an image API](https://openrouter.ai/docs/guides/overview/multimodal/image-generation)
+  of its own, `POST /api/v1/images`, over one key: OpenAI's GPT Image 2.5 and
+  2.6, Google's Nano Banana 2.1, ByteDance's Seedream 5.5, Black Forest Labs'
+  FLUX 3 Klein and Tencent's Hy Image 3.5 among them. It takes a `seed` and
+  passes it where the endpoint supports one, with the warning that
+  "determinism is not guaranteed for all providers", and a model's own record
+  says which endpoints do. It has no switch for seamless output, and it
+  serves no model that makes a mesh.
+- **fal** hosts the model that tiles and takes a seed (Z-Image Turbo) and the
+  mesh models (§5.3).
+
 **The law, read conservatively.** The US Copyright Office's
 [second report](https://www.copyright.gov/ai/) holds that a picture made by
 prompt alone has no author. So a generated file is labeled CC0, which is a
@@ -130,9 +145,10 @@ source and its baked layer loads with the ground's set on a descent
 ([the scans](the-scans.md) §3). Nothing a model makes joins the boot.
 
 **The key is not the Worker's.** The guide's secret stays where it is. An
-offline run reads a key from the developer's environment, under its own
-spend cap, and no key is in the client, in a committed file, or in the
-environment of a tool that runs a model's code unguarded.
+offline run reads a project key of its own from the developer's environment,
+capped at $50 a month, and a second vendor's key carries its own cap. No key
+is in the client, in a committed file, or in the environment of a tool that
+runs a model's code unguarded.
 
 **The soundtrack's set is closed** (rule 66), and a model's output is none of
 its four licenses.
@@ -165,8 +181,9 @@ measure, look, revise:
   period shows in the autocorrelation of a 4 × 4 tiling at a grazing angle.
 - **A model may look first.** A vision model catches a wrong form, a seam, a
   flat normal. It does not decide taste.
-- **The blind panel decides,** on plates in daylight at a hover and a
-  stance, on one world in Sol that has the deposit and one generated.
+- **The owner decides,** on plates in daylight at a hover and a stance, on
+  one world in Sol that has the deposit and one generated. The blind panel
+  is for a choice the owner finds close.
 
 **Why this first.** The result is source: seeded, repeatable, no bytes on the
 wire beyond its layer, Apache-2.0, and not generated content by any store's
@@ -178,7 +195,7 @@ people. It is read before a rock generator is written.
 
 **Size, estimated:** 150 lines a deposit and the loop's 300. **Done when**
 two deposits no scan covers, the evaporite's polygons and one of sulfur
-frost or lava crust, pass the numbers and are preferred by the panel over
+frost or lava crust, pass the numbers and the owner takes them over
 [the scans](the-scans.md)' stand-in for the same deposit.
 
 ### 5.2 A picture as a material's base, offline
@@ -187,9 +204,10 @@ frost or lava crust, pass the numbers and are preferred by the panel over
 it.
 
 1. **The base.** Top-down, flat-lit, nothing in it larger than a tenth of the
-   tile. Three sources are compared: `gpt-image-2.6-sunburst`; a model that
-   tiles and takes a seed, of which Z-Image Turbo is Apache-2.0; and
-   StableMaterials on the mini. Where a photograph of the real ground exists,
+   tile. `gpt-image-2.6-sunburst` on OpenAI's own API is tried first. Then,
+   as a run needs them: a model that takes a seed, through OpenRouter; a
+   model that tiles and takes a seed, of which Z-Image Turbo is Apache-2.0,
+   through fal; and StableMaterials on the mini. Where a photograph of the real ground exists,
    a rover's close-up of Mars or an Apollo frame, it goes in as the
    reference, and the record names the instrument and the day.
 2. **Flatten.** The low frequencies are taken out, so the tile holds what is
@@ -208,19 +226,19 @@ it.
 all, and how long a set takes. Whether an estimator trained on rooms says
 anything true about frost.
 
-**Done when** the same two deposits as §5.1 are made this way and the three
-candidates, the generator, the picture and the stand-in, are judged blind on
-the same plates. The deposit ships whichever the panel prefers, and a
-picture ships only if it beats both.
+**Done when** the same two deposits as §5.1 are made this way, pass the
+numbers, and are drawn on the same plates as the generator and the stand-in.
+A picture ships when the owner passes it there. It does not have to beat the
+other two.
 
 ### 5.3 A rock's shape
 
 Rocks are where a mesh model is reliable, and a rock here wears the ground's
 material, so the model's weakest output, its texture, is discarded. The
 candidates for a shape are a scanned rock ([the scans](the-scans.md) §5.6), a
-generated one from TRELLIS.2, whose weights are MIT, an Infinigen one, and
-the four icosahedra. **Done when** the four are judged blind at fifty meters
-on a rock field, and the cheapest that is not picked last is kept.
+generated one from TRELLIS.2, whose weights are MIT and which runs on the
+mini or through fal, an Infinigen one, and the four icosahedra. **Done when**
+the four stand on one rock field at fifty meters and the owner picks.
 
 ### 5.4 A hull's detail
 
@@ -248,80 +266,84 @@ bytes before it lands.
 
 ## 7. The record, and what the game says
 
-**A generated file's entry** in [the scans](the-scans.md)' manifest carries
-what a scan's does and what only it needs:
+**The record is minimal.** A generated file's entry in
+[the scans](the-scans.md)' manifest carries what a scan's does and four
+things more: that it is generated, the model, the day, and `CC0-1.0`. The
+prompt is kept beside the file where that is cheap. That is enough to find
+every generated file, to replace one, and to relabel all of them in one
+change. A reference image that is someone's photograph keeps its own entry,
+because its license is its own.
 
-- that it is generated, and by which route: a generator's source, or a
-  model's picture;
-- the model, its version or the checksum of its weights, the endpoint and the
-  day;
-- the prompt, and every reference image with its own source and license;
-- the size, the quality, how many were drawn and which was kept;
-- each step after it, with the tool, its version and its license;
-- what it cost, and who looked at it in the game before it landed;
-- where the untouched output is kept, with its C2PA manifest, outside the
-  bundle;
-- `CC0-1.0`.
-
-**The game says so first.** `/credits` lists generated assets under their own
-heading, from the manifest. Every case found of players turning on a game
-over this was a file that was not disclosed or was left in by mistake. A
-stated, bounded rule is also the answer to a store's form.
+**The game says so in one sentence.** `/credits` states that the game's code
+and some of its art are made with generative models. It lists no generated
+file. The manifest holds the list for anyone who asks.
 
 **Every generated layer can be replaced.** It is a layer of the same array as
 a scan, so a photograph of the real thing, the day one exists, replaces it
 with no change to code.
 
 **The rule,** for the ADR phase 1 writes: a model may write code under
-review, as now. A model's pixels and meshes may ship for the ground's detail,
-a rock's shape and a hull's flat detail, made offline, entered in the
-manifest, looked at in the game by a person, labeled CC0 and listed on
-`/credits`. Nothing a model made stands for real data, plays in the
-soundtrack, or is made at run time.
+review, as now. A model's pixels and meshes ship where the owner passes them
+in the game, made offline, entered in the manifest and labeled CC0. Nothing a
+model made stands for real data, plays in the soundtrack, or is made at run
+time.
 
 ## 8. The order
 
 Each is a pull request targeting `main`. Cost is an estimate at published
 rates.
 
-| Phase | Lands                                                                                                 | Cost, estimated                                     | Done when                                                                                               |
-| ----- | ----------------------------------------------------------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| 1     | **The rule and the record.** The ADR of §7, the manifest's generated entry, the heading on `/credits` | Nothing                                             | A generated file with no entry fails `pnpm check`. Lands with [the scans](the-scans.md) phase 1         |
-| 2     | **The generator loop** (§5.1), on two deposits                                                        | Tokens, some tens of dollars                        | §5.1                                                                                                    |
-| 3     | **The picture pipeline** (§5.2), on the same two                                                      | About 150 pictures, $30 to $60, and the mini's time | §5.2, with the seconds a set takes on the mini written down                                             |
-| 4     | **Rock shapes** (§5.3)                                                                                | Under $20                                           | §5.3                                                                                                    |
-| 5     | **A hull's detail** (§5.4)                                                                            | Under $25                                           | A plate of the Rocinante in Mars orbit that the panel prefers, after [the frame](the-frame.md) §6 lands |
+| Phase | Lands                                                                                                  | Cost, estimated                                     | Done when                                                                                              |
+| ----- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| 1     | **The rule and the record.** The ADR of §7, the manifest's generated entry, the sentence on `/credits` | Nothing                                             | A generated file with no entry fails `pnpm check`. Lands with [the scans](the-scans.md) phase 1        |
+| 2     | **The generator loop** (§5.1), on two deposits                                                         | Tokens, some tens of dollars                        | §5.1                                                                                                   |
+| 3     | **The picture pipeline** (§5.2), on the same two                                                       | About 150 pictures, $30 to $60, and the mini's time | §5.2, with the seconds a set takes on the mini written down                                            |
+| 4     | **Rock shapes** (§5.3)                                                                                 | Under $20                                           | §5.3                                                                                                   |
+| 5     | **A hull's detail** (§5.4)                                                                             | Under $25                                           | A plate of the Rocinante in Mars orbit that the owner passes, after [the frame](the-frame.md) §6 lands |
 
 Phases 2 and 3 need [the scans](the-scans.md) phase 3 in the tree: a layer
-has to have somewhere to go and a stand-in to be judged against.
+has to have somewhere to go and a stand-in to be drawn beside.
 
 ## 9. Risks
 
 - **A model is withdrawn mid-work.** The record names it. Nothing depends on
   drawing the same picture twice.
-- **Reception.** An open project's contributors are the audience that
-  matters, and they are skeptical. Godot refuses substantial generated code,
-  and the developers of the open-source game Widelands drafted a ban on
-  generated code, graphics and music in February 2026 (both read at second
-  hand). The rule of §7 is short and stated before the first file.
+- **Reception.** Some open projects refuse generated work. Godot refuses
+  substantial generated code, and the developers of the open-source game
+  Widelands drafted a ban on generated code, graphics and music in February
+  2026 (both read at second hand). This project is written by models and
+  says so, and its art follows its code. The sentence on `/credits` is there
+  before the first file.
+- **A store asks for more than a sentence.** Steam's form asks what
+  generated content a player sees. The manifest's flag answers it the day a
+  store listing exists.
 - **The reading of the law moves.** The Commission's guidelines on the
-  transparency duties are still to come. The record is what lets a label be
+  transparency duties are still to come. The flag is what lets a label be
   added to every file in one change.
 - **A loop buys fifty pictures of the same thing.** Each run has a cap on
-  draws and on dollars.
+  draws, under the key's $50 a month.
 - **A tool runs a model's code.** Blender's MCP server executes what it is
   sent. It runs in a directory it may lose, with no key in its environment.
 
-## 10. Open, and whose
+## 10. Decided, and what is still open
 
-- **Whether a model's pixels ship at all.** The plan's default is that code
-  does and a picture does only when it wins a blind plate against a generator
-  and a scan. The owner may close §5.2 outright.
-- **Whose key, and its cap.** A project key apart from the guide's, with a
-  monthly limit, is the owner's to make.
-- **A second vendor.** The tiling model and the mesh models are served by
-  fal. An account there is the owner's decision.
-- **The wording on `/credits`.**
+**Decided,** by the owner on 30 Nov 2026:
+
+1. **A model's pixels ship freely.** A picture or a mesh ships where the
+   owner passes it in the game. It does not have to win a blind plate
+   (§5.2).
+2. **Disclosure is one sentence** on `/credits`, and the record is minimal
+   (§7).
+3. **The key is a new OpenAI project key, capped at $50 a month,** apart
+   from the guide's (§4). The owner makes it.
+4. **OpenAI first; OpenRouter and fal when a run needs them, as equals**
+   (§3). The owner opens both accounts.
+
+**Open.**
+
+- **The sentence itself.** Its wording is the owner's, on the page.
+- **Whether the open models run on the mini,** and how long a set takes
+  (§5.2). The first run says.
 
 ## Related
 

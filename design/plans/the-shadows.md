@@ -472,7 +472,9 @@ pre-pass, with the beauty pass drawn on its depth. Houston's rebuilt frame
 does exactly that and reports that each pixel is then shaded once. On a
 ground that is fill-bound that may pay for itself, and it draws seven million
 triangles twice. The experiment is the Retina ground row with the pre-pass on
-and nothing reading it. If the row gets no slower, the pre-pass is taken, the
+and nothing reading it. It is run before phase 1, because its answer is a
+perf figure on its own and decides [the frame](the-frame.md) §4's pyramid as
+well as this layer. If the row gets no slower, the pre-pass is taken, the
 nearest of its four samples is level zero of [the frame](the-frame.md) §4's
 pyramid, and this layer is a setting. If it gets slower, this layer waits.
 
@@ -558,6 +560,10 @@ The two that are always on are also the two that run on the WebGL 2 path,
 which has no compute and takes no maps in this plan. The clouds' row is not
 this setting's: it follows the clouds' own switch and preset.
 
+**The default** is the two that are always on, one caster's map and the
+1,024² near map. Contact is off until its experiment says. The MacBook Air's
+default is set from a run on the Air and not from the mini's figures.
+
 **The budget is a target until a row is measured,** and one is. At the
 default the Retina ground row moves by no more than 1.5 ms over the frame
 with the clouds' shadow in it, and the watchdog's ladder drops the near map
@@ -584,6 +590,10 @@ system, and the dark pictures are compared with `presets:compare --all`.
 | 5     | **A caster's map** (§5.3)                                                                                                                                                                                                                                             | §5.3                                                                                        |
 | 6     | **The near map** (§5.4)                                                                                                                                                                                                                                               | §5.4                                                                                        |
 | 7     | **Contact** (§5.5), if its experiment says so                                                                                                                                                                                                                         | A plate at a standing stance where a gully has a dark side the normal alone did not give it |
+
+Phases 1 and 2 are the first work of this plan, [the scans](the-scans.md)
+and [generated assets](generated-assets.md) together, and §5.5's pre-pass
+experiment is one rig session beside them.
 
 Phase 1 comes first because every later phase is judged through its view. It
 edits the three materials at the line where ADR-0078 put `cloudSunlight`, and
@@ -629,15 +639,25 @@ that is black on its far side.
 | Variance and moment filters                 | Two blur passes a map and light that leaks. three's own sun shadow refuses them                                                                                                                |
 | Shadows inside a station                    | [The frame](the-frame.md) §6: r188's kit                                                                                                                                                       |
 
-## 10. Open, and whose
+## 10. Decided, and what is still open
 
-- **Does a second sun cast?** The plan gives it the eclipse and the horizon
-  and one hull's map. Whether a binary's second shadow is worth a second near
-  map is the owner's, on the first binary plate.
-- **What the default is on the Air.** Every figure here will be the mini's.
-- **The limb-darkened table.** It is a texture to ship or to bake at boot.
-  The plain overlap is taken first, and the table when a plate of an eclipse's
-  edge is judged against a photograph.
+**Decided,** by the owner on 30 Nov 2026:
+
+1. **A second sun casts through the cheap layers and one map.** It has the
+   eclipse, the horizon and the player's hull's map, and no near map of its
+   own. The first binary plate may ask for more.
+2. **The default** is the eclipse, the horizon, one caster's map and the
+   1,024² near map (§6).
+3. **An eclipse's edge is the plain overlap first.** The limb-darkened table
+   is taken when a plate of an edge is judged against a photograph, and
+   whether it ships as a file or is baked at boot is decided then.
+4. **The pre-pass experiment is run early** (§5.5), before the shadow phases.
+5. **Phases 1 and 2 are built first** (§7).
+
+**Open.**
+
+- **The default on the Air.** Every figure here will be the mini's until a
+  run on the Air sets it.
 
 ## Related
 
