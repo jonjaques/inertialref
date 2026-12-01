@@ -388,22 +388,21 @@ only if both figures hold.
    change renders the surface maps', the shape models' and the hulls'
    attribution lists on `/credits` and adds the models to `NOTICE`. Phase 1
    replaces those hand-kept lists with the manifest's.
+5. **The Phobos map keeps USGS's label, and its credit names its authors.**
+   The map is the Mars Express SRC mosaic, made by DLR's HRSC team
+   ([Willner et al. 2008](https://doi.org/10.1051/0004-6361:200809787)) and
+   published by USGS, whose
+   [page](https://astrogeology.usgs.gov/search/map/phobos_mars_express_src_global_mosaic_12m)
+   gives "public domain" as its access constraint and "please cite authors"
+   as its use constraint. ESA's own terms for Mars Express images are
+   ShareAlike (§2), and the publisher of record states otherwise for this
+   product, which the owner accepts. The credit, which names NASA and USGS
+   and not the authors, is corrected with decision 4's change.
 
 **Open.**
 
 - **A hue channel.** Dropping a scan's two tones is the cheap layout. Whether
   regolith reads flat without them is phase 3's first plate.
-- **The Phobos map's credit, and whose label it wears.** The map is the Mars
-  Express SRC mosaic, made by DLR's HRSC team
-  ([Willner et al. 2008](https://doi.org/10.1051/0004-6361:200809787)) and
-  published by USGS, whose
-  [page](https://astrogeology.usgs.gov/search/map/phobos_mars_express_src_global_mosaic_12m)
-  gives "public domain" as its access constraint and "please cite authors"
-  as its use constraint. The tree records it public domain and credits NASA
-  and USGS, and not the authors. The credit is corrected in phase 1. Whether
-  USGS's label is good for a European team's product, when ESA's own terms
-  for Mars Express images are ShareAlike (§2), is the owner's to accept, or
-  the Viking mosaic beside it replaces the map.
 
 ## Related
 
