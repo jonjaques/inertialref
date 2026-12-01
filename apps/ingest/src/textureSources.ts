@@ -88,6 +88,19 @@ const SSS = 'Solar System Scope (solarsystemscope.com), CC BY 4.0'
 const USGS_ASC = 'NASA / USGS Astrogeology Science Center'
 const OREX_MAP =
   'NASA / Goddard / University of Arizona (OSIRIS-REx), via USGS Astrogeology'
+/*
+ * The Phobos mosaic is the Mars Express HRSC team's, made at DLR from 26 SRC
+ * and 8 Viking images, and USGS publishes it. The license reads public domain
+ * because the product's page states it — access constraints "public domain",
+ * use constraints "Please cite authors" — so the credit is the citation the
+ * page asks for: the authors, the paper the product cites, and the publisher.
+ * https://astrogeology.usgs.gov/search/map/phobos_mars_express_src_global_mosaic_12m
+ */
+const PHOBOS_MAP =
+  'Mars Express HRSC Instrument Team, German Aerospace Center (DLR), ' +
+  'Institute of Planetary Research; Willner et al. (2008), ' +
+  'https://doi.org/10.1051/0004-6361:200809787; published by USGS ' +
+  'Astrogeology Science Center'
 
 const sss = (
   body: string,
@@ -310,7 +323,7 @@ export const TEXTURE_SOURCES: readonly TextureSource[] = [
     url: 'https://planetarymaps.usgs.gov/mosaic/Phobos_ME_SRC_Mosaic_Global_16ppd.tif',
     file: 'phobos_albedo.tif',
     license: 'public-domain',
-    credit: USGS_ASC,
+    credit: PHOBOS_MAP,
     transform: 'image',
     width: 2_048,
   },

@@ -348,6 +348,25 @@ describe('the routed dialogs', () => {
     }
   })
 
+  /*
+   * A public-domain map can still ask for a citation. USGS publishes the
+   * Phobos mosaic as public domain with "Please cite authors", so its record
+   * and its line name the team that made it and the paper it cites.
+   */
+  it('cites the authors of the Phobos map', () => {
+    const record = textures.textures.find((map) => map.body === 'phobos')
+    const line = linesOf('surface-maps').find((candidate) =>
+      candidate.includes('Phobos'),
+    )
+    expect(record?.license).toBe('public-domain')
+    for (const credit of [record?.credit, line]) {
+      expect(credit).toMatch(/HRSC Instrument Team|Willner/)
+      expect(credit).toContain('https://doi.org/10.1051/0004-6361:200809787')
+      expect(credit).toContain('USGS Astrogeology Science Center')
+    }
+    expect(line).toContain('Public domain')
+  })
+
   it('links an address in a credit without rewriting the credit', () => {
     fc.assert(
       fc.property(

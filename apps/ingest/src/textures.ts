@@ -355,6 +355,14 @@ export async function buildTextures(
         '(LRO LROC color, LOLA topography). Public domain.',
       'Io, Europa, Ganymede and Callisto: NASA / JPL / USGS Astrogeology ' +
         'Science Center global mosaics, from Voyager and Galileo. Public domain.',
+      'Phobos: Mars Express HRSC Instrument Team, German Aerospace Center ' +
+        '(DLR), Institute of Planetary Research — the Mars Express SRC global ' +
+        'mosaic (Willner et al. 2008, ' +
+        'https://doi.org/10.1051/0004-6361:200809787), published by USGS ' +
+        'Astrogeology Science Center. Public domain.',
+      'Bennu: NASA / Goddard / University of Arizona (OSIRIS-REx), via USGS ' +
+        'Astrogeology — the OCAMS global color mosaic at 25 cm per pixel. ' +
+        'Public domain.',
       'Mercury, Venus, Mars, Jupiter, Saturn, Uranus, Neptune and Saturn’s ' +
         'rings: Solar System Scope (https://www.solarsystemscope.com/textures/), ' +
         'licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). ' +

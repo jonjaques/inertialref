@@ -539,15 +539,20 @@ System, built by `apps/ingest` from published imagery. **Not covered by the
 Apache License.** Per-file provenance is in `data/textures/manifest.json` and the
 terms are in `data/textures/LICENSE.md`.
 
-Most are public domain — NASA and USGS imagery is not subject to copyright:
+Most are public domain — NASA and USGS imagery is not subject to copyright, and
+USGS states the same of the Phobos mosaic it publishes:
 
   NASA Earth Observatory — Blue Marble Next Generation, Black Marble, GEBCO_08
   NASA Scientific Visualization Studio — LRO LROC color, LRO LOLA topography
   NASA / JPL / USGS Astrogeology Science Center — Voyager and Galileo global
     mosaics of Io, Europa, Ganymede and Callisto
   NASA / USGS Astrogeology Science Center — New Horizons global mosaics of Pluto
-    and Charon, Dawn Framing Camera mosaics of Ceres and Vesta, and the Mars
-    Express SRC mosaic of Phobos
+    and Charon, and Dawn Framing Camera mosaics of Ceres and Vesta
+  Mars Express HRSC Instrument Team, German Aerospace Center (DLR), Institute of
+    Planetary Research — the Mars Express SRC global mosaic of Phobos, which
+    USGS Astrogeology Science Center publishes as public domain and asks to be
+    cited by its authors: Willner et al. (2008),
+    https://doi.org/10.1051/0004-6361:200809787
   NASA / Goddard / University of Arizona (OSIRIS-REx), via USGS Astrogeology —
     the OCAMS global color mosaic of Bennu at 25 cm per pixel
 
