@@ -424,6 +424,7 @@ describe('the author’s instruments', () => {
             headroom: 1,
             capability: {
               webgpu: false,
+              core: false,
               dynamicRangeHigh: false,
               extendedCanvas: false,
             },

@@ -19,6 +19,7 @@ import {
 
 const capabilities = fc.record({
   webgpu: fc.boolean(),
+  core: fc.boolean(),
   dynamicRangeHigh: fc.boolean(),
   extendedCanvas: fc.boolean(),
 })
@@ -31,6 +32,7 @@ const preferences = fc.constantFrom<OutputPreference>(
 
 const everything: OutputCapability = {
   webgpu: true,
+  core: true,
   dynamicRangeHigh: true,
   extendedCanvas: true,
 }
@@ -140,6 +142,7 @@ describe('describeOutput', () => {
         headroom: 1,
         capability: {
           webgpu: true,
+          core: true,
           dynamicRangeHigh: false,
           extendedCanvas: false,
         },

@@ -32,7 +32,8 @@ import {
  * out of one object — `WebGPURenderer` carries its own WebGL 2 backend and swaps
  * to it when the device request fails, so the fallback is a different backend
  * behind the same node graphs rather than a second renderer with a second set of
- * materials to keep in sync.
+ * materials to keep in sync. A browser with no core adapter is handed that
+ * backend outright (`buildRenderer`).
  *
  * What the fallback loses is decided here and nowhere else: no extended-range
  * output, because that is `rgba16float` canvas configuration and WebGL 2 has no
@@ -176,11 +177,34 @@ async function buildRenderer(
     throw new Error('Graphics startup was canceled.')
   }
 
+  /*
+   * A browser with no core adapter draws with WebGL, and it has to be told.
+   *
+   * three asks for its adapter at `featureLevel: 'compatibility'`, so where
+   * the only adapter is a compatibility one its WebGL fallback never fires:
+   * it takes that device, sets `backend.compatibilityMode`, and from there
+   * gives every attachment of a multiple-target pass the material's own
+   * blend. The scene pass's rows are written for a blend each
+   * (`sceneLayout.ts`), and the one-channel `meterMask` under a transparent
+   * material's source-alpha factors is a pipeline Dawn refuses — "is reading
+   * alpha but it is missing from fragment output" — at the first transparent
+   * draw, which ends the session. The WebGL backend is the reduced path this
+   * file already maintains, with the depth conventions the fallback hook
+   * below gives it.
+   */
+  const webgl = capability.webgpu && !capability.core
+
   const renderer = new WebGPURenderer({
     canvas: surface,
     // Multisampling belongs to the sensor target, not the output triangle.
     antialias: false,
-    reversedDepthBuffer: true,
+    ...(webgl
+      ? {
+          forceWebGL: true,
+          reversedDepthBuffer: false,
+          logarithmicDepthBuffer: true,
+        }
+      : { reversedDepthBuffer: true }),
     trackTimestamp: false,
     powerPreference: 'high-performance',
     // The single switch. `outputType: HalfFloatType` sets *both* the canvas

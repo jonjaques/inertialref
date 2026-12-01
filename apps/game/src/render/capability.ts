@@ -38,7 +38,12 @@ export async function probeOutputCapability(): Promise<OutputCapability> {
       : window.matchMedia(EXTENDED_RANGE_QUERY).matches
 
   if (typeof navigator === 'undefined' || navigator.gpu === undefined) {
-    return { webgpu: false, dynamicRangeHigh, extendedCanvas: false }
+    return {
+      webgpu: false,
+      core: false,
+      dynamicRangeHigh,
+      extendedCanvas: false,
+    }
   }
 
   let device: GPUDevice | null = null
@@ -46,13 +51,26 @@ export async function probeOutputCapability(): Promise<OutputCapability> {
     const adapter = await navigator.gpu.requestAdapter({
       powerPreference: 'high-performance',
     })
-    // WebGPU present and unusable: a blocklisted driver, or a browser with no
-    // GPU process to give. three's own fallback will take the WebGL backend.
+    /*
+     * WebGPU present and no core adapter: a blocklisted driver, a browser
+     * with no GPU process to give, or a device whose only adapter is a
+     * compatibility one — OpenGL ES on a phone, Direct3D 11 on an old laptop.
+     * This request is at the default feature level, core, so the last of
+     * those answers null here and an adapter to three, which asks at
+     * `featureLevel: 'compatibility'`. `core: false` is what keeps the
+     * renderer off that adapter.
+     */
     if (adapter === null)
-      return { webgpu: true, dynamicRangeHigh, extendedCanvas: false }
+      return {
+        webgpu: true,
+        core: false,
+        dynamicRangeHigh,
+        extendedCanvas: false,
+      }
     device = await adapter.requestDevice()
     return {
       webgpu: true,
+      core: true,
       dynamicRangeHigh,
       extendedCanvas: probeExtendedCanvas(device),
     }
@@ -61,7 +79,14 @@ export async function probeOutputCapability(): Promise<OutputCapability> {
       'WebGPU device request failed; falling back to the WebGL backend',
       { cause: String(cause) },
     )
-    return { webgpu: true, dynamicRangeHigh, extendedCanvas: false }
+    // The adapter answered, or the request for one threw; either way three
+    // asks again for itself, and its own fallback takes a second refusal.
+    return {
+      webgpu: true,
+      core: true,
+      dynamicRangeHigh,
+      extendedCanvas: false,
+    }
   } finally {
     /*
      * The probe's device is the probe's, and it dies here.
