@@ -539,15 +539,28 @@ System, built by `apps/ingest` from published imagery. **Not covered by the
 Apache License.** Per-file provenance is in `data/textures/manifest.json` and the
 terms are in `data/textures/LICENSE.md`.
 
-Most are public domain — NASA and USGS imagery is not subject to copyright:
+Most are public domain — NASA and USGS imagery is not subject to copyright, and
+USGS states the same of the Phobos mosaic it publishes:
 
   NASA Earth Observatory — Blue Marble Next Generation, Black Marble, GEBCO_08
   NASA Scientific Visualization Studio — LRO LROC color, LRO LOLA topography
   NASA / JPL / USGS Astrogeology Science Center — Voyager and Galileo global
     mosaics of Io, Europa, Ganymede and Callisto
-  NASA / USGS Astrogeology Science Center — New Horizons global mosaics of Pluto
-    and Charon, Dawn Framing Camera mosaics of Ceres and Vesta, and the Mars
-    Express SRC mosaic of Phobos
+  New Horizons Team (NASA, Johns Hopkins University Applied Physics Laboratory,
+    Southwest Research Institute, Lunar and Planetary Institute) — the LORRI and
+    MVIC global mosaics of Pluto and Charon, published by USGS Astrogeology
+    Science Center: Schenk et al. (2018),
+    https://doi.org/10.1016/j.icarus.2018.06.008 and
+    https://doi.org/10.1016/j.icarus.2018.06.010
+  NASA/JPL-Caltech/UCLA/MPS/DLR/IDA — the Dawn Framing Camera global mosaics of
+    Ceres and Vesta, published by USGS Astrogeology Science Center: Preusker et
+    al. (2016), http://www.hou.usra.edu/meetings/lpsc2016/pdf/1954.pdf, and
+    Roatsch et al. (2012), https://doi.org/10.1016/j.pss.2012.08.021
+  Mars Express HRSC Instrument Team, German Aerospace Center (DLR), Institute of
+    Planetary Research — the Mars Express SRC global mosaic of Phobos, which
+    USGS Astrogeology Science Center publishes as public domain and asks to be
+    cited by its authors: Willner et al. (2008),
+    https://doi.org/10.1051/0004-6361:200809787
   NASA / Goddard / University of Arizona (OSIRIS-REx), via USGS Astrogeology —
     the OCAMS global color mosaic of Bennu at 25 cm per pixel
 
@@ -582,6 +595,45 @@ volume against the original, and the output digest, for every file.
     4179 Toutatis, 1620 Geographos, 6489 Golevka, 4769 Castalia and 1998 KY26
   NASA / OSIRIS-REx / University of Arizona — the SPC/OLA global model of
     101955 Bennu at 6.32 m per facet
+
+--------------------------------------------------------------------------------
+Ship and station models
+--------------------------------------------------------------------------------
+
+`data/models/` holds the glTF models the game draws: the flyable ships' hulls,
+the International Space Station and the Mars pad. **Not covered by the Apache
+License**, except the Mars pad (`mars-pad.glb`), which is original to
+InertialRef. The terms are in `data/models/LICENSE.md`, the ships' provenance
+is in `data/models/manifest.json`, and every credit is on the game's /credits
+page.
+
+The hulls require attribution and impose no share-alike:
+
+Star Trek Online | USS Enterprise D (`enterprise-d.glb`)
+  LoganRolphh, https://sketchfab.com/3d-models/star-trek-online-uss-enterprise-d-595123c3348646a4a7e6871ebf0e9fae
+  Licensed CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/
+  Used as published.
+
+MCRN Tachi [Expanse TV Show] (`rocinante.glb`)
+  Jakub.Vildomec, https://sketchfab.com/3d-models/mcrn-tachi-expanse-tv-show-76fc983ab08c449b9042491a00e621cf
+  Licensed CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/
+  Modified: authored PBR finishes, reduced normal relief and static mesh
+  batching.
+
+Star Trek, The Expanse, and the starship designs are the property of their
+respective rights holders (CBS Studios / Paramount; Alcon Entertainment and the
+authors of the novels). These are fan-made assets, used here non-commercially.
+
+The station is NASA's, and is used under its media guidelines:
+
+International Space Station (ISS) (D) (IGOAL) (`iss.glb`)
+  NASA/JSC/Integrated Graphics, Operations, and Analysis Laboratory, https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/International%20Space%20Station%20(ISS)%20(D)%20(IGOAL)
+  Distributed by NASA 3D Resources, whose assets are free to download and use
+  under the NASA Images and Media Usage Guidelines —
+  https://www.nasa.gov/nasa-brand-center/images-and-media/
+  Modified: rescaled, decimated, re-encoded and stripped of every agency
+  insignia, national flag, company logo and mission patch. NASA does not
+  endorse InertialRef.
 
 --------------------------------------------------------------------------------
 Solar System measurements

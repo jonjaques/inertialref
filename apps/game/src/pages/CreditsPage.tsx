@@ -2,6 +2,7 @@ import { licenseOf, SOUNDTRACK_CATEGORY_TITLES } from '@inertialref/protocol'
 import { CATEGORIES_PRESENT, SOUNDTRACK } from '../audio/catalog.ts'
 import { FOCUS_RING } from '../hud/focus.ts'
 import { SITE } from '../site.ts'
+import { ASSET_CREDITS, creditParts } from './assetCredits.ts'
 import {
   SOFTWARE_CREDITS,
   TECHNIQUE_CREDITS,
@@ -10,7 +11,11 @@ import {
 import { OverlayPage } from './OverlayPage.tsx'
 
 /*
- * Who made the music, and under what license.
+ * Who made the music, the models and the maps, and under what license.
+ *
+ * A model or a map is credited by the line its manifest carries, which
+ * `assetCredits.ts` reads and which holds its own license and source; the rest
+ * of this is about the music.
  *
  * **The credit is the licensor's own words.** Each entry is the line the
  * catalog carries, which `apps/ingest` builds from the credit the licensor
@@ -32,7 +37,10 @@ const LINK = `rounded text-sky-300 underline-offset-2 hover:text-sky-200 hover:u
 
 export function CreditsPage() {
   return (
-    <OverlayPage title="Credits" subtitle="Soundtrack, software and techniques">
+    <OverlayPage
+      title="Credits"
+      subtitle="Soundtrack, models, maps, software and techniques"
+    >
       <div className="flex flex-col gap-4">
         <p className="type-ui">
           <a href={THIRD_PARTY_LICENSES} className={LINK}>
@@ -111,6 +119,42 @@ export function CreditsPage() {
             guidelines. NASA does not endorse this project.
           </p>
         )}
+
+        {ASSET_CREDITS.map(({ id, title, note, lines }) => (
+          <section
+            key={id}
+            aria-labelledby={id}
+            className="flex flex-col gap-2"
+          >
+            <h2 id={id} className="type-label text-sky-400/80">
+              {title}
+            </h2>
+            <p className="type-ui text-pretty text-slate-400">{note}</p>
+            <ul className="flex flex-col gap-2.5">
+              {lines.map((line) => (
+                <li key={line} className="border-l border-slate-800 pl-3">
+                  <p className="text-pretty break-words text-slate-300">
+                    {creditParts(line).map(({ text, href }) =>
+                      href === null ? (
+                        text
+                      ) : (
+                        <a
+                          key={href}
+                          href={href}
+                          target="_blank"
+                          rel="noreferrer"
+                          className={LINK}
+                        >
+                          {text}
+                        </a>
+                      ),
+                    )}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
 
         {[
           { id: 'software', title: 'Software', credits: SOFTWARE_CREDITS },

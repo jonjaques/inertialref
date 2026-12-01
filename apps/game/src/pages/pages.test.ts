@@ -1,10 +1,13 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { type Location, MemoryRouter } from 'react-router'
+import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { licenseOf } from '@inertialref/protocol'
 import { shellPaths } from '../../astro/siteRoutes.ts'
+import shapes from '../../../../data/shapes/manifest.json'
+import textures from '../../../../data/textures/manifest.json'
 import { SOUNDTRACK } from '../audio/catalog.ts'
 import {
   ABOUT,
@@ -26,7 +29,9 @@ import {
   SIGN_UP,
 } from './paths.ts'
 import { KeymapProvider } from '../input/KeymapProvider.tsx'
+import { SHIP_SPECS } from '../render/ships.ts'
 import { AccountPage } from './AccountPage.tsx'
+import { ASSET_CREDITS, creditParts } from './assetCredits.ts'
 import { OverlayRoutes } from './OverlayRoutes.tsx'
 import { SOFTWARE_CREDITS, TECHNIQUE_CREDITS } from './creditsData.ts'
 
@@ -38,6 +43,52 @@ const escaped = (text: string): string =>
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#x27;')
+
+const CC_BY_4 = 'https://creativecommons.org/licenses/by/4.0/'
+
+/**
+ * The models no ship record describes, by the author their credit names.
+ * `null` is InertialRef's own work, which owes nobody a line.
+ */
+const OTHER_MODELS: Readonly<Record<string, string | null>> = {
+  'iss.glb':
+    'NASA/JSC/Integrated Graphics, Operations, and Analysis Laboratory',
+  'mars-pad.glb': null,
+}
+
+/**
+ * The maps USGS asks to be cited by their authors: the primary authors its
+ * page for the product names, and the reference the page gives.
+ */
+const CITED_MAPS: Readonly<Record<string, readonly [string, string]>> = {
+  phobos: [
+    'Mars Express HRSC Instrument Team',
+    'https://doi.org/10.1051/0004-6361:200809787',
+  ],
+  pluto: ['New Horizons Team', 'https://doi.org/10.1016/j.icarus.2018.06.008'],
+  charon: ['New Horizons Team', 'https://doi.org/10.1016/j.icarus.2018.06.010'],
+  ceres: [
+    'NASA/JPL-Caltech/UCLA/MPS/DLR/IDA',
+    'http://www.hou.usra.edu/meetings/lpsc2016/pdf/1954.pdf',
+  ],
+  vesta: [
+    'NASA/JPL-Caltech/UCLA/MPS/DLR/IDA',
+    'https://doi.org/10.1016/j.pss.2012.08.021',
+  ],
+}
+
+/**
+ * Whether a credit line names the body a map record is of. A record's key is
+ * the body's lowercase name, but for the Moon's, and the rings' is Saturn's.
+ */
+const names = (line: string, body: string): boolean => {
+  const key = body.split('-')[0] ?? body
+  const name = key === 'luna' ? 'Moon' : key[0]?.toUpperCase() + key.slice(1)
+  return new RegExp(`\\b${name}\\b`).test(line)
+}
+
+const linesOf = (id: string): readonly string[] =>
+  ASSET_CREDITS.find((section) => section.id === id)?.lines ?? []
 
 /*
  * The routed dialogs, in Node, with no DOM — the same bargain `hud/hud.test.ts`
@@ -238,6 +289,164 @@ describe('the routed dialogs', () => {
         `${credit.name}\n  ${credit.authors}, ${credit.url}`,
       )
     }
+  })
+
+  /*
+   * A model or a map is credited as a track is: the manifest's line printed
+   * whole, with every address in it a link. The line is the credit, so a page
+   * that printed part of one would be paraphrasing a licensor.
+   */
+  it('prints every model and map credit its manifests carry', () => {
+    const credits = at(CREDITS)
+    for (const { id, title, lines } of ASSET_CREDITS) {
+      expect(credits, id).toContain(`id="${id}"`)
+      expect(credits, id).toContain(`>${title}</h2>`)
+      expect(lines.length, id).toBeGreaterThan(0)
+      for (const line of lines)
+        for (const { text, href } of creditParts(line))
+          expect(
+            credits.includes(
+              href === null ? escaped(text) : `href="${escaped(href)}"`,
+            ),
+            `${id}: ${text}`,
+          ).toBe(true)
+    }
+  })
+
+  /*
+   * What CC BY 4.0 asks of a credit is the author, the source, the license and
+   * what was changed, and each is held here against the record the manifest
+   * keeps of the file — so a hull or a map that arrives without a line, or a
+   * line that drops one of the four, fails before it ships.
+   */
+  it('owes no model its credit', () => {
+    const lines = linesOf('models')
+    const notice = readFileSync(
+      new URL('../../../../NOTICE', import.meta.url),
+      'utf8',
+    )
+    const models = readdirSync(
+      new URL('../../../../data/models/', import.meta.url),
+    ).filter((file) => file.endsWith('.glb'))
+    expect(models.length).toBeGreaterThanOrEqual(SHIP_SPECS.length)
+    for (const file of models) {
+      const ship = SHIP_SPECS.find((spec) => spec.file === file)
+      const author = ship === undefined ? OTHER_MODELS[file] : ship.author
+      expect(
+        author,
+        `${file} has no credit and is not recorded as InertialRef’s own`,
+      ).not.toBeUndefined()
+      if (author === null || author === undefined) continue
+      const line = lines.find((candidate) => candidate.includes(author))
+      expect(line, file).toBeDefined()
+      expect(line, file).toMatch(/Used as published|Modified:/)
+      expect(notice.includes(`\n  ${author}, `), file).toBe(true)
+      if (ship === undefined) continue
+      expect(line, file).toContain(ship.source)
+      expect(
+        notice.includes(`\n  ${ship.author}, ${ship.source}\n`),
+        file,
+      ).toBe(true)
+      if (ship.license === 'cc-by-4.0') expect(line, file).toContain(CC_BY_4)
+    }
+  })
+
+  // The page's map and shape lines are written out beside it, because the
+  // shell cannot carry a manifest; what keeps them the manifests' is this.
+  it('credits the maps and the shapes in their manifests’ own lines', () => {
+    expect(linesOf('surface-maps')).toEqual(textures.attribution)
+    expect(linesOf('shape-models')).toEqual(shapes.attribution)
+  })
+
+  it('owes no CC BY map its credit', () => {
+    const lines = linesOf('surface-maps')
+    const owed = textures.textures.filter((map) => map.license === 'cc-by-4.0')
+    expect(owed.length).toBeGreaterThan(0)
+    for (const map of owed) {
+      // The line names the bodies its maps are of, and the licensor once; the
+      // record names the licensor and then how to reach them.
+      const licensor = map.credit.slice(0, map.credit.indexOf(' ('))
+      const body = map.body.split('-')[0]!
+      const line = lines.find(
+        (candidate) =>
+          candidate.includes(licensor) &&
+          candidate.toLowerCase().includes(body),
+      )
+      expect(line, map.file).toBeDefined()
+      expect(line, map.file).toContain(new URL(map.source).hostname)
+      expect(line, map.file).toContain(CC_BY_4)
+      expect(line, map.file).toContain('Modified:')
+    }
+  })
+
+  /*
+   * A public-domain map can still ask for a citation. USGS publishes these
+   * five with the use constraint "Please cite authors", so each record and
+   * each line names the authors as the product's page does, the reference the
+   * page gives, and USGS as the publisher.
+   */
+  it('cites the authors of every map whose publisher asks for it', () => {
+    const lines = linesOf('surface-maps')
+    for (const [body, [authors, reference]] of Object.entries(CITED_MAPS)) {
+      const record = textures.textures.find((map) => map.body === body)
+      const line = lines.find((candidate) => names(candidate, body))
+      expect(record?.license, body).toBe('public-domain')
+      for (const credit of [record?.credit, line]) {
+        expect(credit, body).toContain(authors)
+        expect(credit, body).toContain(reference)
+        expect(credit, body).toContain('USGS Astrogeology Science Center')
+      }
+    }
+  })
+
+  it('names every body it has a map of', () => {
+    const lines = linesOf('surface-maps')
+    const bodies = new Set(textures.textures.map((map) => map.body))
+    expect(bodies.size).toBeGreaterThan(0)
+    for (const body of bodies)
+      expect(
+        lines.some((line) => names(line, body)),
+        body,
+      ).toBe(true)
+  })
+
+  it('links an address in a credit without rewriting the credit', () => {
+    fc.assert(
+      fc.property(
+        fc.array(
+          fc.oneof(
+            fc.string(),
+            fc.webUrl(),
+            fc.constantFrom(' ', '(', ')', '.', ', ', ' — '),
+          ),
+        ),
+        (runs) => {
+          const line = runs.join('')
+          const parts = creditParts(line)
+          expect(parts.map((part) => part.text).join('')).toBe(line)
+          for (const { text, href } of parts) {
+            if (href === null) continue
+            expect(href).toBe(text)
+            expect(href).toMatch(/^https?:\/\/\S*$/)
+            expect(href).not.toMatch(/[.,;:]$/)
+          }
+        },
+      ),
+    )
+    // A bracket belongs to the address that opened it, and to the sentence
+    // otherwise.
+    const station =
+      'https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/International%20Space%20Station%20(ISS)%20(D)%20(IGOAL)'
+    expect(creditParts(`From ${station}. Used.`)).toEqual([
+      { text: 'From ', href: null },
+      { text: station, href: station },
+      { text: '. Used.', href: null },
+    ])
+    expect(creditParts(`CC BY 4.0 (${CC_BY_4}).`)).toEqual([
+      { text: 'CC BY 4.0 (', href: null },
+      { text: CC_BY_4, href: CC_BY_4 },
+      { text: ').', href: null },
+    ])
   })
 
   it('draws the account pages as pages of the menu, never as dialogs', () => {

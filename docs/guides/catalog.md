@@ -114,7 +114,7 @@ the first.
 | `packages/universe/src/solar/`                                                    | the Solar System's 129 bodies, transcribed into source                            | JPL measurements — facts, not a dataset       |
 | [JPL Solar System Dynamics](https://ssd.jpl.nasa.gov/)                            | the reference that transcription is checked against, and every small body's orbit | NASA/JPL-Caltech, public domain               |
 | [PDS Small Bodies Node](https://sbn.psi.edu/pds/)                                 | 25 measured shape models                                                          | United States Government works, public domain |
-| [USGS Astrogeology](https://astrogeology.usgs.gov/)                               | surface mosaics for Pluto, Charon, Ceres, Vesta, Phobos and Bennu                 | NASA / USGS, public domain                    |
+| [USGS Astrogeology](https://astrogeology.usgs.gov/)                               | surface mosaics for Pluto, Charon, Ceres, Vesta, Phobos and Bennu                 | public domain; each credits its authors       |
 
 **Gaia is deliberately absent.** Its data are CC BY-NC 3.0 IGO, and a
 non-commercial clause on the data the game cannot run without would attach that

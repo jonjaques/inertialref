@@ -62,7 +62,7 @@ interface Entry {
 const entries = manifest.shapes as readonly Entry[]
 const byKey = new Map(entries.map((entry) => [entry.key, entry]))
 
-/** Every citation the shipped models carry. Rendered by the About page. */
+/** Every citation the shipped models carry. */
 export const SHAPE_ATTRIBUTION = manifest.attribution as readonly string[]
 
 /** How many models the manifest ships, for the boot census. */
