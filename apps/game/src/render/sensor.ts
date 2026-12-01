@@ -574,6 +574,9 @@ export function createSensor(
           state?.pictureDebug ?? 'none',
         )
         if (upscale !== null) radiance.value = upscale.outputTexture.value
+        // After the jitter, which the clouds' march will see, and before
+        // the scene pass that reads their shadow.
+        clouds?.beforeScene?.()
         post.render()
         if (state !== undefined) {
           const pre = exposure.reading!.pre

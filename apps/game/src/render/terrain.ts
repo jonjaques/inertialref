@@ -4,6 +4,7 @@ import {
   createAirUniforms,
   sunThrough,
 } from './air.ts'
+import { cloudSunlight } from './cloudsSunlight.ts'
 import { sensorRadiance, skyOverhead, visibilityAmbient } from './radiance.ts'
 import { ATMOSPHERE_GAIN } from '@inertialref/rendering'
 import { skylightLeft } from './twilight.ts'
@@ -55,6 +56,7 @@ import {
   vec3,
   vec4,
   vertexIndex,
+  positionWorld,
 } from 'three/tsl'
 import type { DepositSlopeTable, LinearRgb } from '@inertialref/universe'
 import {
@@ -1335,7 +1337,10 @@ export function createTerrainMaterial(): TerrainMaterial {
     // The star's light as it is above the air, which the skylight and the
     // in-scatter are made of; the beam alone crosses the column.
     const dayColor = sunColor.mul(sunIntensity)
-    const sunlight = dayColor.mul(sunThrough(air, pointUnits, sun))
+    // Less what the clouds stand in front of the sun: the sphere's term.
+    const sunlight = dayColor
+      .mul(sunThrough(air, pointUnits, sun))
+      .mul(cloudSunlight(positionWorld))
 
     /*
      * Skylight, which on a body with air is most of what lights a shadow — and

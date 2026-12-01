@@ -270,6 +270,10 @@ export const WINGS = [
             'docs/adr/0077-the-port-draws-a-cloud-through-the-served-bodys-own-air.md',
             'The clouds in our air',
           ],
+          [
+            'docs/adr/0078-a-clouds-shadow-is-one-term-in-the-ground-the-sea-and-the-sphere.md',
+            'A cloud’s shadow',
+          ],
         ],
       },
     ],

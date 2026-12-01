@@ -27,6 +27,9 @@ const handle = {
   state: () => ({ preset: 'high' }),
   preset: vi.fn(),
 } as unknown as CloudsHandle
+const install = vi.fn()
+
+type Adapter = Awaited<ReturnType<CloudsLoaders['port']>>
 
 function deferred<T>(): {
   promise: Promise<T>
@@ -48,16 +51,11 @@ function page(options: { webgpu?: boolean } = {}) {
     cloudTunables: null,
     cloudSkyTable: false,
   }
-  const loads: ReturnType<
-    typeof deferred<{ factory: CloudChainFactory; handle: CloudsHandle }>
-  >[] = []
+  const loads: ReturnType<typeof deferred<Adapter>>[] = []
   const loaders: CloudsLoaders = {
     native: () => Promise.resolve(native),
     port: vi.fn(() => {
-      const load = deferred<{
-        factory: CloudChainFactory
-        handle: CloudsHandle
-      }>()
+      const load = deferred<Adapter>()
       loads.push(load)
       return load.promise
     }),
@@ -77,7 +75,7 @@ describe('the canvas’s clouds', () => {
     const built = canvas.withClouds(renderer(WEBGPU), SETTING_CLOUDS)({})
     await Promise.resolve()
     expect(target.cloudSystemFactory).toBeNull()
-    loads[0]!.resolve({ factory: system, handle })
+    loads[0]!.resolve({ factory: system, handle, install })
     expect(await built).toBe(WEBGPU)
     expect(target).toEqual({
       cloudSystemFactory: system,
@@ -86,13 +84,26 @@ describe('the canvas’s clouds', () => {
     })
   })
 
+  it('puts the shadow on the renderer before the clouds are published', async () => {
+    const { target, loads, canvas } = page()
+    install.mockClear()
+    const built = canvas.withClouds(renderer(WEBGPU), SETTING_CLOUDS)({})
+    install.mockImplementationOnce(() => {
+      expect(target.cloudSystemFactory).toBeNull()
+    })
+    loads[0]!.resolve({ factory: system, handle, install })
+    await built
+    expect(install).toHaveBeenCalledExactlyOnceWith(WEBGPU)
+    expect(target.cloudSystemFactory).toBe(system)
+  })
+
   it('applies the latest setting when the cloud assets finish loading', async () => {
     const { loads, loaders, canvas } = page()
     canvas.setQuality('low')
     const built = canvas.withClouds(renderer(WEBGPU), SETTING_CLOUDS)({})
     expect(loaders.port).toHaveBeenCalledWith('low')
     canvas.setQuality('medium')
-    loads[0]!.resolve({ factory: system, handle })
+    loads[0]!.resolve({ factory: system, handle, install })
     await built
     expect(handle.preset).toHaveBeenLastCalledWith('medium')
   })
@@ -104,13 +115,13 @@ describe('the canvas’s clouds', () => {
       const settings = createCloudsSettings('high')
       const build = canvas.withClouds(renderer(WEBGPU), SETTING_CLOUDS)
       const first = build({})
-      loads[0]!.resolve({ factory: system, handle: settings })
+      loads[0]!.resolve({ factory: system, handle: settings, install })
       await first
       settings.set({ qualityPreset: 'low', coverage: 0.27 })
       if (action === 'reselect') canvas.setQuality('high')
       else {
         const second = build({})
-        loads[1]!.resolve({ factory: system, handle: settings })
+        loads[1]!.resolve({ factory: system, handle: settings, install })
         await second
       }
       expect(settings.state()).toMatchObject({
@@ -126,7 +137,7 @@ describe('the canvas’s clouds', () => {
     const on = canvas.withClouds(renderer(WEBGPU), SETTING_CLOUDS)({})
     const off = canvas.withoutClouds(renderer(WEBGPU))({})
     await off
-    loads[0]!.resolve({ factory: system, handle })
+    loads[0]!.resolve({ factory: system, handle, install })
     await on
     expect(target).toEqual({
       cloudSystemFactory: null,
@@ -135,7 +146,7 @@ describe('the canvas’s clouds', () => {
     })
     // And on again: the newest build is the one that publishes.
     const again = canvas.withClouds(renderer(WEBGPU), SETTING_CLOUDS)({})
-    loads[1]!.resolve({ factory: system, handle })
+    loads[1]!.resolve({ factory: system, handle, install })
     await again
     expect(target.cloudSystemFactory).toBe(system)
   })
@@ -176,7 +187,7 @@ describe('the canvas’s clouds', () => {
   it('leaves a linked port unavailable on WebGL and builds the diagnostic march on WebGPU', async () => {
     const { target, loads, canvas } = page()
     const linked = canvas.withClouds(renderer(WEBGL), cloudRendererOf('1')!)({})
-    loads[0]!.resolve({ factory: system, handle })
+    loads[0]!.resolve({ factory: system, handle, install })
     await linked
     expect(target.cloudSystemFactory).toBeNull()
     await canvas.withClouds(renderer(WEBGPU), cloudRendererOf('march')!)({})
@@ -206,14 +217,14 @@ describe('the canvas’s clouds', () => {
     await canvas.withoutClouds(watching(webgpu()))({})
     expect(seen.at(-1)).toEqual({ clouds: false, sky: false })
     // A superseded build's late load does not turn it back on.
-    loads[0]!.resolve({ factory: system, handle })
+    loads[0]!.resolve({ factory: system, handle, install })
     await on
     expect(buildsClouds()).toBe(false)
     await canvas.withClouds(watching(webgpu()), cloudRendererOf('march')!)({})
     expect(seen.at(-1)).toEqual({ clouds: true, sky: true })
     const port = canvas.withClouds(watching(webgpu()), SETTING_CLOUDS)({})
     expect(seen.at(-1)).toEqual({ clouds: true, sky: false })
-    loads[1]!.resolve({ factory: system, handle })
+    loads[1]!.resolve({ factory: system, handle, install })
     await port
   })
 

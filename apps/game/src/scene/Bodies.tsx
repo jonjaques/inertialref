@@ -522,6 +522,7 @@ export function Bodies({
         // The air in front of the disk: the same tables the shell marches,
         // in the same sea-level unit and the same stretched space.
         setNumber(planet.seaLevel, body.trueRadius * body.placement.compression)
+        setNumber(planet.compression, body.placement.compression)
         setNumber(planet.flattening, uniforms.atmosphere?.flattening ?? 1)
         if (scattering === null) planet.air.clear()
         else {

@@ -69,9 +69,11 @@ marked as one.
 - **The port's air is the served body's.** takram's atmosphere is built from
   the recipe the ground's tables hold, and an air is a rig of its own.
   [ADR-0077](../../docs/adr/0077-the-port-draws-a-cloud-through-the-served-bodys-own-air.md)
+- **A cloud shadows the ground, the sea and the sphere** through one term in
+  their direct beam, out to 200 km from the eye.
+  [ADR-0078](../../docs/adr/0078-a-clouds-shadow-is-one-term-in-the-ground-the-sea-and-the-sphere.md)
 - **What the port does not do here.** It draws almost nothing from 400 km. Its
-  weather is a stock 512² map tiled round the globe. No cloud shadows our
-  ground or sea. A cloud writes no motion
+  weather is a stock 512² map tiled round the globe. A cloud writes no motion
   vector and no transmittance for a transparent object in front of it. It has
   no compile-ahead. §5 takes each in turn.
 
@@ -167,26 +169,9 @@ they have one home again.
 
 ### 5.1 One shadow
 
-**The defect.** No cloud shadows the ground, the sea, the sphere, the hull or
-the flare. Shadows are what the ground most lacks.
-
-**The route is the adapter.** `cloudShadowAt(worldPosition)` answers the sun's
-transmittance through the port's cascades at any point of its world. Our
-terrain, water and sphere materials take a `cloudSunlight` term, each through
-the same node, so rule 59 holds: a term on the ground is a term on the sphere.
-The point handed in goes through the frame matrix `cloudsFrame.ts` already
-builds.
-
-**What has to be true first.** The cascades are fitted to the camera's far
-plane, and ours is 10¹⁰ m. As shipped a texel spans thousands of kilometers.
-`shadow.maxFar` 200,000 gives real self-shadowing and takes `high` from 19.82
-to 9.10 ms, so the range is ours to set per stance: it follows the eye's
-height, and from orbit `experimental.distantCloudShadows` is the candidate.
-
-**Size, estimated:** 300 lines of ours and no fork. **Done when** one shadow
-crosses the descent gate with no step, on a cast, and the ground under a
-cumulus reads darker than the ground beside it by the transmittance the port
-reports, within 5%, in a GPU test.
+ADR-0078's. What is left is orbit's: nothing casts past 200 km from the eye,
+and `experimental.distantCloudShadows` is the candidate there (§5.4). The
+hull and the flare take no shadow yet.
 
 ### 5.2 Our weather in its map
 
@@ -308,7 +293,6 @@ request targeting `main`. Dependent phases can stack while a predecessor is in r
 | Phase | Lands                                                                                                                                                  | Done when                                                                                                                    |
 | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
 | F     | **Our air** in front of a cloud, if the panel asks (§5.3)                                                                                              | §5.3                                                                                                                         |
-| D     | **One shadow** (§5.1)                                                                                                                                  | §5.1                                                                                                                         |
 | E     | **Our weather** (§5.2)                                                                                                                                 | §5.2                                                                                                                         |
 | G     | **Orbit** (§5.4), and the descent                                                                                                                      | A cast from 400 km to standing with no frame that steps                                                                      |
 | H     | **Motion and the front** (§5.6), **boot** (§5.7)                                                                                                       | §5.6, §5.7                                                                                                                   |

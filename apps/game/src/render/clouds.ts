@@ -55,6 +55,7 @@ import type {
   CloudSystemDeps,
 } from './cloudSystem.ts'
 import { cloudsMaterial } from './cloudsMaterial.ts'
+import { type CloudsShadow, createCloudsShadow } from './cloudsShadow.ts'
 import { cloudsTargetBytes } from './cloudsTargets.ts'
 import { sceneFarDepth } from './sceneDepth.ts'
 import { createCloudsAtmosphere } from './cloudsAtmosphere.ts'
@@ -103,10 +104,12 @@ import { warmCompile, warmRenderer } from './warmup.ts'
  *   ADR-0077). Its parameters are constants of every program over them, so
  *   an air is a rig, and a body of another air swaps it.
  *
+ * - **The shadow.** The chain on screen copies its rig's shadow into what the
+ *   ground, the sea and the sphere read (`cloudsShadow.ts`, ADR-0078).
+ *
  * What it does not do is each a fork point and is listed where the spike
- * reports: the weather is the port's tiled map, no cloud casts a shadow on
- * our ground, a cloud carries no motion vector, and nothing reads the cloud
- * in front of a transparent object.
+ * reports: the weather is the port's tiled map, a cloud carries no motion
+ * vector, and nothing reads the cloud in front of a transparent object.
  */
 
 const log = getLogger('game.clouds.adapter')
@@ -129,6 +132,8 @@ interface CloudsAssets {
   readonly wet: (body: Body) => boolean
   /** `cloudsAirParameters` at the aerosol's asymmetry: a body's recipe in takram's terms. */
   readonly air: CloudsAir
+  /** The shadow the page's materials read, which the chain on screen fills. */
+  readonly shadow: CloudsShadow
 }
 
 /** One string per distinct air: two bodies that share it share a rig. */
@@ -271,6 +276,8 @@ interface Rig {
   lit: boolean
   /** How often the port's pass has run. */
   marches: number
+  /** How often it has rendered a shadow atlas: once a drawn frame, when the prepared one is reused. */
+  shadows: number
   dispose(): void
 }
 
@@ -321,6 +328,16 @@ function build(
       rig.marches += 1
       return march(frame)
     }
+    // A private of the port's, reached for with care: an instrument only.
+    const atlas = pass as unknown as {
+      renderShadowPass?: (...args: unknown[]) => unknown
+    }
+    const renderShadow = atlas.renderShadowPass?.bind(pass)
+    if (renderShadow !== undefined)
+      atlas.renderShadowPass = (...args) => {
+        rig.shadows += 1
+        return renderShadow(...args)
+      }
     // The port's own composite over nothing is its layer, premultiplied.
     const layer = pass.composite(vec4(0))
     /*
@@ -350,6 +367,7 @@ function build(
       tables: 0,
       lit: false,
       marches: 0,
+      shadows: 0,
       dispose() {
         settings.detach(context)
         tablesOf.removeEventListener('update', tabled)
@@ -372,6 +390,7 @@ function build(
   let rig = createRig(null)
   // Those of the rigs this chain has dropped: what `last` reports.
   let marchesBefore = 0
+  let shadowsBefore = 0
   let rigs = 1
 
   // The port's nodes find their context and the air through the renderer.
@@ -421,6 +440,8 @@ function build(
    */
   const swapRig = (air: CloudsAirParameters | null): void => {
     marchesBefore += rig.marches
+    shadowsBefore += rig.shadows
+    assets.shadow.release(rig.pass)
     rig.dispose()
     rig = createRig(air)
     rigs += 1
@@ -529,6 +550,7 @@ function build(
       if (inputs === null || body === null || airPending) {
         served = null
         anchor = null
+        assets.shadow.release(rig.pass)
         settings.flush(rig.context)
         return
       }
@@ -620,6 +642,7 @@ function build(
         tables: rig.tables,
         frames,
         marches: marchesBefore + rig.marches,
+        shadows: shadowsBefore + rig.shadows,
         graphVersion: context.graphVersion,
       }
       if (!inspected) {
@@ -632,6 +655,25 @@ function build(
         })
         log.info('the port’s setup', { readiness, diagnostics })
       }
+    },
+    beforeScene() {
+      /*
+       * The shadow the ground, the sea and the sphere take: the port's atlas
+       * for this frame's camera, sun and time, which its own march then
+       * reuses. Here and not in `beginFrame`, because the upscaler's jitter
+       * moves the projection between the two, and the port, finding a
+       * projection other than the one it prepared for, builds the atlas
+       * again and the scene and the march read two of them. The camera's
+       * matrix is the one the render will hold, for the same reason. A rig
+       * whose tables are still baking composites nothing and casts nothing.
+       */
+      if (!drawing || !rig.lit) {
+        assets.shadow.release(rig.pass)
+        return
+      }
+      camera.updateMatrixWorld()
+      rig.pass.prepareShadow(renderer, camera)
+      assets.shadow.follow(rig.pass)
     },
     endFrame() {
       drawing = false
@@ -682,6 +724,7 @@ function build(
     dispose() {
       if (disposed) return
       disposed = true
+      assets.shadow.release(rig.pass)
       radianceMeter.dispose()
       scene.remove(mesh)
       removeProviders()
@@ -697,6 +740,12 @@ function build(
 export interface Clouds {
   readonly factory: CloudChainFactory
   readonly handle: CloudsHandle
+  /**
+   * Puts the clouds' shadow where `renderer`'s materials find it
+   * (`cloudsSunlight.ts`). Before the renderer builds its first program: one
+   * built before it holds no cloud for its life.
+   */
+  install(renderer: WebGPURenderer): void
 }
 
 /** The page's one load, or null before it is asked for and after it fails. */
@@ -741,12 +790,16 @@ async function load(
     turbulence: turbulenceUrl,
   })
   const settings = createCloudsSettings(preset)
-  const assets: CloudsAssets = { textures, wet, air }
+  const shadow = createCloudsShadow()
+  const assets: CloudsAssets = { textures, wet, air, shadow }
   return {
     factory: Object.assign(
       (deps: CloudSystemDeps) => build(deps, assets, settings),
       { createFront, appliesWeather: false },
     ),
     handle: settings,
+    install(renderer) {
+      installProviders(renderer, { getCloudSunlight: shadow.provider })
+    },
   }
 }
