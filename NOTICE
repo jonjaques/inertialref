@@ -546,8 +546,16 @@ USGS states the same of the Phobos mosaic it publishes:
   NASA Scientific Visualization Studio — LRO LROC color, LRO LOLA topography
   NASA / JPL / USGS Astrogeology Science Center — Voyager and Galileo global
     mosaics of Io, Europa, Ganymede and Callisto
-  NASA / USGS Astrogeology Science Center — New Horizons global mosaics of Pluto
-    and Charon, and Dawn Framing Camera mosaics of Ceres and Vesta
+  New Horizons Team (NASA, Johns Hopkins University Applied Physics Laboratory,
+    Southwest Research Institute, Lunar and Planetary Institute) — the LORRI and
+    MVIC global mosaics of Pluto and Charon, published by USGS Astrogeology
+    Science Center: Schenk et al. (2018),
+    https://doi.org/10.1016/j.icarus.2018.06.008 and
+    https://doi.org/10.1016/j.icarus.2018.06.010
+  NASA/JPL-Caltech/UCLA/MPS/DLR/IDA — the Dawn Framing Camera global mosaics of
+    Ceres and Vesta, published by USGS Astrogeology Science Center: Preusker et
+    al. (2016), http://www.hou.usra.edu/meetings/lpsc2016/pdf/1954.pdf, and
+    Roatsch et al. (2012), https://doi.org/10.1016/j.pss.2012.08.021
   Mars Express HRSC Instrument Team, German Aerospace Center (DLR), Institute of
     Planetary Research — the Mars Express SRC global mosaic of Phobos, which
     USGS Astrogeology Science Center publishes as public domain and asks to be

@@ -355,6 +355,8 @@ export async function buildTextures(
         '(LRO LROC color, LOLA topography). Public domain.',
       'Io, Europa, Ganymede and Callisto: NASA / JPL / USGS Astrogeology ' +
         'Science Center global mosaics, from Voyager and Galileo. Public domain.',
+      'Pluto and Charon: New Horizons Team (NASA, Johns Hopkins University Applied Physics Laboratory, Southwest Research Institute, Lunar and Planetary Institute) — the LORRI and MVIC global mosaics (Schenk et al. 2018, https://doi.org/10.1016/j.icarus.2018.06.008 and https://doi.org/10.1016/j.icarus.2018.06.010), published by USGS Astrogeology Science Center. Public domain.',
+      'Ceres and Vesta: NASA/JPL-Caltech/UCLA/MPS/DLR/IDA — the Dawn Framing Camera global mosaics (Preusker et al. 2016, http://www.hou.usra.edu/meetings/lpsc2016/pdf/1954.pdf; Roatsch et al. 2012, https://doi.org/10.1016/j.pss.2012.08.021), published by USGS Astrogeology Science Center. Public domain.',
       'Phobos: Mars Express HRSC Instrument Team, German Aerospace Center ' +
         '(DLR), Institute of Planetary Research — the Mars Express SRC global ' +
         'mosaic (Willner et al. 2008, ' +

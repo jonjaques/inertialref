@@ -56,6 +56,37 @@ const OTHER_MODELS: Readonly<Record<string, string | null>> = {
   'mars-pad.glb': null,
 }
 
+/**
+ * The maps USGS asks to be cited by their authors: the primary authors its
+ * page for the product names, and the reference the page gives.
+ */
+const CITED_MAPS: Readonly<Record<string, readonly [string, string]>> = {
+  phobos: [
+    'Mars Express HRSC Instrument Team',
+    'https://doi.org/10.1051/0004-6361:200809787',
+  ],
+  pluto: ['New Horizons Team', 'https://doi.org/10.1016/j.icarus.2018.06.008'],
+  charon: ['New Horizons Team', 'https://doi.org/10.1016/j.icarus.2018.06.010'],
+  ceres: [
+    'NASA/JPL-Caltech/UCLA/MPS/DLR/IDA',
+    'http://www.hou.usra.edu/meetings/lpsc2016/pdf/1954.pdf',
+  ],
+  vesta: [
+    'NASA/JPL-Caltech/UCLA/MPS/DLR/IDA',
+    'https://doi.org/10.1016/j.pss.2012.08.021',
+  ],
+}
+
+/**
+ * Whether a credit line names the body a map record is of. A record's key is
+ * the body's lowercase name, but for the Moon's, and the rings' is Saturn's.
+ */
+const names = (line: string, body: string): boolean => {
+  const key = body.split('-')[0] ?? body
+  const name = key === 'luna' ? 'Moon' : key[0]?.toUpperCase() + key.slice(1)
+  return new RegExp(`\\b${name}\\b`).test(line)
+}
+
 const linesOf = (id: string): readonly string[] =>
   ASSET_CREDITS.find((section) => section.id === id)?.lines ?? []
 
@@ -349,22 +380,34 @@ describe('the routed dialogs', () => {
   })
 
   /*
-   * A public-domain map can still ask for a citation. USGS publishes the
-   * Phobos mosaic as public domain with "Please cite authors", so its record
-   * and its line name the team that made it and the paper it cites.
+   * A public-domain map can still ask for a citation. USGS publishes these
+   * five with the use constraint "Please cite authors", so each record and
+   * each line names the authors as the product's page does, the reference the
+   * page gives, and USGS as the publisher.
    */
-  it('cites the authors of the Phobos map', () => {
-    const record = textures.textures.find((map) => map.body === 'phobos')
-    const line = linesOf('surface-maps').find((candidate) =>
-      candidate.includes('Phobos'),
-    )
-    expect(record?.license).toBe('public-domain')
-    for (const credit of [record?.credit, line]) {
-      expect(credit).toMatch(/HRSC Instrument Team|Willner/)
-      expect(credit).toContain('https://doi.org/10.1051/0004-6361:200809787')
-      expect(credit).toContain('USGS Astrogeology Science Center')
+  it('cites the authors of every map whose publisher asks for it', () => {
+    const lines = linesOf('surface-maps')
+    for (const [body, [authors, reference]] of Object.entries(CITED_MAPS)) {
+      const record = textures.textures.find((map) => map.body === body)
+      const line = lines.find((candidate) => names(candidate, body))
+      expect(record?.license, body).toBe('public-domain')
+      for (const credit of [record?.credit, line]) {
+        expect(credit, body).toContain(authors)
+        expect(credit, body).toContain(reference)
+        expect(credit, body).toContain('USGS Astrogeology Science Center')
+      }
     }
-    expect(line).toContain('Public domain')
+  })
+
+  it('names every body it has a map of', () => {
+    const lines = linesOf('surface-maps')
+    const bodies = new Set(textures.textures.map((map) => map.body))
+    expect(bodies.size).toBeGreaterThan(0)
+    for (const body of bodies)
+      expect(
+        lines.some((line) => names(line, body)),
+        body,
+      ).toBe(true)
   })
 
   it('links an address in a credit without rewriting the credit', () => {

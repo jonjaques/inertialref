@@ -85,9 +85,29 @@ export interface TextureSource {
 const NASA = 'NASA Earth Observatory / NASA Scientific Visualization Studio'
 const USGS = 'NASA / JPL / USGS Astrogeology Science Center'
 const SSS = 'Solar System Scope (solarsystemscope.com), CC BY 4.0'
-const USGS_ASC = 'NASA / USGS Astrogeology Science Center'
 const OREX_MAP =
   'NASA / Goddard / University of Arizona (OSIRIS-REx), via USGS Astrogeology'
+const PUBLISHED = 'published by USGS Astrogeology Science Center'
+/*
+ * USGS publishes the Pluto, Charon, Ceres and Vesta mosaics with no access
+ * constraint and the use constraint "Please cite authors", so each credit is
+ * the citation: the primary authors as the product's page names them, the
+ * reference the page gives for the mosaic, and the publisher. Their pages do
+ * not use the words public domain; the license reads it because New Horizons
+ * and Dawn are NASA's missions, as it does for the rest of NASA's imagery here.
+ * https://astrogeology.usgs.gov/search/map/pluto_new_horizons_lorri_mvic_global_mosaic_300m
+ * https://astrogeology.usgs.gov/search/map/charon_new_horizons_lorri_mvic_global_mosaic_300m
+ * https://astrogeology.usgs.gov/search/map/ceres_dawn_fc_global_mosaic_400m
+ * https://astrogeology.usgs.gov/search/map/vesta_dawn_fc_hamo_global_mosaic_60m
+ */
+const NEW_HORIZONS =
+  'New Horizons Team (NASA, Johns Hopkins University Applied Physics ' +
+  'Laboratory, Southwest Research Institute, Lunar and Planetary Institute)'
+const DAWN = 'NASA/JPL-Caltech/UCLA/MPS/DLR/IDA'
+const PLUTO_MAP = `${NEW_HORIZONS}; Schenk et al. (2018), https://doi.org/10.1016/j.icarus.2018.06.008; ${PUBLISHED}`
+const CHARON_MAP = `${NEW_HORIZONS}; Schenk et al. (2018), https://doi.org/10.1016/j.icarus.2018.06.010; ${PUBLISHED}`
+const CERES_MAP = `${DAWN}; Preusker et al. (2016), http://www.hou.usra.edu/meetings/lpsc2016/pdf/1954.pdf; ${PUBLISHED}`
+const VESTA_MAP = `${DAWN}; Roatsch et al. (2012), https://doi.org/10.1016/j.pss.2012.08.021; ${PUBLISHED}`
 /*
  * The Phobos mosaic is the Mars Express HRSC team's, made at DLR from 26 SRC
  * and 8 Viking images, and USGS publishes it. The license reads public domain
@@ -99,8 +119,7 @@ const OREX_MAP =
 const PHOBOS_MAP =
   'Mars Express HRSC Instrument Team, German Aerospace Center (DLR), ' +
   'Institute of Planetary Research; Willner et al. (2008), ' +
-  'https://doi.org/10.1051/0004-6361:200809787; published by USGS ' +
-  'Astrogeology Science Center'
+  `https://doi.org/10.1051/0004-6361:200809787; ${PUBLISHED}`
 
 const sss = (
   body: string,
@@ -279,7 +298,7 @@ export const TEXTURE_SOURCES: readonly TextureSource[] = [
     url: 'https://planetarymaps.usgs.gov/mosaic/Pluto_NewHorizons_Global_Mosaic_300m_Jul2017_8bit.tif',
     file: 'pluto_albedo.tif',
     license: 'public-domain',
-    credit: USGS_ASC,
+    credit: PLUTO_MAP,
     transform: 'image',
     width: 4_096,
   },
@@ -289,7 +308,7 @@ export const TEXTURE_SOURCES: readonly TextureSource[] = [
     url: 'https://planetarymaps.usgs.gov/mosaic/Charon_NewHorizons_Global_Mosaic_300m_Jul2017_8bit.tif',
     file: 'charon_albedo.tif',
     license: 'public-domain',
-    credit: USGS_ASC,
+    credit: CHARON_MAP,
     transform: 'image',
     width: 4_096,
   },
@@ -301,7 +320,7 @@ export const TEXTURE_SOURCES: readonly TextureSource[] = [
     url: 'https://planetarymaps.usgs.gov/mosaic/Ceres_Dawn_FC_DLR_global_20ppd_Oct2015.tif',
     file: 'ceres_albedo.tif',
     license: 'public-domain',
-    credit: USGS_ASC,
+    credit: CERES_MAP,
     transform: 'image',
     width: 4_096,
   },
@@ -311,7 +330,7 @@ export const TEXTURE_SOURCES: readonly TextureSource[] = [
     url: 'https://planetarymaps.usgs.gov/mosaic/Vesta_Dawn_FC_HAMO_Mosaic_Global_74ppd.tif',
     file: 'vesta_albedo.tif',
     license: 'public-domain',
-    credit: USGS_ASC,
+    credit: VESTA_MAP,
     transform: 'image',
     width: 4_096,
   },
