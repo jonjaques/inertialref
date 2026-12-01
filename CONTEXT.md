@@ -14181,6 +14181,53 @@ the rig holds 26 Hz, it went from 7.93 with 38 of 240 frames flashing to
   writes.** `reversedDepth` has a getter alone, so a camera that stands in
   for the scene's copies `_reversedDepth`.
 
+## A browser with only a compatibility adapter took WebGPU, and the scene pass does not build there (30 Nov 2026)
+
+PostHog's two live issues on 24 Nov 2026 were one session: a fatal
+`GPUValidationError`, "Color blending srcFactor (BlendFactor::SrcAlpha) or
+dstFactor (BlendFactor::OneMinusSrcAlpha) is reading alpha but it is missing
+from fragment output", and nine `DOMException`s, "Device lost during
+popErrorScope". Both strings are Chrome's, Dawn's and Blink's, so neither is
+the iPhone crash of issue #79, which stays unreproduced: no device was to
+hand, and CoreSimulator did not answer on the Air.
+
+- **three asks for its adapter at `featureLevel: 'compatibility'`, so its
+  WebGL fallback does not fire where only a compatibility adapter exists.**
+  It takes that device, sets `backend.compatibilityMode`, and gives every
+  attachment of a multiple-target pass the material's own blend. `meterMask`
+  is one channel, and a transparent material's source-alpha factors on it are
+  the refusal above, at `targets[2]`. Setting the flag by hand on the suite's
+  core Dawn device reproduces the message word for word, for normal and
+  additive blends, because the refusal is core validation of the descriptor
+  that branch writes (`sceneLayout.gpu.test.ts`).
+- **The probe's own adapter request is at the default level, core, and its
+  null is the signal.** `OutputCapability.core` carries it and `buildRenderer`
+  forces the WebGL backend. With the probe made to report no core adapter,
+  Chrome 158 in the rig boots to first light on WebGL with no notice.
+- **Rejected: four channels on every row for such a device.** It passes this
+  validation and leaves the whole WebGPU path on a configuration nothing here
+  draws with or tests. Dawn does hand out a compatibility device on Metal —
+  `requestAdapter({ featureLevel: 'compatibility' })` and a device with no
+  required features has no `core-features-and-limits` — so that path is
+  measurable from `pnpm test:gpu` the day it is wanted.
+- **A device three takes for compatibility is any device without the
+  `core-features-and-limits` feature name.** Chrome before 136 has core
+  devices without it, and those still take three's branch: the core adapter
+  answers the probe. Not corrected.
+- **Our own `device.destroy()` does not reject a pop.** A pop pending across
+  the destroy and one issued after it both resolve null, in Chrome 158 and on
+  Dawn in Node. The nine rejections were a loss the browser reported. three's
+  synchronous pipeline path chains `.then` on the pop with no rejection
+  handler, so each was an unhandled rejection the SDK captured outside the
+  page's cap; the watcher in `rendererErrors.ts` resolves a balanced pop's
+  rejection as a scope that caught nothing.
+- **The loss itself recorded nothing, and the cap is the likely reason.**
+  `FailureReporter` counted the cap at the send, so five failures reported
+  inside the 250 ms hold spent it and the loss that replaced the held report
+  was dropped. Inferred from the reporter's arithmetic and the absence of a
+  `gpu-device-lost` issue, not read from the session. The held report takes
+  its place under the cap when it is held.
+
 ## Known gaps
 
 - **The cloud guide still needs a human on headphones.** Spoken delivery across
