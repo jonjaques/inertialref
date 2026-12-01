@@ -66,9 +66,12 @@ marked as one.
   whole of it, 720 × 450 into 2880 × 1800. The native trace is 360 × 225 into
   720 × 450.
 
+- **The port's air is the served body's.** takram's atmosphere is built from
+  the recipe the ground's tables hold, and an air is a rig of its own.
+  [ADR-0077](../../docs/adr/0077-the-port-draws-a-cloud-through-the-served-bodys-own-air.md)
 - **What the port does not do here.** It draws almost nothing from 400 km. Its
-  weather is a stock 512² map tiled round the globe. Its light and its haze
-  are Earth's. No cloud shadows our ground or sea. A cloud writes no motion
+  weather is a stock 512² map tiled round the globe. No cloud shadows our
+  ground or sea. A cloud writes no motion
   vector and no transmittance for a transparent object in front of it. It has
   no compile-ahead. §5 takes each in turn.
 
@@ -207,31 +210,33 @@ clock moves the weather, and no square cell shows at G1 at device resolution.
 
 ### 5.3 Our air in its light
 
-**The defect.** The light on a cloud and the haze in front of it come from
-takram's atmosphere at Earth's parameters. Far clouds meet our horizon in
-another color, and a generated world's clouds are lit by Earth's sky.
+The first route, takram's atmosphere built from our recipe, is ADR-0077's.
+What is left is the haze in front of a cloud: the port draws it from
+takram's tables over our parameters, and the ground draws it from our own
+march through our own tables.
 
-**Three routes, cheapest first.**
+**The residual.** At G1 the band of cloud just over the horizon reads
+(190, 187, 205) against the ground's (197, 203, 224) under it, at
+1440 × 900 on the dev build: the same brightness to within 16 in a channel,
+and a neutral against the ground's blue. Before ADR-0077 the band read
+(165, 176, 214).
 
-1. **Parameters.** takram's atmosphere is Bruneton's, precomputed from a set
-   of parameters: scale heights, scattering and absorption coefficients, the
-   sun's irradiance. Our air has the same quantities per body (ADR-0056). The
-   adapter builds the port's atmosphere from the body's record and not from
-   Earth's defaults. The planet stays Earth-sized in the port's world, so
-   height-dependent terms follow our scale heights and the horizon's geometry
-   stays Earth's. No fork.
-2. **The composite.** The port's own aerial perspective on a cloud is turned
-   off, and our composite applies our air in front of the cloud, as ADR-0063's
-   identity does for the native march. This needs the cloud's depth from the
-   port's layer. A patch if the layer does not carry it.
-3. **Our tables in its march.** The port's sun and sky terms read our
+**Two routes are left, cheapest first.**
+
+1. **The composite.** The port's own aerial perspective on a cloud is turned
+   off, and our composite applies our air in front of the cloud, as
+   ADR-0063's identity does for the native march. The port has no switch for
+   its haze, so this is a patch of a few lines, and the cloud's depth is the
+   layer's second texture, a quarter of the buffer on each axis with no
+   history, under a color resolved through one: its edges are the work.
+2. **Our tables in its march.** The port's sun and sky terms read our
    transmittance and irradiance tables. This is the fork, and it is the last
    resort: it is the one gap that reaches into `lighting/sunSkyLight.ts`.
 
-**Size, estimated:** 250 lines for the first, 300 more for the second, and the
-third is not sized until the first two are judged. **Done when** the blind
-panel cannot pick the cloud's horizon color from the ground's at G1 and at
-G3, and a generated world with a red sky draws red-lit clouds.
+**Size, estimated:** 300 lines for the first, and the second is not sized
+until the first is judged. **Done when** the blind panel cannot pick the
+cloud's horizon color from the ground's at G1 and at G3. The panel has not
+sat on ADR-0077's plates; it decides whether either route is taken.
 
 ### 5.4 Orbit
 
@@ -302,7 +307,7 @@ request targeting `main`. Dependent phases can stack while a predecessor is in r
 
 | Phase | Lands                                                                                                                                                  | Done when                                                                                                                    |
 | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| F     | **Our air,** routes 1 and 2 (§5.3)                                                                                                                     | §5.3                                                                                                                         |
+| F     | **Our air** in front of a cloud, if the panel asks (§5.3)                                                                                              | §5.3                                                                                                                         |
 | D     | **One shadow** (§5.1)                                                                                                                                  | §5.1                                                                                                                         |
 | E     | **Our weather** (§5.2)                                                                                                                                 | §5.2                                                                                                                         |
 | G     | **Orbit** (§5.4), and the descent                                                                                                                      | A cast from 400 km to standing with no frame that steps                                                                      |
@@ -310,8 +315,9 @@ request targeting `main`. Dependent phases can stack while a predecessor is in r
 | J     | **The march retires.** The modules of §4 marked J are deleted with their tests, `?clouds=march` with them, and `CLOUD_MODULES` shrinks to what is left | Nothing imports a deleted module; the page's chunk count is re-stated; ADR-0064 is superseded by the record of this renderer |
 
 There is no phase I: beside a numbered phase the letter reads as a numeral.
-The six phase C plates are the reference for later phases. F comes first
-so the cloud and ground horizons can be judged together at G1 and G3.
+The six phase C plates are the reference for later phases. F's first route
+is ADR-0077, and the panel judges the cloud and ground horizons together at
+G1 and G3 before the rest of F is taken.
 J comes last because the far field and front handle have readers until G
 and H. [Default renderer and presets](../../docs/adr/0076-the-webgpu-cloud-renderer-is-takrams-port.md)
 
