@@ -14034,6 +14034,30 @@ so it has no shadow on either side.
 At G1, at 1920 × 1080 on the dev build, the term costs 0.70 ms, 14.46 to
 15.18 ms over the least of three `ir.gpu(135)` reads.
 
+## The port draws orbit by its stride, and `maxRayDistance` never bound it (28 Nov 2026)
+
+From 400 km the port drew a scatter of specks, and the plan's first
+experiment, `maxRayDistance` past the limb, changed no pixel: over the layers'
+top the march starts at its own entry into the shell. The weather reads at
+mip 0 there. The stride was the bind: the first step is
+`minStepSize + (perspectiveStepScale − 1)·d`, 4 km at 400 km, and an empty
+step takes up to `maxStepSize`. Over the layers' top the stride now eases to
+steps of 200 to 300 m.
+[ADR-0079](docs/adr/0079-from-orbit-the-ports-march-steps-by-the-layers-depth.md)
+
+On the M6 mini at G1, 1920 × 1080 on the dev build, 400 km up: 10.96 ms with
+`high`'s stride, 22.13 ms at 200 to 300 m steps, 34.64 ms at 100 to 150 m,
+the last two drawing one picture. The ground's frame stays 15.12 ms.
+
+The slow G6 descent at 1440 × 900 and DPR 2 held 28.7 Hz with the clouds on,
+and the capture refused it three times at 4.1 to 4.5% missed frames against
+its 3%. A fourth take, kept by hand with the capture's own arguments
+(`castArgs`), went to `castSteps.mjs` against the kept clouds-off control: no
+strobe, 32 steps the control lacks and 346 it shares. The 32 are one or two
+levels of a cell's mean, most where the path did not move between frames,
+from 296 km to 50 km. The first gate run on the commit failed in `test` while
+the production preview ran beside it; a forced rerun on the same tree passed.
+
 ## Known gaps
 
 - **The cloud guide still needs a human on headphones.** Spoken delivery across

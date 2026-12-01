@@ -59,6 +59,7 @@ import { type CloudsShadow, createCloudsShadow } from './cloudsShadow.ts'
 import { cloudsTargetBytes } from './cloudsTargets.ts'
 import { sceneFarDepth } from './sceneDepth.ts'
 import { createCloudsAtmosphere } from './cloudsAtmosphere.ts'
+import { type CloudsStrideFields, holdStride } from './cloudsStride.ts'
 import type { CloudsAirParameters } from './cloudsAir.ts'
 import { CloudRadianceMeter } from './cloudRadiance.ts'
 import { CloudsDepth } from './cloudsDepth.ts'
@@ -388,6 +389,8 @@ function build(
   }
 
   let rig = createRig(null)
+  /** The stride eased over the rig's context for a frame (`holdStride`). */
+  let stride = holdStride(rig.context.clouds as unknown as CloudsStrideFields)
   // Those of the rigs this chain has dropped: what `last` reports.
   let marchesBefore = 0
   let shadowsBefore = 0
@@ -444,6 +447,7 @@ function build(
     assets.shadow.release(rig.pass)
     rig.dispose()
     rig = createRig(air)
+    stride = holdStride(rig.context.clouds as unknown as CloudsStrideFields)
     rigs += 1
     mesh.material = rig.material
     alone.material = rig.material
@@ -589,6 +593,11 @@ function build(
       atmosphere.sunDirectionECEF.value.copy(context.sunDirection)
       context.time = inputs.renderTime % 86_400
       context.frame = inputs.levers.jitterFrame ?? frames
+      // The march's stride by the eye's height over the layers' top.
+      let top = 0
+      for (const layer of context.cloudLayers)
+        if (layer.height > 0) top = Math.max(top, layer.altitude + layer.height)
+      const eased = stride.ease(placed.altitude - top)
       /*
        * The tables bake in idle slices while the march runs over them, and a
        * march over half-baked tables writes a cloud's opacity with no light
@@ -641,6 +650,8 @@ function build(
         rigs,
         tables: rig.tables,
         frames,
+        layersTop: top,
+        stride: eased,
         marches: marchesBefore + rig.marches,
         shadows: shadowsBefore + rig.shadows,
         graphVersion: context.graphVersion,
@@ -676,6 +687,9 @@ function build(
       assets.shadow.follow(rig.pass)
     },
     endFrame() {
+      // The configured stride back in the context, where the settings and
+      // the tuning panel read it between frames.
+      stride.restore()
       drawing = false
       mesh.visible = false
       inner.form = null

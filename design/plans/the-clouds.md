@@ -72,8 +72,10 @@ marked as one.
 - **A cloud shadows the ground, the sea and the sphere** through one term in
   their direct beam, out to 200 km from the eye.
   [ADR-0078](../../docs/adr/0078-a-clouds-shadow-is-one-term-in-the-ground-the-sea-and-the-sphere.md)
-- **What the port does not do here.** It draws almost nothing from 400 km. Its
-  weather is a stock 512² map tiled round the globe. A cloud writes no motion
+- **The port draws orbit.** Over the layers' top its march steps by the layers'
+  depth. [ADR-0079](../../docs/adr/0079-from-orbit-the-ports-march-steps-by-the-layers-depth.md)
+- **What the port does not do here.** Its weather is a stock 512² map tiled
+  round the globe. A cloud writes no motion
   vector and no transmittance for a transparent object in front of it. It has
   no compile-ahead. §5 takes each in turn.
 
@@ -146,20 +148,20 @@ phase that turns one on takes its picture and its cost.
 A native module goes when nothing reads it, and not before. The gate on each
 row is the phase of §6 that removes its last reader.
 
-| Ours                                                                                                                                                                            | Verdict                                                                                                  | Goes with   |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ----------- |
-| The weather as a function of time: `weatherField`, `weatherGenus`, `weatherClimate`, `weatherScenario`                                                                          | **Stays.** It is the plan's own subject, and the port has no climate                                     | —           |
-| The maps and the field read: `cloudMaps`, `cloudField`                                                                                                                          | **Stays, with a new reader.** They feed the port's weather map (§5.2)                                    | —           |
-| The frame's contract: `cloudSystem` (its interfaces), `cloudLevers`, `cloudLayers`, `cloudOverPass`                                                                             | **Stays.** The port's system is built on them, and rule 69 is theirs                                     | —           |
-| The cornerstones, the capture, the instruments, the panel's tools (phase 1's K, U, I and J)                                                                                     | **Stay.** They judge a picture, whoever drew it                                                          | —           |
-| The scene unit and the `motion` row (ADR-0065, phase 1's V)                                                                                                                     | **Stay**                                                                                                 | —           |
-| The far field: `cloudFarAtlas` and the far march                                                                                                                                | **Stays until orbit is settled** (§5.4). The port draws nothing from 400 km as shipped                   | G, or never |
-| The front handle and its knots: `cloudFront`, `cloudKnots`                                                                                                                      | **The interface stays; the knots go** unless the port grows a transmittance by depth (§5.6)              | H           |
-| The march: `cloudMarch`, `cloudTrace`, `cloudDensity`, `cloudProfile`, `cloudNoise`, `cloudJitter`, `cloudGeometry`, `cloudMix`, `cloudKinds`                                   | **Goes**                                                                                                 | J           |
-| Its light: `cloudPhase`, `cloudSky`, `cloudSunGrid`, `cloudSunlight`, `cloudVolume`, `cloudClipmap`, `cloudSource`, `cloudRadiance`, and the Mie tables in `packages/rendering` | **Goes.** The glory and the cloudbow go with the tables; they return as their own work if a picture asks | J           |
-| Its history and composite: `cloudHistory`, `cloudComposite`, `cloudCompositeAir`, `cloudDepth`, `cloudFrame`, `cloudFrameNode`, `cloudUniforms`, `cloudNodes`                   | **Goes**                                                                                                 | J           |
-| Its references: `cloudPathTrace`, the slab rig, the statistics tables, and their GPU tests                                                                                      | **Goes with the march.** A reference for a renderer we do not own is upstream's to hold                  | J           |
-| Phase 1's open packages that build the native light: the reference transport, the phase tables, the higher orders, the irradiance table                                         | **Stopped.** No further radiometric package is started ([the weather](the-weather.md) §10)               | Now         |
+| Ours                                                                                                                                                                            | Verdict                                                                                                  | Goes with |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | --------- |
+| The weather as a function of time: `weatherField`, `weatherGenus`, `weatherClimate`, `weatherScenario`                                                                          | **Stays.** It is the plan's own subject, and the port has no climate                                     | —         |
+| The maps and the field read: `cloudMaps`, `cloudField`                                                                                                                          | **Stays, with a new reader.** They feed the port's weather map (§5.2)                                    | —         |
+| The frame's contract: `cloudSystem` (its interfaces), `cloudLevers`, `cloudLayers`, `cloudOverPass`                                                                             | **Stays.** The port's system is built on them, and rule 69 is theirs                                     | —         |
+| The cornerstones, the capture, the instruments, the panel's tools (phase 1's K, U, I and J)                                                                                     | **Stay.** They judge a picture, whoever drew it                                                          | —         |
+| The scene unit and the `motion` row (ADR-0065, phase 1's V)                                                                                                                     | **Stay**                                                                                                 | —         |
+| The far field: `cloudFarAtlas` and the far march                                                                                                                                | **Goes.** The port draws orbit (ADR-0079)                                                                | J         |
+| The front handle and its knots: `cloudFront`, `cloudKnots`                                                                                                                      | **The interface stays; the knots go** unless the port grows a transmittance by depth (§5.6)              | H         |
+| The march: `cloudMarch`, `cloudTrace`, `cloudDensity`, `cloudProfile`, `cloudNoise`, `cloudJitter`, `cloudGeometry`, `cloudMix`, `cloudKinds`                                   | **Goes**                                                                                                 | J         |
+| Its light: `cloudPhase`, `cloudSky`, `cloudSunGrid`, `cloudSunlight`, `cloudVolume`, `cloudClipmap`, `cloudSource`, `cloudRadiance`, and the Mie tables in `packages/rendering` | **Goes.** The glory and the cloudbow go with the tables; they return as their own work if a picture asks | J         |
+| Its history and composite: `cloudHistory`, `cloudComposite`, `cloudCompositeAir`, `cloudDepth`, `cloudFrame`, `cloudFrameNode`, `cloudUniforms`, `cloudNodes`                   | **Goes**                                                                                                 | J         |
+| Its references: `cloudPathTrace`, the slab rig, the statistics tables, and their GPU tests                                                                                      | **Goes with the march.** A reference for a renderer we do not own is upstream's to hold                  | J         |
+| Phase 1's open packages that build the native light: the reference transport, the phase tables, the higher orders, the irradiance table                                         | **Stopped.** No further radiometric package is started ([the weather](the-weather.md) §10)               | Now       |
 
 Three rules of ours are copied into the adapter today to keep the page's chunk
 count: the served body, the true sun, and the over-blend. When the march goes
@@ -225,21 +227,14 @@ sat on ADR-0077's plates; it decides whether either route is taken.
 
 ### 5.4 Orbit
 
-**The defect.** From 400 km the port draws almost nothing. Its march ends at
-`maxRayDistance`, 200 km in every preset but `lowEnd`.
-
-**The route starts as a setting.** `maxRayDistance` is a tunable. The first
-experiment raises it past the limb's 2,290 km at E1 and reads the picture and
-the cost. If the march holds, orbit is a preset row and the far atlas has no
-reader. If it does not, the far atlas stays for orbit and the two renderers
-hand over by pixel footprint, as §5.4 of the weather plan already requires of
-any pair, and the handover is the work.
-
-**The showcase is one unbroken descent.** Whichever route is taken, the proof
-is a cast from 400 km to standing with no frame that steps.
-
-**Size:** one rig session to decide. A handover, if it comes to one, is
-estimated at 600 lines and is the largest item here.
+ADR-0079's: over the layers' top the port's march steps by the layers' depth,
+so the port draws orbit and the native far atlas has no reader. What is left
+is the cast. The slow descent from 400 km holds 28.7 Hz at the rubric's
+operating point, and the capture refuses it past 3% missed frames; the step
+detector, run over a take kept by hand, finds no strobe and 32 steps of one
+or two levels the control lacks, between 296 and 50 km, where the stride
+does not change. Whether those are the port's history under motion, and
+whether a cast at a rate the rig can hold is clean, is the cast's work.
 
 ### 5.6 Motion, and what draws in front of a cloud
 
@@ -294,7 +289,7 @@ request targeting `main`. Dependent phases can stack while a predecessor is in r
 | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
 | F     | **Our air** in front of a cloud, if the panel asks (§5.3)                                                                                              | §5.3                                                                                                                         |
 | E     | **Our weather** (§5.2)                                                                                                                                 | §5.2                                                                                                                         |
-| G     | **Orbit** (§5.4), and the descent                                                                                                                      | A cast from 400 km to standing with no frame that steps                                                                      |
+| G     | **The descent cast** (§5.4): the stride is ADR-0079's                                                                                                  | A cast from 400 km to standing, at a rate the rig holds, with no frame that steps                                            |
 | H     | **Motion and the front** (§5.6), **boot** (§5.7)                                                                                                       | §5.6, §5.7                                                                                                                   |
 | J     | **The march retires.** The modules of §4 marked J are deleted with their tests, `?clouds=march` with them, and `CLOUD_MODULES` shrinks to what is left | Nothing imports a deleted module; the page's chunk count is re-stated; ADR-0064 is superseded by the record of this renderer |
 
@@ -302,8 +297,7 @@ There is no phase I: beside a numbered phase the letter reads as a numeral.
 The six phase C plates are the reference for later phases. F's first route
 is ADR-0077, and the panel judges the cloud and ground horizons together at
 G1 and G3 before the rest of F is taken.
-J comes last because the far field and front handle have readers until G
-and H. [Default renderer and presets](../../docs/adr/0076-the-webgpu-cloud-renderer-is-takrams-port.md)
+J comes last because the front handle has readers until H. [Default renderer and presets](../../docs/adr/0076-the-webgpu-cloud-renderer-is-takrams-port.md)
 
 ## 7. The traps already paid for
 

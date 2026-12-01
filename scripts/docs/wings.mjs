@@ -274,6 +274,10 @@ export const WINGS = [
             'docs/adr/0078-a-clouds-shadow-is-one-term-in-the-ground-the-sea-and-the-sphere.md',
             'A cloud’s shadow',
           ],
+          [
+            'docs/adr/0079-from-orbit-the-ports-march-steps-by-the-layers-depth.md',
+            'The clouds from orbit',
+          ],
         ],
       },
     ],
