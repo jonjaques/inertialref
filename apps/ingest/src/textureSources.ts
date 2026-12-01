@@ -89,23 +89,33 @@ const OREX_MAP =
   'NASA / Goddard / University of Arizona (OSIRIS-REx), via USGS Astrogeology'
 const PUBLISHED = 'published by USGS Astrogeology Science Center'
 /*
- * USGS publishes the Pluto, Charon, Ceres and Vesta mosaics with no access
- * constraint and the use constraint "Please cite authors", so each credit is
- * the citation: the primary authors as the product's page names them, the
- * reference the page gives for the mosaic, and the publisher. Their pages do
- * not use the words public domain; the license reads it because New Horizons
- * and Dawn are NASA's missions, as it does for the rest of NASA's imagery here.
+ * The Pluto and Charon mosaics are the New Horizons team's, and USGS publishes
+ * them. Each product's page gives access constraints "None" and use
+ * constraints "Please cite authors", and states no license, so the credit is
+ * the citation: the primary authors and originators as the page names them,
+ * the reference it gives for the mosaic, and the publisher. The license reads
+ * public domain as this repository's reading of NASA mission data archived in
+ * the PDS; the pages do not grant it.
  * https://astrogeology.usgs.gov/search/map/pluto_new_horizons_lorri_mvic_global_mosaic_300m
  * https://astrogeology.usgs.gov/search/map/charon_new_horizons_lorri_mvic_global_mosaic_300m
- * https://astrogeology.usgs.gov/search/map/ceres_dawn_fc_global_mosaic_400m
- * https://astrogeology.usgs.gov/search/map/vesta_dawn_fc_hamo_global_mosaic_60m
  */
 const NEW_HORIZONS =
   'New Horizons Team (NASA, Johns Hopkins University Applied Physics ' +
   'Laboratory, Southwest Research Institute, Lunar and Planetary Institute)'
-const DAWN = 'NASA/JPL-Caltech/UCLA/MPS/DLR/IDA'
 const PLUTO_MAP = `${NEW_HORIZONS}; Schenk et al. (2018), https://doi.org/10.1016/j.icarus.2018.06.008; ${PUBLISHED}`
 const CHARON_MAP = `${NEW_HORIZONS}; Schenk et al. (2018), https://doi.org/10.1016/j.icarus.2018.06.010; ${PUBLISHED}`
+/*
+ * The Ceres and Vesta mosaics are NASA Dawn mission data archived in the PDS.
+ * The German Aerospace Center (DLR) produced both, and USGS publishes them.
+ * Each product's page gives access constraints "None" and use constraints
+ * "Please cite authors", and states no license. `public-domain` on the two
+ * records is this repository's reading of that, not a grant the page makes.
+ * The credit is the mission's own line, which is what the page names as the
+ * primary authors, with the reference it gives for the mosaic.
+ * https://astrogeology.usgs.gov/search/map/ceres_dawn_fc_global_mosaic_400m
+ * https://astrogeology.usgs.gov/search/map/vesta_dawn_fc_hamo_global_mosaic_60m
+ */
+const DAWN = 'NASA/JPL-Caltech/UCLA/MPS/DLR/IDA'
 const CERES_MAP = `${DAWN}; Preusker et al. (2016), http://www.hou.usra.edu/meetings/lpsc2016/pdf/1954.pdf; ${PUBLISHED}`
 const VESTA_MAP = `${DAWN}; Roatsch et al. (2012), https://doi.org/10.1016/j.pss.2012.08.021; ${PUBLISHED}`
 /*
@@ -319,6 +329,7 @@ export const TEXTURE_SOURCES: readonly TextureSource[] = [
     // are salt deposits and they are the whole reason anybody looks at Ceres.
     url: 'https://planetarymaps.usgs.gov/mosaic/Ceres_Dawn_FC_DLR_global_20ppd_Oct2015.tif',
     file: 'ceres_albedo.tif',
+    // This repository's reading, not the page's grant: see `DAWN` above.
     license: 'public-domain',
     credit: CERES_MAP,
     transform: 'image',
@@ -329,6 +340,7 @@ export const TEXTURE_SOURCES: readonly TextureSource[] = [
     map: 'albedo',
     url: 'https://planetarymaps.usgs.gov/mosaic/Vesta_Dawn_FC_HAMO_Mosaic_Global_74ppd.tif',
     file: 'vesta_albedo.tif',
+    // This repository's reading, not the page's grant: see `DAWN` above.
     license: 'public-domain',
     credit: VESTA_MAP,
     transform: 'image',
