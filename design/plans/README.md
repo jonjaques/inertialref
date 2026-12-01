@@ -22,7 +22,10 @@ and the order: a setting, an adapter, a patch, and a fork last.
 | [The frame](the-frame.md)                        | What to borrow from Ben Houston's notes: noise, histories, depth, a hull's light, the ladder |
 | [The air](the-air.md)                            | The air's open defects                                                                       |
 | [The upscaler](the-upscaler.md)                  | Reconstruction's reproduction procedure                                                      |
+| [The shadows](the-shadows.md)                    | How much of the sun reaches a point: eclipses, relief, hulls, rocks, and the light left over |
 | [Terrain](terrain.md)                            | What is left of the ground                                                                   |
+| [The scans](the-scans.md)                        | Photographed ground and rock from open libraries, and the license ledger they land through   |
+| [Generated assets](generated-assets.md)          | What a model may make for the game, and what it may not                                      |
 | [Erosion](erosion.md)                            | What the rivers still owe                                                                    |
 | [The look council](look-council.md)              | The blind protocol a picture is judged by, and [its defects](look-council-defects.md)        |
 | [tng-intro](tng-intro.md)                        | What is left of the opening's accuracy pass                                                  |

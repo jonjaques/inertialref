@@ -153,7 +153,7 @@ And three from his notes on temporal anti-aliasing:
     reconstruction, or textures are sampled a level too blurry. A search of
     `render/upscale.ts`, `terrain.ts` and `shipMaterial.ts` finds no bias. The
     terrain is procedural and carries its own footprint; the hulls' textures
-    and the 27 surface maps are the ones a bias would sharpen.
+    and the 25 surface maps are the ones a bias would sharpen.
 
 **What that asks of our tree.** These are a review list before they are work.
 Each phase of [the clouds](the-clouds.md) that touches the history is read
