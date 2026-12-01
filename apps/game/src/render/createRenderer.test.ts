@@ -6,6 +6,8 @@ const mock = vi.hoisted(() => ({
   dispose: vi.fn(),
   backendDispose: vi.fn(),
   floating: true,
+  core: true,
+  built: [] as Record<string, unknown>[],
   probe: vi.fn(),
   canceled: false,
   ready: vi.fn(),
@@ -24,6 +26,7 @@ vi.mock('three/webgpu', () => ({
       trackTimestamp?: boolean
     }) {
       this.options = options
+      mock.built.push(options)
       this.reversedDepthBuffer = options.reversedDepthBuffer
     }
     _getFallback = () => this.backend
@@ -54,6 +57,7 @@ vi.mock('./capability.ts', () => ({
     await mock.probe()
     return {
       webgpu: true,
+      core: mock.core,
       dynamicRangeHigh: false,
       extendedCanvas: false,
     }
@@ -83,6 +87,8 @@ afterEach(async () => {
   releaseRenderer()
   vi.clearAllMocks()
   mock.floating = true
+  mock.core = true
+  mock.built.length = 0
   mock.canceled = false
 })
 
@@ -155,6 +161,34 @@ it('uses a capable WebGL fallback in standard output', async () => {
   // of its own.
   expect(renderer.options.trackTimestamp).toBe(false)
   expect(mock.failure).not.toHaveBeenCalled()
+})
+
+it.each([
+  ['leaves the backend to three where a core adapter answers', true, false],
+  ['forces WebGL where no core adapter answers', false, true],
+])('%s', async (_name, core, forced) => {
+  const { createRenderer } = await import('./createRenderer.ts')
+  mock.core = core
+  await createRenderer(
+    'auto',
+    DEFAULT_PICTURE,
+    mock.ready,
+    mock.failure,
+  )({ canvas: new EventTarget() })
+  // Without the force three takes the compatibility device, and its
+  // WebGL fallback, which fires on a missing adapter alone, never runs.
+  expect(mock.built).toEqual([
+    expect.objectContaining(
+      forced
+        ? {
+            forceWebGL: true,
+            reversedDepthBuffer: false,
+            logarithmicDepthBuffer: true,
+          }
+        : { reversedDepthBuffer: true },
+    ),
+  ])
+  expect('forceWebGL' in mock.built[0]!).toBe(forced)
 })
 
 it('shares a pending replacement renderer through a duplicate factory call', async () => {

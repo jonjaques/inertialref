@@ -170,6 +170,12 @@ export function TelemetryPanel({
             value={output.capability.webgpu ? 'present' : 'absent'}
           />
           <Row
+            // Refused with `navigator.gpu` present is a browser with no core
+            // adapter, and the reason the backend above reads WebGL.
+            label="Core adapter"
+            value={output.capability.core ? 'granted' : 'refused'}
+          />
+          <Row
             label="dynamic-range: high"
             value={String(output.capability.dynamicRangeHigh)}
           />
