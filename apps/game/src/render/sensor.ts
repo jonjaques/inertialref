@@ -92,7 +92,7 @@ export interface SensorDiagnostics {
 }
 
 export interface SensorOptions {
-  /** `?clouds=march`'s chunk, or the port's: the chain builds the cloud system on WebGPU. */
+  /** The port's chunk: the chain builds the cloud system on WebGPU. */
   readonly clouds?: CloudChainFactory
 }
 

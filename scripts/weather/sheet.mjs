@@ -35,7 +35,7 @@ import { parseArgs, promisify } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 import { verticalFov } from '../../packages/rendering/src/index.ts'
-import { armsOfCast, castName, CASTS } from './descent.mjs'
+import { armsOfCast, castName, CASTS, HELD } from './descent.mjs'
 
 const run = promisify(execFile)
 
@@ -503,6 +503,34 @@ export function mediaRows(record, sheets, pairs) {
   return rows.join('\n')
 }
 
+/**
+ * The casts a record holds: the table's, in its order, then any neither the
+ * table nor the held runs name, read from what the record saved of them, so a
+ * record taken before a cast was retired still builds its sheet and its clip
+ * pair.
+ */
+export function castsOf(record) {
+  const saved = [...(record.casts ?? []), ...(record.refused ?? [])]
+  const same = (a, b) => a.id === b.id && a.speed === b.speed
+  const known = CASTS.filter((cast) => saved.some((one) => same(one, cast)))
+  const retired = []
+  for (const one of saved) {
+    if (one.id === undefined || one.speed === undefined) continue
+    // A held run is a noise floor's reference, which no sheet compares.
+    if ([...CASTS, ...HELD, ...retired].some((cast) => same(cast, one)))
+      continue
+    const control =
+      saved.find((other) => same(other, one) && other.control)?.control ?? null
+    const own = castName(one, false)
+    retired.push({
+      id: one.id,
+      speed: one.speed,
+      ...(control !== null && control !== own ? { arms: ['on'], control } : {}),
+    })
+  }
+  return [...known, ...retired]
+}
+
 export async function buildSheets({ dir, base: given = null }) {
   if (!(await present('magick', '-version')))
     throw new Error('the sheets need ImageMagick (`magick`) on PATH')
@@ -570,7 +598,7 @@ export async function buildSheets({ dir, base: given = null }) {
    * clouds on, each labeled with its rate. The frames are the screencast's
    * own, numbered from 0 as `drive.mjs` writes them.
    */
-  for (const cast of CASTS) {
+  for (const cast of castsOf(record)) {
     const taken = [false, true].map((clouds) => {
       const match = (one) =>
         one.id === cast.id && one.speed === cast.speed && one.clouds === clouds
@@ -619,7 +647,7 @@ export async function buildSheets({ dir, base: given = null }) {
   }
 
   const pairs = []
-  for (const cast of CASTS) {
+  for (const cast of castsOf(record)) {
     const name = castName(cast, true)
     // The clip this run kept, by its record: a cast refused now keeps
     // none, whatever an earlier run left under its name.

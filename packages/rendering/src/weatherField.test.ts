@@ -277,7 +277,7 @@ function displaced(p: Vec3, cell: number): Vec3 {
 }
 
 /**
- * Phase 0's recipe (`render/cloudDensity.ts`), times the level's gain, at
+ * Phase 0's recipe, times the level's gain, at
  * t = 0 and a footprint of zero, where its drift is zero and its lattice is the point over the cell,
  * read at the point the mesoscale displacement carries it to: what the
  * resolved field must still be before anything turns. Its numbers are the

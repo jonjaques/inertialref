@@ -310,10 +310,9 @@ describe('a level’s frame', () => {
 
   it('carries what a shader needs to place a point 100 km out to a centimeter, eye-relatively', () => {
     /*
-     * `cloudGeometry.ts`'s `levelPlane`: u(e + o) = u(e) + R·[o·E − (e·E)(o·A)/(e·A)]/(e·A + o·A),
+     * A level's plane: u(e + o) = u(e) + R·[o·E − (e·E)(o·A)/(e·A)]/(e·A + o·A),
      * formed from this frame's `eye` and `along`. In float64 here it must
-     * agree with projecting the absolute point; the GPU test holds the
-     * float32 port to 2 cm.
+     * agree with projecting the absolute point.
      */
     const { frames } = levelFrames(eye, EARTH, CLIPMAP, SIZE, null)
     fc.assert(

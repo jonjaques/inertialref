@@ -366,7 +366,7 @@ export function Bodies({
       let ringMesh: Mesh | null = null
       let ringMaterial: RingMaterial | null = null
       if (ringed) {
-        // Only the native march supplies the cloud samples in front of the ring.
+        // The ring reads the knots the handle follows, if any.
         ringMaterial = createRingMaterial(engine.cloudFront ?? undefined)
         ringMesh = new Mesh(rings, ringMaterial.material)
         ringMesh.renderOrder = 2

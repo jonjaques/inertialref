@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { CORNERSTONES } from '../../packages/devtools/src/index.ts'
-import { RIG, STILLS } from '../weather/capture.mjs'
+import { CAST_BASELINES, RIG, STILLS } from '../weather/capture.mjs'
 import { provenance, role } from '../weather/sheet.mjs'
 import {
   adaptBaseline,
@@ -520,6 +520,35 @@ describe('the record reader', () => {
       const scene = scenes.find((one) => one.picture === ID[tag])
       expect(scene.arms.deck.record).toBe('/base.json')
     }
+  })
+
+  it('leaves a cast’s baseline stills out of a round, from a record the capture did not filter', () => {
+    const { record, supplied } = adaptBaseline(fx.baselineRecord, {
+      cornerstones: CORNERSTONES,
+      cornerstonesHash: 'h',
+    })
+    // The capture takes G5 and G6 as stills beside the rubric's.
+    const baselines = CAST_BASELINES.map((id) =>
+      JSON.parse(
+        JSON.stringify(fx.candidateRecord.stills[0]).replaceAll(ID.e1, id),
+      ),
+    )
+    expect(baselines.map((one) => one.id)).toEqual(CAST_BASELINES)
+    const candidate = {
+      ...fx.candidateRecord,
+      stills: [...fx.candidateRecord.stills, ...baselines],
+    }
+    const scenes = gather(
+      [
+        { file: '/base.json', record, as: 'record', supplied },
+        { file: '/cand.json', record: candidate, as: 'record' },
+      ],
+      { kind: 'judged', only: null, references: fx.referencesSha },
+    )
+    expect(scenes.map((scene) => scene.picture)).toEqual(
+      [ID.e1, ID.e2, ID.g1].sort(),
+    )
+    expect(scenes.some((scene) => scene.kind === 'guard')).toBe(false)
   })
 
   it('still refuses, by name, an experiment record whose only plates are decks', () => {

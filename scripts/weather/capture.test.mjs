@@ -125,13 +125,13 @@ describe('the capture’s plan', () => {
 
   it('takes every cast a check names and the held casts, and leaves K’s two retired ones to --baseline-casts', () => {
     const all = parseCapture(['--phase', '1', '--url', URL_])
-    expect(all.stills).toHaveLength(8)
+    // Every cornerstone, G5 and G6 as the casts' baselines.
+    expect(all.stills).toHaveLength(10)
     const names = all.casts.map((one) => `${tagOf(one.id)}/${one.speed}`)
     expect(names).toEqual([
       'g6/slow',
       'g6/fast',
       'g6/climate',
-      'g6/injected',
       'g6/zoom',
       'g5/fly',
       'g1/fly',
@@ -179,7 +179,10 @@ describe('the capture’s plan', () => {
       '--gpu-wait',
       '1800',
     ])
-    expect(some.stills).toEqual(['weather-e1-cumulus-orbit'])
+    expect(some.stills).toEqual([
+      'weather-e1-cumulus-orbit',
+      'weather-g6-descent',
+    ])
     expect(some.pairs).toBe(5)
     expect(some.gpuWaitMs).toBe(1_800_000)
     // A cut to G3 comes from the other body, and keeps its frames as a cast.
@@ -199,7 +202,6 @@ describe('the capture’s plan', () => {
       ['--url', URL_],
       ['--phase', '1'],
       ['--phase', '1', '--url', URL_, '--only', 'e9'],
-      ['--phase', '1', '--url', URL_, '--cut', 'g6'],
       ['--phase', '1', '--url', URL_, '--gpu-wait', '-1'],
       ['--phase', '1', '--url', URL_, '--pairs', '2.5'],
       ['--phase', '1', '--url', URL_, '--role', 'deck'],
@@ -257,7 +259,7 @@ describe('the capture’s plan', () => {
 
   it('plans each take with its preset, role, arm and frames, and the noise floor as ten boots a still', () => {
     const plan = planOf(parseCapture(['--phase', '1', '--dry-run']))
-    expect(plan.filter((one) => one.kind === 'still')).toHaveLength(12)
+    expect(plan.filter((one) => one.kind === 'still')).toHaveLength(14)
     expect(
       plan
         .filter((one) => one.preset === 'weather-guard-station')
@@ -266,8 +268,8 @@ describe('the capture’s plan', () => {
       ['volume', 'guard-pair'],
       ['deck', 'deck'],
     ])
-    const injected = plan.find((one) => one.preset.includes('injected'))
-    expect(injected).toMatchObject({ role: 'injected-defect', arm: 'on' })
+    // No cast injects a defect: none the port draws steps on its own.
+    expect(plan.some((one) => one.role === 'injected-defect')).toBe(false)
     expect(plan.filter((one) => one.role === 'clouds-off').length).toBe(9)
     const entry = plan.find((one) =>
       one.preset.startsWith('weather-g5-inside-fly'),
@@ -288,7 +290,7 @@ describe('the capture’s plan', () => {
         '--no-default-samples',
       ]),
     )
-    expect(pairs).toHaveLength(12)
+    expect(pairs).toHaveLength(14)
     for (const one of pairs)
       expect(one).toMatchObject({
         kind: 'pairs',
@@ -296,17 +298,14 @@ describe('the capture’s plan', () => {
         frames: 10,
       })
     expect(planTable(pairs)).toMatch(
-      /12 takes, 120 frames, about [\d.]+ h \(planned, not measured\)$/,
+      /14 takes, 140 frames, about [\d.]+ h \(planned, not measured\)$/,
     )
   })
 
   it('asks for the flag in the volume arm alone, and settles and waits before it reads and shoots', () => {
     const volume = stillArgs('weather-e1-cumulus-orbit', 'volume', 'a.png')
     const deck = stillArgs('weather-e1-cumulus-orbit', 'deck', 'b.png')
-    expect(volume).toContain('clouds=march')
-    expect(
-      stillArgs('weather-g6-descent', 'volume', 'g6.png', null, 'port'),
-    ).toContain('clouds=1')
+    expect(volume).toContain('clouds=1')
     expect(deck).toContain('clouds=0')
     for (const args of [volume, deck]) {
       for (const query of ['chrome=0', 'layers=0', 'output=standard'])
@@ -345,15 +344,15 @@ describe('the capture’s plan', () => {
     const off = castArgs(slow, false)
     expect(off.join(' ')).toContain('on: false')
     expect(castArgs(slow, true).join(' ')).not.toContain('on: false')
-    const injected = castByKey('weather-g6-descent-injected')
-    const args = castArgs(injected, true)
-    expect(jsOf(args)[0]).toBe(setLevers({ handoverBand: 1, maxSteps: 24 }))
+    const climate = castByKey('weather-g6-descent-climate')
+    const args = castArgs(climate, true)
+    expect(jsOf(args)[0]).toBe(setLevers({ weather: 'climate' }))
     // The answers come back in the `--js` order; a cut's settled read last.
     const answer = (values) => ({
       results: values.map((value) => ({ step: 'js', value })),
     })
     const values = jsOf(args).map((_, i) => i)
-    const reads = castReads(injected, true, answer(values))
+    const reads = castReads(climate, true, answer(values))
     expect(reads.levers).toBe(0)
     expect(jsOf(args)[reads.state]).toBe(STATE)
     expect(jsOf(args)[reads.stop]).toBe(stopPath())
@@ -534,8 +533,14 @@ describe('what the capture refuses', () => {
     chrome: false,
     settled: { ok: true },
     weather: 'drawn',
-    clouds: { on: true, served: 'g:milky-way/s:SOL/b:2' },
-    cloud: { texels: 81_000, share: 0.4 },
+    port: { preset: 'high', frame: { marches: 130 } },
+    clouds: {
+      on: true,
+      served: 'g:milky-way/s:SOL/b:2',
+      settle: { pending: false },
+      extents: { trace: [4, 3] },
+    },
+    cloud: { texels: 12, share: 0.4, meanClear: 0.3, meanCloud: 0.6 },
   }
   const E1 = 'weather-e1-cumulus-orbit'
 
@@ -579,6 +584,7 @@ describe('what the capture refuses', () => {
       checkStill(E1, 'deck', {
         ...read,
         weather: 'unavailable',
+        port: null,
         clouds: null,
       }),
     ).toBeTruthy()
@@ -589,8 +595,8 @@ describe('what the capture refuses', () => {
       { ...read, chrome: true },
       { ...read, weather: 'unavailable' },
       { ...read, weather: 'none' },
-      // The levers said drawn, and the frame served nothing: a forced
-      // address no body has, and the plate is the deck.
+      // The frame served nothing: a forced address no body has, and the
+      // plate is the deck.
       { ...read, clouds: { on: false, served: null } },
       { ...read, clouds: { on: true, served: null } },
       // Another body served: the volume drawn is not the picture's.
@@ -623,7 +629,7 @@ describe('what the capture refuses', () => {
       clouds,
       cloud: { texels: 12, share: 0, meanClear: 0.3, meanCloud: null },
     }
-    expect(checkStill(id, 'volume', port, 'port')).toBe(port)
+    expect(checkStill(id, 'volume', port)).toBe(port)
     for (const bad of [
       { ...port, port: null },
       { ...port, weather: 'renderer-default' },
@@ -632,16 +638,13 @@ describe('what the capture refuses', () => {
       { ...port, cloud: { ...port.cloud, texels: 8 } },
       { ...port, cloud: { ...port.cloud, meanClear: null } },
     ])
-      expect(() => checkStill(id, 'volume', bad, 'port')).toThrow(/refused/)
-    expect(() => checkStill(id, 'volume', port, 'march')).toThrow(/refused/)
+      expect(() => checkStill(id, 'volume', bad)).toThrow(/refused/)
     expect(
       parseCapture([
         '--phase',
         '1',
         '--url',
         URL_,
-        '--renderer',
-        'port',
         '--only',
         'g1,g2,g3,g4,g5,g6',
       ]).stills.map(tagOf),
@@ -709,9 +712,9 @@ describe('what the capture refuses', () => {
       jsOf(stillArgs('weather-e1-cumulus-orbit', 'deck', 'b.png', levers)),
     ).not.toContain(set)
     // A cast's clouds-on arm over its own; its control keeps its own alone.
-    const injected = castByKey('weather-g6-descent-injected')
-    expect(castLevers(injected, true, levers)).toEqual({
-      ...injected.levers,
+    const climate = castByKey('weather-g6-descent-climate')
+    expect(castLevers(climate, true, levers)).toEqual({
+      ...climate.levers,
       maxSteps: 24,
     })
     expect(castLevers(CASTS[0], false, levers)).toBeNull()
@@ -1616,9 +1619,37 @@ describe('the sheets', () => {
         {
           ...take,
           rate,
+          name: 'weather-g6-descent-climate-on',
+          id: 'weather-g6-descent',
+          speed: 'climate',
+          clouds: true,
+          frames: 3,
+          hz: 42.57,
+          atSixty: false,
+          clip: null,
+        },
+        // A cast the table no longer names, as a record taken before its
+        // retirement saved it: its sheet is built from the record.
+        {
+          ...take,
+          rate,
           name: 'weather-g6-descent-injected-on',
           id: 'weather-g6-descent',
           speed: 'injected',
+          clouds: true,
+          control: 'weather-g6-descent-slow-off',
+          frames: 3,
+          hz: 42.57,
+          atSixty: false,
+          clip: null,
+        },
+        // A held run, the detector's noise floor: on alone, and no sheet.
+        {
+          ...take,
+          rate,
+          name: 'weather-g6-descent-held-on',
+          id: 'weather-g6-descent',
+          speed: 'held',
           clouds: true,
           frames: 3,
           hz: 42.57,
@@ -1643,8 +1674,10 @@ describe('the sheets', () => {
       const { sheets, media } = await buildSheets({ dir })
       // The still's sheet, and each cast's: clouds off beside clouds on,
       // and a one-arm cast beside a blank naming its control.
-      expect(sheets).toHaveLength(3)
-      expect(sheets[2]).toMatchObject({ speed: 'injected' })
+      expect(sheets).toHaveLength(4)
+      expect(sheets[2]).toMatchObject({ speed: 'climate' })
+      expect(sheets[3]).toMatchObject({ speed: 'injected' })
+      expect(sheets.some((one) => one.speed === 'held')).toBe(false)
       expect(sheets[1]).toMatchObject({
         id: 'weather-g6-descent',
         speed: 'slow',

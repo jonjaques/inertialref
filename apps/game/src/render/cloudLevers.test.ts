@@ -22,10 +22,10 @@ import {
   cloudLeversHash,
   cloudResetKey,
   DEFAULT_CLOUD_LEVERS,
+  CLOUD_MAX_STEPS_COUNTED,
   isCloudLevers,
   resolveCloudLevers,
 } from './cloudLevers.ts'
-import { CLOUD_MAX_STEPS_COUNTED } from './cloudKinds.ts'
 
 /** The levers a history texel's meaning depends on (§3.4). */
 const RESET_LEVERS = [
@@ -58,7 +58,7 @@ const MALFORMED: Record<keyof CloudLevers, readonly unknown[]> = {
   scrubSeconds: [Number.NaN, Infinity, '10800'],
   flySpeed: [-1, Number.NaN],
   traceScale: [0.25, 4, '1'],
-  // Past what a ray's counts by kind hold (`CLOUD_MAX_STEPS_COUNTED`).
+  // Past the bound (`CLOUD_MAX_STEPS_COUNTED`).
   maxSteps: [0, -8, 1.5, Infinity, 1024, 4096],
   jitterFrame: [-1, 2.5, Number.NaN, '0', undefined],
   served: [0, undefined, {}],
@@ -156,10 +156,9 @@ describe('the cloud levers', () => {
     },
   )
 
-  it('take every step budget a ray counts exactly, every rung among them, and refuse the next', () => {
+  it('take every step budget to the bound, every rung among them, and refuse the next', () => {
     const take = (maxSteps: number): boolean =>
       isCloudLevers({ ...DEFAULT_CLOUD_LEVERS, maxSteps })
-    expect(CLOUD_MAX_STEPS_COUNTED).toBe(1006)
     for (const rung of CLOUD_MAX_STEPS) expect(take(rung)).toBe(true)
     expect(take(CLOUD_MAX_STEPS_COUNTED)).toBe(true)
     expect(take(CLOUD_MAX_STEPS_COUNTED + 1)).toBe(false)

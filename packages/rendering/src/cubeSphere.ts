@@ -3,9 +3,8 @@ import { Vec, type Vec3 } from '@inertialref/spatial'
 /*
  * The weather cube: six tangent-warped faces over a body, each a tile of
  * texels with a gutter of its neighbors' directions around it, so a bilinear
- * read near an edge never mixes two faces. The atlas the maps bake into and
- * the far fields read is laid out from this, and `cloudGeometry.ts`'s
- * `cubeAtlasUv` addresses it by the same faces and the same warp.
+ * read near an edge never mixes two faces. An atlas over the body is laid
+ * out from this, by the same faces and the same warp.
  */
 
 export type CubeFace = 0 | 1 | 2 | 3 | 4 | 5

@@ -224,7 +224,7 @@ for one distribution width, against a 265 KB constant.
   CPU read:
   [`packages/rendering/src/mieTable.ts`](../../packages/rendering/src/mieTable.ts).
   The GPU read:
-  [`apps/game/src/render/cloudPhase.ts`](../../apps/game/src/render/cloudPhase.ts).
+  [`apps/game/src/render/cloudPhase.ts`](https://github.com/jonjaques/inertialref/blob/8ee90b99/apps/game/src/render/cloudPhase.ts).
 - Sources: Bohren and Huffman, _Absorption and Scattering of Light by Small
   Particles_ (1983), Appendix A; Wiscombe, _Applied Optics_ 19, 1505 (1980);
   Hansen and Travis, _Space Science Reviews_ 16, 527 (1974); Hale and Querry,

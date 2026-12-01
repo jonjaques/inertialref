@@ -12,13 +12,12 @@ export interface CloudHistogram {
 }
 
 /*
- * The bins every cloud histogram is counted in, on the GPU by the residual
- * meter and read back by the runner (`scripts/clouds/diff.mjs`): 64, a
+ * The bins every cloud histogram is counted in: 64, a
  * sixteenth of a decade each, from 10⁻⁴ to 1, the exposure meter's
  * convention. Bin 0 also holds everything under 10⁻⁴ and bin 63 everything
  * from 10^(−1/16) up. One definition, because a meter and a reader that each
  * wrote the formula would agree only until one of them changed, and every
- * percentile the runner prints would then be read off the wrong edge.
+ * percentile read from them would then be read off the wrong edge.
  */
 export const CLOUD_HISTOGRAM_BINS = 64
 export const CLOUD_HISTOGRAM_BINS_A_DECADE = 16

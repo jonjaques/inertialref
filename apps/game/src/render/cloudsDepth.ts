@@ -31,8 +31,7 @@ import type { SceneLayout } from './sceneLayout.ts'
  * from a 5 cm near plane. Nearest, because an R32F texture is not filterable
  * without a device feature and three then reads it by texel.
  *
- * The source is read as `cloudDepth.ts` reads it and for its reasons: the
- * binding is declared by the sample count of the target the depth belongs
+ * The source's binding is declared by the sample count of the target the depth belongs
  * to, so the node holds a placeholder until `tie` hands it the scene's.
  */
 

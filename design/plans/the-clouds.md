@@ -5,8 +5,9 @@ through `three-clouds-webgpu`, the unofficial WebGPU port
 ([build log, 14 Nov 2026](../../CONTEXT.md)). This plan makes that renderer the
 game's own: its presets and tunables in the picture's settings, its shadow on
 our ground and sea, our weather in its map, our air in its light. And it
-retires the march phases 0 and 1 of [the weather](the-weather.md) built, one
-piece at a time, as each piece loses its last reader.
+is the one cloud renderer: the march phases 0 and 1 of
+[the weather](the-weather.md) built is retired
+([ADR-0081](../../docs/adr/0081-the-native-cloud-march-is-retired.md)).
 
 The weather plan still says what the weather is: a function of time, with
 storms, rain and night riding on it. This plan says what draws it.
@@ -35,9 +36,9 @@ marked as one.
 
 ## 1. What draws today
 
-- **The port is the default WebGPU volume.** A saved off switch disables
-  it. A link can select the port (`?clouds=1`), its quality, the native
-  diagnostic (`?clouds=march`), or the deck alone (`?clouds=0`).
+- **The port is the WebGPU volume.** A saved off switch disables it. A link
+  can select the port (`?clouds=1`), its quality, or the deck alone
+  (`?clouds=0`).
   Earth retains its textured deck on ordinary visits. [ADR-0076](../../docs/adr/0076-the-webgpu-cloud-renderer-is-takrams-port.md)
 - **The adapter supplies the frame, depth, settings and composite.** `render/clouds.ts` builds the
   port's pass and takram's atmosphere and draws the port's resolved layer as
@@ -47,8 +48,8 @@ marked as one.
   in float64. `render/cloudsDepth.ts` copies the scene's 4× MSAA depth to one
   sample. The settings table in `render/cloudsTunables.ts` writes to the port
   through `engine.cloudTunables`.
-- **The native march is 41 modules and 45 test files,** 54,463 lines with
-  their tests, under `render/cloud*.ts`.
+- **The native march is retired,** and with it every module only it reached
+  ([ADR-0081](../../docs/adr/0081-the-native-cloud-march-is-retired.md)).
 - **The 14 November spike costs** at 1920 × 1080 and at 2880 × 1800, against a frame
   that costs 5.2 and 11.9 ms without clouds:
 
@@ -146,27 +147,19 @@ phase that turns one on takes its picture and its cost.
 
 ## 4. Ours: what stays and what goes
 
-A native module goes when nothing reads it, and not before. The gate on each
-row is the phase of §6 that removes its last reader.
+The native march, its light, its history and composite, its far field, its
+knots and its references are gone with their tests
+([ADR-0081](../../docs/adr/0081-the-native-cloud-march-is-retired.md)). What
+of ours is left:
 
-| Ours                                                                                                                                                                            | Verdict                                                                                                  | Goes with |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | --------- |
-| The weather as a function of time: `weatherField`, `weatherGenus`, `weatherClimate`, `weatherScenario`                                                                          | **Stays.** It is the plan's own subject, and the port has no climate                                     | —         |
-| The maps and the field read: `cloudMaps`, `cloudField`                                                                                                                          | **Stays, with a new reader.** They feed the port's weather map (§5.2)                                    | —         |
-| The frame's contract: `cloudSystem` (its interfaces), `cloudLevers`, `cloudLayers`, `cloudOverPass`                                                                             | **Stays.** The port's system is built on them, and rule 69 is theirs                                     | —         |
-| The cornerstones, the capture, the instruments, the panel's tools (phase 1's K, U, I and J)                                                                                     | **Stay.** They judge a picture, whoever drew it                                                          | —         |
-| The scene unit and the `motion` row (ADR-0065, phase 1's V)                                                                                                                     | **Stay**                                                                                                 | —         |
-| The far field: `cloudFarAtlas` and the far march                                                                                                                                | **Goes.** The port draws orbit (ADR-0079)                                                                | J         |
-| The front handle and its knots: `cloudFront`, `cloudKnots`                                                                                                                      | **The interface stays; the knots go** unless the port grows a transmittance by depth (§5.6)              | H         |
-| The march: `cloudMarch`, `cloudTrace`, `cloudDensity`, `cloudProfile`, `cloudNoise`, `cloudJitter`, `cloudGeometry`, `cloudMix`, `cloudKinds`                                   | **Goes**                                                                                                 | J         |
-| Its light: `cloudPhase`, `cloudSky`, `cloudSunGrid`, `cloudSunlight`, `cloudVolume`, `cloudClipmap`, `cloudSource`, `cloudRadiance`, and the Mie tables in `packages/rendering` | **Goes.** The glory and the cloudbow go with the tables; they return as their own work if a picture asks | J         |
-| Its history and composite: `cloudHistory`, `cloudComposite`, `cloudCompositeAir`, `cloudDepth`, `cloudFrame`, `cloudFrameNode`, `cloudUniforms`, `cloudNodes`                   | **Goes**                                                                                                 | J         |
-| Its references: `cloudPathTrace`, the slab rig, the statistics tables, and their GPU tests                                                                                      | **Goes with the march.** A reference for a renderer we do not own is upstream's to hold                  | J         |
-| Phase 1's open packages that build the native light: the reference transport, the phase tables, the higher orders, the irradiance table                                         | **Stopped.** No further radiometric package is started ([the weather](the-weather.md) §10)               | Now       |
-
-Three rules of ours are copied into the adapter today to keep the page's chunk
-count: the served body, the true sun, and the over-blend. When the march goes
-they have one home again.
+| Ours                                                                                                                                    | Verdict                                                                                                            | Goes with |
+| --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | --------- |
+| The weather as a function of time: `weatherField`, `weatherGenus`, `weatherClimate`, `weatherScenario`                                  | **Stays.** It is the plan's own subject, and the port has no climate                                               | —         |
+| The frame's contract: `cloudSystem` (its interfaces), `cloudLevers`, `cloudLayers`, `cloudOverPass`                                     | **Stays.** The port's system is built on them, and rule 69 is theirs                                               | —         |
+| The cornerstones, the capture, the instruments, the panel's tools (phase 1's K, U, I and J)                                             | **Stay.** They judge a picture, whoever drew it                                                                    | —         |
+| The scene unit and the `motion` row (ADR-0065, phase 1's V)                                                                             | **Stay**                                                                                                           | —         |
+| The front handle and its reader: `cloudFront`                                                                                           | **Stays.** The port records no knots, so the handle reads clear air until it grows a transmittance by depth (§5.6) | H         |
+| Phase 1's open packages that build the native light: the reference transport, the phase tables, the higher orders, the irradiance table | **Stopped.** No further radiometric package is started ([the weather](the-weather.md) §10)                         | Now       |
 
 ## 5. The gaps, each with its route
 
@@ -216,13 +209,17 @@ sat on ADR-0077's plates; it decides whether either route is taken.
 ### 5.4 Orbit
 
 ADR-0079's: over the layers' top the port's march steps by the layers' depth,
-so the port draws orbit and the native far atlas has no reader. What is left
+so the port draws orbit. What is left
 is the cast. The slow descent from 400 km holds 28.7 Hz at the rubric's
 operating point, and the capture refuses it past 3% missed frames; the step
 detector, run over a take kept by hand, finds no strobe and 32 steps of one
 or two levels the control lacks, between 296 and 50 km, where the stride
 does not change. Whether those are the port's history under motion, and
 whether a cast at a rate the rig can hold is clean, is the cast's work.
+The detector has no positive control for the port: the capture's injected
+cast stepped the native march's handover, and no lever the port reads injects
+a step. A control the port draws, a stride or tunable jumped at one frame,
+comes with the cast.
 
 ### 5.6 Motion, and what draws in front of a cloud
 
@@ -273,18 +270,17 @@ texels, against alpha.9's `experimental.freshTexelBlend` off and on.
 Each phase lands green on its own, with its picture and its numbers, as a pull
 request targeting `main`. Dependent phases can stack while a predecessor is in review.
 
-| Phase | Lands                                                                                                                                                  | Done when                                                                                                                    |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| F     | **Our air** in front of a cloud, if the panel asks (§5.3)                                                                                              | §5.3                                                                                                                         |
-| G     | **The descent cast** (§5.4): the stride is ADR-0079's                                                                                                  | A cast from 400 km to standing, at a rate the rig holds, with no frame that steps                                            |
-| H     | **Motion and the front** (§5.6), **boot** (§5.7)                                                                                                       | §5.6, §5.7                                                                                                                   |
-| J     | **The march retires.** The modules of §4 marked J are deleted with their tests, `?clouds=march` with them, and `CLOUD_MODULES` shrinks to what is left | Nothing imports a deleted module; the page's chunk count is re-stated; ADR-0064 is superseded by the record of this renderer |
+| Phase | Lands                                                     | Done when                                                                         |
+| ----- | --------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| F     | **Our air** in front of a cloud, if the panel asks (§5.3) | §5.3                                                                              |
+| G     | **The descent cast** (§5.4): the stride is ADR-0079's     | A cast from 400 km to standing, at a rate the rig holds, with no frame that steps |
+| H     | **Motion and the front** (§5.6), **boot** (§5.7)          | §5.6, §5.7                                                                        |
 
 There is no phase I: beside a numbered phase the letter reads as a numeral.
 The six phase C plates are the reference for later phases. F's first route
 is ADR-0077, and the panel judges the cloud and ground horizons together at
 G1 and G3 before the rest of F is taken.
-J comes last because the front handle has readers until H. [Default renderer and presets](../../docs/adr/0076-the-webgpu-cloud-renderer-is-takrams-port.md)
+[Default renderer and presets](../../docs/adr/0076-the-webgpu-cloud-renderer-is-takrams-port.md)
 
 ## 7. The traps already paid for
 
@@ -322,9 +318,10 @@ The ones a later phase would otherwise find again:
   and the face-middle cancellation any consumer whose camera stands there.
   The weather-read seam is carried as a patch (ADR-0080) and offered with
   them. Offering them to the port's author is cheaper than carrying patches.
-- **The glory.** It leaves with the Mie tables. "Over the deck" is one of the
-  weather's pictures, and it is judged without a glory until someone asks for
-  one.
+- **The glory and the cloudbow.** They left with the native light; the Mie
+  tables stay, read by the field's genera and by `apps/ingest`. "Over the
+  deck" is one of the weather's pictures, and it is judged without a glory
+  until someone asks for one.
 
 ## Related
 

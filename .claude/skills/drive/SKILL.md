@@ -250,11 +250,10 @@ rest of a plate's state: `chrome=0` clears the interface, `layers=0` takes the
 names and traces with it, `output=standard` is SDR for the page's lifetime. Then
 `--settle` waits for the sky and the ground to stop arriving. When the
 default WebGPU port draws, it also waits for the atmosphere tables and
-128 history frames. The native diagnostic (`?clouds=march`) needs its
-caches and 32 history frames. A cornerstone
+128 history frames. A cornerstone
 (`weather-e1-cumulus-orbit` … `weather-g6-descent`) is a `--preset` like
 any other and carries its weather in the link; `scripts/weather/capture.mjs`
-takes all nine.
+takes every one.
 
 ```bash
 node scripts/drive.mjs --preset earthrise --query chrome=0 --query layers=0 \

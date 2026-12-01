@@ -21,7 +21,7 @@
  * the pace moves: it runs the held instant through `ir.runClock`, as a
  * player's warp does, and the log holds the instant each frame.
  *
- * `weatherPath` travels as text, as `scripts/clouds/page.mjs`'s step does:
+ * `weatherPath` travels as text:
  * the capture installs its source in the page once an invocation, so it
  * names its argument and the page's own globals (`ir`, `engine`,
  * `requestAnimationFrame`, `performance`) and nothing of this module; every
@@ -364,18 +364,6 @@ export const CASTS = Object.freeze([
     control: `${G6}-slow-off`,
     checks: ['C4'],
     why: 'the slow descent under the world’s own climate',
-  },
-  {
-    id: G6,
-    speed: 'injected',
-    path: SLOW,
-    frames: descentFrames(400_000, 0.012),
-    levers: { handoverBand: 1, maxSteps: 24 },
-    arms: ['on'],
-    role: 'injected-defect',
-    control: `${G6}-slow-off`,
-    checks: ['§4'],
-    why: 'the detector’s positive control: a step it must flag',
   },
   {
     id: G6,

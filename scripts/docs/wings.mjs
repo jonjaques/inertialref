@@ -282,6 +282,10 @@ export const WINGS = [
             'docs/adr/0080-the-port-draws-our-weather-through-its-own-map.md',
             'Our weather in the clouds',
           ],
+          [
+            'docs/adr/0081-the-native-cloud-march-is-retired.md',
+            'The march retired',
+          ],
         ],
       },
     ],

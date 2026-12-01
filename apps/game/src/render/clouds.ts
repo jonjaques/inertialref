@@ -97,10 +97,9 @@ import { warmCompile, warmRenderer } from './warmup.ts'
  *   texture, and ours is multisampled, so it reads a one-sample copy
  *   (`cloudsDepth.ts`).
  * - **The composite.** The port's resolved image is premultiplied light and
- *   opacity. It is drawn where the native composite is drawn: the first
- *   opaque of the scene pass over the clouds, or alone over the scene
- *   target's resolved rows (`cloudOverPass.ts`, ADR-0063), with the native
- *   composite's blend. So the planet, the ground and the sea are ours, and
+ *   opacity. It is drawn as the first opaque of the scene pass over the
+ *   clouds, or alone over the scene target's resolved rows
+ *   (`cloudOverPass.ts`, ADR-0063), with the over-blend. So the planet, the ground and the sea are ours, and
  *   an object marked over the clouds draws over these too.
  * - **The levers.** `engine.clouds.on`, `served`, `over` and `jitterFrame`
  *   are read; every preset and tunable of the port is `engine.cloudTunables`'s
@@ -123,7 +122,7 @@ const log = getLogger('game.clouds.adapter')
 /** Frames after a reset the port's histories are given before a capture. */
 const SETTLE_FRAMES = 128
 
-/** The composite draws first among the over-cloud opaques, as the native one does. */
+/** The composite draws first among the over-cloud opaques. */
 const ORDER = -1e6
 
 /** The air's lookup tables the port's light reads: four computes, each announced. */
@@ -682,7 +681,7 @@ function build(
         (key?.color.b ?? 1) * light * unit,
       )
 
-      // The composite's form, a frame at a time, as the native system picks it.
+      // The composite's form, a frame at a time, from the `over` lever and the marks.
       const form = inputs.levers.over
       const marked = form === 'passes' ? 'depth' : overClouds(scene)
       const chained = form === 'chain' && marked === 'nothing'

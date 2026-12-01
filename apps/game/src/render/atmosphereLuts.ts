@@ -44,15 +44,13 @@ import type { Rgb } from './bodyUniforms.ts'
  * so two bodies with the same authored haze and shell share one bake.
  *
  * The set is the transmittance and Ψ, which every surface in the air
- * marches through, and the sky table that lights the native march
- * (`bakeSkyMoments`). It is wanted on a page whose canvas builds the march
- * (`scatteringWants`), and on no other: the port lights its clouds from its
- * own atmosphere, and a page without clouds reads nothing beyond the two,
- * so there the table would cost more than their bake together, and 13 KB a
- * haze, for nothing. A haze baked without it and later wanted with it takes it as
- * a job of its own under the same key (`skyFor`, `warmSky`), and the set it
- * lands in is a new object, so the march's `air.bind`, which binds on a
- * change of set, binds it on the frame it lands.
+ * marches through, and a sky table (`bakeSkyMoments`) only where an ask
+ * names it in `wants`. No page asks for one: the port lights its clouds
+ * from its own atmosphere, and the table would cost more than the two
+ * tables' bake together, and 13 KB a haze. A haze baked without it and
+ * later wanted with it takes it as a job of its own under the same key
+ * (`skyFor`, `warmSky`), and the set it lands in is a new object, so a
+ * binding that binds on a change of set binds it on the frame it lands.
  *
  * Baking is lazy, on the first ask for a body's shell, and it runs in one of
  * two places. On the pool, through `render.bakeAtmosphere` — `warmScattering`
@@ -91,27 +89,11 @@ export interface AtmosphereScattering {
 
 /** What an ask wants of a bake beyond the air's own two tables. */
 export interface ScatteringWants {
-  /** The sky table for the native cloud march. */
+  /** The sky table (`bakeSkyMoments`). */
   readonly sky?: boolean
 }
 
 const NOTHING_MORE: ScatteringWants = {}
-const WITH_SKY: ScatteringWants = { sky: true }
-
-/**
- * What a bake asks for beyond the air's two tables: the sky table where the
- * canvas being built draws the native march, and nothing more elsewhere.
- * The canvas factory sets `cloudSkyTable` as it is invoked, before the
- * renderer exists, so the boot prebake, the mid-session prebake and the
- * draw-time ask (`scatteringOf`) want one set and the draw-time ask is a
- * lookup. A prebake without the sky leaves each haze's sky to a late job of
- * its own once the march asks for it.
- */
-export function scatteringWants(engine: {
-  readonly cloudSkyTable?: boolean
-}): ScatteringWants {
-  return engine.cloudSkyTable === true ? WITH_SKY : NOTHING_MORE
-}
 
 function wantedOf(wants: ScatteringWants): readonly AirTableName[] {
   return wants.sky === true ? ['sky'] : []
@@ -531,16 +513,12 @@ export function airOverheadRgb(
  * one bake; each ask still builds the key, so a caller drawing several of
  * them asks once. Null for a body with no haze.
  *
- * The native march asks for its sky table through `scatteringWants`. A rig
- * with no canvas can request the table in `wants`.
+ * A rig can request the sky table in `wants`.
  */
 export function scatteringOf(
-  engine: {
-    pool(): WorkerPool | null
-    readonly cloudSkyTable?: boolean
-  },
+  engine: { pool(): WorkerPool | null },
   body: RenderBody,
-  wants: ScatteringWants = scatteringWants(engine),
+  wants: ScatteringWants = NOTHING_MORE,
 ): AtmosphereScattering | null {
   const haze = body.appearance.haze
   if (haze === null) return null

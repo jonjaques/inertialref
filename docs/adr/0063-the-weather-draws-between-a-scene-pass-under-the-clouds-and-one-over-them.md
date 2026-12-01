@@ -9,6 +9,13 @@ Nothing here exists without `?clouds=1`, and nothing draws until
 `engine.clouds.on` is set. What it draws is a placeholder: the density is
 uncalibrated and the light is first order, so the figures below are costs and
 errors of the passes, and no image says how a cloud looks.
+Amended 28 Nov 2026 by
+[ADR-0081](0081-the-native-cloud-march-is-retired.md): the native march this
+frame was built for, its trace, history and composite, is retired. What stands
+is the frame itself, which the port draws in: the scene pass under the clouds,
+the pass over them and its layer (rule 69), and the composite's forms that the
+`over` lever names. The source links to the retired modules are pinned to the
+last commit that holds them.
 
 ## Context
 
@@ -706,14 +713,14 @@ GPU suite. The branch's history holds them.
 
 - The passes: [`cloudOverPass.ts`](../../apps/game/src/render/cloudOverPass.ts),
   [`cloudLayers.ts`](../../apps/game/src/render/cloudLayers.ts),
-  [`cloudFrameNode.ts`](../../apps/game/src/render/cloudFrameNode.ts),
+  [`cloudFrameNode.ts`](https://github.com/jonjaques/inertialref/blob/8ee90b99/apps/game/src/render/cloudFrameNode.ts),
   [`cloudSystem.ts`](../../apps/game/src/render/cloudSystem.ts). The trace and
-  the history: [`cloudTrace.ts`](../../apps/game/src/render/cloudTrace.ts),
-  [`cloudMarch.ts`](../../apps/game/src/render/cloudMarch.ts),
-  [`cloudHistory.ts`](../../apps/game/src/render/cloudHistory.ts). The
+  the history: [`cloudTrace.ts`](https://github.com/jonjaques/inertialref/blob/8ee90b99/apps/game/src/render/cloudTrace.ts),
+  [`cloudMarch.ts`](https://github.com/jonjaques/inertialref/blob/8ee90b99/apps/game/src/render/cloudMarch.ts),
+  [`cloudHistory.ts`](https://github.com/jonjaques/inertialref/blob/8ee90b99/apps/game/src/render/cloudHistory.ts). The
   composite:
-  [`cloudComposite.ts`](../../apps/game/src/render/cloudComposite.ts),
-  [`cloudCompositeAir.ts`](../../apps/game/src/render/cloudCompositeAir.ts),
+  [`cloudComposite.ts`](https://github.com/jonjaques/inertialref/blob/8ee90b99/apps/game/src/render/cloudComposite.ts),
+  [`cloudCompositeAir.ts`](https://github.com/jonjaques/inertialref/blob/8ee90b99/apps/game/src/render/cloudCompositeAir.ts),
   [`cloudFront.ts`](../../apps/game/src/render/cloudFront.ts). The levers:
   [`cloudLevers.ts`](../../apps/game/src/render/cloudLevers.ts).
 - Rule 69 in [the invariants](../agents/invariants.md#rule-69).

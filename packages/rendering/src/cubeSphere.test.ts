@@ -11,10 +11,8 @@ import {
 } from './cubeSphere.ts'
 
 /*
- * The weather cube's addressing: what the maps bake into, what the far
- * atlases read, and what `cloudGeometry.ts`'s `cubeAtlasUv` reproduces on the
- * GPU. The face rule and the warp are the contract between the two sides, so
- * they are pinned here as properties of every direction, not of a few.
+ * The weather cube's addressing. The face rule and the warp are the
+ * contract of every atlas laid out over it, so they are pinned here as properties of every direction, not of a few.
  */
 
 const FACES = [0, 1, 2, 3, 4, 5] as const
