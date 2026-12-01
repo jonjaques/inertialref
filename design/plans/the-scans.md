@@ -398,6 +398,15 @@ only if both figures hold.
    ShareAlike (§2), and the publisher of record states otherwise for this
    product, which the owner accepts. The credit, which names NASA and USGS
    and not the authors, is corrected with decision 4's change.
+6. **Ceres and Vesta keep `public-domain`, with the basis stated.** Both
+   mosaics are NASA Dawn data in the PDS that DLR produced. USGS's
+   [page for Ceres](https://astrogeology.usgs.gov/search/map/ceres_dawn_fc_global_mosaic_400m)
+   gives "None" as its access constraint and "please cite authors" as its
+   use constraint, and states no license. The label is this repository's
+   reading of that and not a grant, and the source record says so. Pluto's
+   and Charon's pages read the same way. So phase 1's manifest carries, for
+   every `public-domain` entry, the sentence the label rests on and where it
+   was read.
 
 **Open.**
 
