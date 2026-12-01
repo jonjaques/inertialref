@@ -35,6 +35,47 @@ const entries = (ranges, { resets = [1, 1], opacity = 0.2 } = {}) =>
   ranges.map((range, i) => ({ k: 40 + i, range, opacity, resets: resets[i] }))
 
 describe('a flagged step, classified', () => {
+  it('calls the positive control an error: the weather drawn changes across its step, settled samples or none', () => {
+    // The port reports no opacity and no range, and the settled samples
+    // replay the change, which is where boundary evidence would be asked for.
+    const changed = [
+      { k: 150, weather: 'stratocumulus', resets: 3, stepped: false },
+      { k: 151, weather: 'overcast', resets: 4, stepped: true },
+    ]
+    for (const settled of [null, { a: 120, b: 114 }])
+      expect(
+        classifyStep({
+          step: step({ from: 150, to: 151 }),
+          cast: { a: 120, b: 114 },
+          settled,
+          entries: changed,
+        }),
+      ).toMatchObject({ kind: 'error', cause: 'weather', fails: true })
+    // A cut's change of picture changes the weather with no step of the
+    // path's: it is read as any other step, here against no stills.
+    const cut = classifyStep({
+      step: step({ from: 30, to: 31 }),
+      cast: { a: 120, b: 114 },
+      settled: null,
+      entries: [
+        { k: 30, weather: 'fair-cumulus', stepped: false },
+        { k: 31, weather: 'overcast', stepped: false },
+      ],
+    })
+    expect(cut.kind).toBe('unresolved')
+    // One weather throughout is no such change.
+    const one = classifyStep({
+      step: step(),
+      cast: { a: 180, b: 173 },
+      settled: null,
+      entries: [
+        { k: 40, weather: 'overcast' },
+        { k: 41, weather: 'overcast' },
+      ],
+    })
+    expect(one.kind).toBe('unresolved')
+  })
+
   it('calls a real entry what the stills hold with the range falling through 2 km', () => {
     const finding = classifyStep({
       step: step(),

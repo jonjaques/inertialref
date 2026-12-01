@@ -147,7 +147,42 @@ export function weatherPath(command) {
   const h0 = path.height ?? stance0?.height ?? 0
   const heading = (path.heading ?? (stance0?.heading ?? 0) / DEG) * DEG
 
+  // A step the port draws, for the detector's positive control: the
+  // path's cloud levers set at one frame and held from there (`STEPPED`).
+  let stepped = false
+  // What an earlier step changed, put back: only the levers that still hold
+  // the step's value, so a picture taken since keeps its own.
+  const unstep = () => {
+    if (state.stepRestore === undefined) return
+    const { replaced, injected } = state.stepRestore
+    const back = Object.fromEntries(
+      Object.entries(replaced).filter(
+        ([key]) => engine.clouds[key] === injected[key],
+      ),
+    )
+    if (Object.keys(back).length > 0)
+      engine.clouds = { ...engine.clouds, ...back }
+    state.stepRestore = undefined
+  }
   const apply = (k) => {
+    // Another path on the page puts back what an earlier one's step changed.
+    if (path.step === undefined) unstep()
+    if (path.step !== undefined && !stepped && k >= path.step.frame) {
+      // What the step replaces, kept on the page across invocations, so a
+      // seek back before the step puts it back.
+      if (state.stepRestore === undefined)
+        state.stepRestore = {
+          replaced: Object.fromEntries(
+            Object.keys(path.step.levers).map((key) => [
+              key,
+              engine.clouds[key],
+            ]),
+          ),
+          injected: path.step.levers,
+        }
+      engine.clouds = { ...engine.clouds, ...path.step.levers }
+      stepped = true
+    } else if (path.step !== undefined && k < path.step.frame) unstep()
     if (path.kind === 'descent') {
       const height = descentHeight(h0, path.rate, k)
       observatory.setStanceHeight(height)
@@ -187,6 +222,11 @@ export function weatherPath(command) {
       longitude: surface?.stance.longitude ?? null,
       time: observatory.time,
       regime: clouds?.regime ?? null,
+      // The weather the frame drew, and whether the path's step has fired:
+      // the classifier reads a step across the step's own change of weather
+      // as that change, and a cut's change of weather as anything else.
+      weather: clouds?.appliedWeather ?? null,
+      stepped,
       resets: clouds?.resets ?? null,
       opacity: clouds?.opacity ?? null,
       range: clouds?.range ?? null,
@@ -199,8 +239,10 @@ export function weatherPath(command) {
       throw new Error(`weatherPath: seek to frame ${String(frame)}`)
     // A clock's frame 0 is its start instant, held: the settle before the
     // cast is taken there, and `start` then runs it.
-    if (path.kind === 'clock') observatory.setTime(path.start)
-    else apply(frame)
+    if (path.kind === 'clock') {
+      unstep()
+      observatory.setTime(path.start)
+    } else apply(frame)
     return read(frame)
   }
 
@@ -292,6 +334,26 @@ const SLOW = {
   pitch: [-87.995, 5, 20_000, 2_000],
 }
 const FAST = { ...SLOW, rate: 0.04 }
+/**
+ * The slow descent with a step the clouds alone draw: at frame 150, 65 km up
+ * and looking straight down on G6's deck, the weather goes from G6's
+ * stratocumulus to overcast and stays. Another weather on the same body cuts
+ * the port's history (`clouds.ts`), so the change lands in one frame, and a
+ * page with the clouds off draws nothing of it: on the rig the frame's mean
+ * drops 6 levels at once, against a trend of one a frame.
+ *
+ * The port's history spreads any other change it draws over 60 to 90
+ * frames, a ramp a detector of one frame's steps does not see: the low lane's
+ * density from 0.2 to 2 moves the mean 4 levels in its first three frames.
+ * A cut of the sensor's history, the instant set to itself, lands at once and
+ * draws 16 levels with the clouds off too, so it is the sensor's step and not
+ * the clouds'. The step detector must flag this cast against its own off arm
+ * and pass the slow descent.
+ */
+const STEPPED = {
+  ...SLOW,
+  step: { frame: 150, levers: { weather: 'overcast' } },
+}
 
 /** The frame in a cut or a scrub's cast its event falls at: half a second in. */
 export const EVENT_AT = 30
@@ -364,6 +426,18 @@ export const CASTS = Object.freeze([
     control: `${G6}-slow-off`,
     checks: ['C4'],
     why: 'the slow descent under the world’s own climate',
+  },
+  {
+    id: G6,
+    speed: 'stepped',
+    path: STEPPED,
+    frames: descentFrames(400_000, 0.012),
+    // Its own clouds-off arm, which takes the same cut: the sensor's whole
+    // history goes with it, exposure and upscaler too, so only a step the
+    // off arm lacks is the clouds'.
+    role: 'injected-defect',
+    checks: ['§4'],
+    why: 'the detector’s positive control: a step the port draws at one frame',
   },
   {
     id: G6,

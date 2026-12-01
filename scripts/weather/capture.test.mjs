@@ -132,6 +132,7 @@ describe('the capture’s plan', () => {
       'g6/slow',
       'g6/fast',
       'g6/climate',
+      'g6/stepped',
       'g6/zoom',
       'g5/fly',
       'g1/fly',
@@ -240,6 +241,53 @@ describe('the capture’s plan', () => {
     expect(() =>
       parseCapture(['--phase', '1', '--dry-run', '--cast', 'weather-g9']),
     ).toThrow(/names no cast/)
+    // A run lever over the one the control steps would leave it no step.
+    expect(() =>
+      parseCapture([
+        '--phase',
+        '1',
+        '--dry-run',
+        '--lever',
+        'weather=overcast',
+      ]),
+    ).toThrow(/steps that lever itself/)
+    expect(() =>
+      parseCapture([
+        '--phase',
+        '1',
+        '--dry-run',
+        '--lever',
+        'weather=overcast',
+        '--cast',
+        'weather-g6-descent-slow',
+      ]),
+    ).not.toThrow()
+    // The off arm alone takes no run lever; a settled sample of the path
+    // takes them, and would lose its step.
+    expect(() =>
+      parseCapture([
+        '--phase',
+        '1',
+        '--dry-run',
+        '--lever',
+        'weather=overcast',
+        '--cast',
+        'weather-g6-descent-stepped-off',
+      ]),
+    ).not.toThrow()
+    expect(() =>
+      parseCapture([
+        '--phase',
+        '1',
+        '--dry-run',
+        '--no-casts',
+        '--no-default-samples',
+        '--lever',
+        'weather=overcast',
+        '--samples',
+        'weather-g6-descent-stepped:149..150',
+      ]),
+    ).toThrow(/steps that lever itself/)
     // One arm by its name: C4's cast beside the control it is read against.
     const pair = parseCapture([
       '--phase',
@@ -268,9 +316,21 @@ describe('the capture’s plan', () => {
       ['volume', 'guard-pair'],
       ['deck', 'deck'],
     ])
-    // No cast injects a defect: none the port draws steps on its own.
-    expect(plan.some((one) => one.role === 'injected-defect')).toBe(false)
-    expect(plan.filter((one) => one.role === 'clouds-off').length).toBe(9)
+    // One cast injects a defect, a step the port draws, with its own off
+    // arm, which takes the same cut: the detector's positive control.
+    expect(
+      plan
+        .filter((one) => one.role === 'injected-defect')
+        .map((one) => `${one.preset} ${one.arm}`),
+    ).toEqual(['weather-g6-descent stepped on'])
+    expect(
+      plan.filter(
+        (one) =>
+          one.role === 'clouds-off' &&
+          one.preset === 'weather-g6-descent stepped',
+      ),
+    ).toHaveLength(1)
+    expect(plan.filter((one) => one.role === 'clouds-off').length).toBe(10)
     const entry = plan.find((one) =>
       one.preset.startsWith('weather-g5-inside-fly'),
     )
@@ -1178,7 +1238,9 @@ function fakePage({ surface = true } = {}) {
     clock: [],
     preset: [],
     time: [],
+    levers: [],
   }
+  const levers = { on: true, weather: 'stratocumulus' }
   let lens = { focalLength: 20, gauge: 24, zoom: 1 }
   const frames = []
   const observatory = {
@@ -1215,6 +1277,14 @@ function fakePage({ surface = true } = {}) {
       frames.push(callback)
     },
     engine: {
+      // The frame a write lands on: the heights the path set before it.
+      get clouds() {
+        return { ...levers }
+      },
+      set clouds(next) {
+        calls.levers.push([calls.height.length, next.weather])
+        Object.assign(levers, next)
+      },
       framingLens: () => lens,
       requestLens: (next) => {
         lens = next
@@ -1274,6 +1344,75 @@ describe('the page-side path', () => {
     // Stopped: no frame runs after it.
     page.step(10)
     expect(page.calls.height).toHaveLength(slow.frames + 6)
+  })
+
+  it('steps the weather at one frame of the stepped descent and holds it, and a seek past the frame takes it too', async () => {
+    const page = fakePage()
+    await send(page, INSTALL_PATH)
+    const stepped = CASTS.find((one) => one.speed === 'stepped')
+    await send(page, startPath(stepped.path))
+    page.step(400)
+    await send(page, stopPath())
+    // Set once, on frame 150 of the loop, and never again.
+    expect(page.calls.levers).toEqual([[150, 'overcast']])
+    const seeking = fakePage()
+    await send(seeking, INSTALL_PATH)
+    await send(seeking, seekPath(stepped.path, 149))
+    expect(seeking.calls.levers).toEqual([])
+    await send(seeking, seekPath(stepped.path, 200))
+    expect(seeking.calls.levers).toHaveLength(1)
+    // Back before the step, the weather the step replaced comes back, and a
+    // cast started from there steps again at frame 150.
+    await send(seeking, seekPath(stepped.path, 149))
+    expect(seeking.calls.levers.at(-1)[1]).toBe('stratocumulus')
+    await send(seeking, startPath(stepped.path))
+    seeking.step(200)
+    await send(seeking, stopPath())
+    expect(seeking.calls.levers.at(-1)[1]).toBe('overcast')
+  })
+
+  it('puts the weather back when another path starts on a page a step changed', async () => {
+    const page = fakePage()
+    await send(page, INSTALL_PATH)
+    const stepped = CASTS.find((one) => one.speed === 'stepped')
+    await send(page, seekPath(stepped.path, 200))
+    await send(page, startPath(CASTS[0].path))
+    page.step(2)
+    await send(page, stopPath())
+    expect(page.calls.levers.map(([, weather]) => weather)).toEqual([
+      'overcast',
+      'stratocumulus',
+    ])
+  })
+
+  it('puts back only what still holds the step’s value, and before a clock’s seek too', async () => {
+    const stepped = CASTS.find((one) => one.speed === 'stepped')
+    const clock = CASTS.find((one) => one.path.kind === 'clock')
+    // A picture taken since the step keeps its own weather.
+    const page = fakePage()
+    await send(page, INSTALL_PATH)
+    await send(page, seekPath(stepped.path, 200))
+    page.context.engine.clouds = { weather: 'fair-cumulus' }
+    await send(page, seekPath({ kind: 'hold' }, 0))
+    expect(page.context.engine.clouds.weather).toBe('fair-cumulus')
+    // A clock's seek puts the step's weather back before it settles.
+    const ticking = fakePage()
+    await send(ticking, INSTALL_PATH)
+    await send(ticking, seekPath(stepped.path, 200))
+    await send(ticking, seekPath(clock.path, 0))
+    expect(ticking.context.engine.clouds.weather).toBe('stratocumulus')
+  })
+
+  it('takes the capture’s own order, a seek to frame 0 and then a start, with one step', async () => {
+    const page = fakePage()
+    await send(page, INSTALL_PATH)
+    const stepped = CASTS.find((one) => one.speed === 'stepped')
+    await send(page, seekPath(stepped.path, 0))
+    await send(page, startPath(stepped.path))
+    page.step(400)
+    await send(page, stopPath())
+    // Once, on the loop's frame 150: the seek set one height before it.
+    expect(page.calls.levers).toEqual([[151, 'overcast']])
   })
 
   it('seeks a frame of a path from its own origin, however often it is asked', async () => {
