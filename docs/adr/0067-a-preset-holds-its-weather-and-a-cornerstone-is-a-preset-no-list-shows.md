@@ -9,7 +9,9 @@ ground's tail, and the sun is solved over a place that moves; amended
 keeps the setting's clouds, and the planetarium lists the cornerstones and
 two air checks on Mars while the setting is on. Amended 19 Nov 2026 to
 report the weather that each renderer applies and show the section when
-the page can draw volumetric clouds. Amends
+the page can draw volumetric clouds. Amended 28 Nov 2026 by
+[ADR-0080](0080-the-port-draws-our-weather-through-its-own-map.md): the port
+applies the request too, and reports `drawn`. Amends
 [ADR-0033](0033-presets-hold-a-photographic-instant.md): version 3 of the
 presets format, and a second bundled list. The volume the weather draws is
 [ADR-0063](0063-the-weather-draws-between-a-scene-pass-under-the-clouds-and-one-over-them.md)'s

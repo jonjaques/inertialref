@@ -1,6 +1,8 @@
 import { getLogger, invariant } from '@inertialref/shared'
 import type { AtmosphereRecipe, RenderBody } from '@inertialref/rendering'
 import type { Body } from '@inertialref/universe'
+import type { BodyWeather } from '@inertialref/rendering'
+import { Quaternion as Q } from '@inertialref/spatial'
 import {
   type CloudRenderReport,
   cloudReportIdle,
@@ -56,6 +58,9 @@ import type {
 } from './cloudSystem.ts'
 import { cloudsMaterial } from './cloudsMaterial.ts'
 import { type CloudsShadow, createCloudsShadow } from './cloudsShadow.ts'
+import { type CloudsWeather, createCloudsWeather } from './cloudsWeather.ts'
+import { type CoverBasis, coverBasis } from './cloudsCover.ts'
+import type { CloudWeather } from './cloudLevers.ts'
 import { cloudsTargetBytes } from './cloudsTargets.ts'
 import { sceneFarDepth } from './sceneDepth.ts'
 import { createCloudsAtmosphere } from './cloudsAtmosphere.ts'
@@ -135,6 +140,10 @@ interface CloudsAssets {
   readonly air: CloudsAir
   /** The shadow the page's materials read, which the chain on screen fills. */
   readonly shadow: CloudsShadow
+  /** `cloudsWeatherOf`: the weather a body is drawn with under the lever. */
+  readonly weatherOf: (body: Body, lever: CloudWeather) => BodyWeather
+  /** Our weather in the port's map, which the chain on screen bakes. */
+  readonly weather: CloudsWeather
 }
 
 /** One string per distinct air: two bodies that share it share a rig. */
@@ -324,6 +333,8 @@ function build(
     pass.updateBeforeType = NodeUpdateType.RENDER
     const context = pass.cloudsContext
     Object.assign(context, assets.textures)
+    // Our weather through the map's own structure (`cloudsWeather.ts`).
+    context.weatherSampler = assets.weather.samplerFor(context)
     const march = pass.updateBefore.bind(pass)
     pass.updateBefore = (frame) => {
       rig.marches += 1
@@ -468,6 +479,16 @@ function build(
   })
 
   let served: RenderBody | null = null
+  /** The weather and the cover's basis last asked for: rebuilt on a change only. */
+  let weatherFor: {
+    readonly address: string
+    readonly lever: CloudWeather
+    readonly weather: BodyWeather
+  } | null = null
+  let basisFor: {
+    readonly anchor: CloudsAnchor
+    readonly basis: CoverBasis
+  } | null = null
   // The served body's air is not known yet: its tables are still baking.
   let airPending = false
   let anchor: CloudsAnchor | null = null
@@ -501,8 +522,9 @@ function build(
       // that shares it with the page splits it out for every visit to load.
       leversHash: null,
       served: served?.address ?? null,
-      // The port draws its own weather map on the served body.
-      appliedWeather: null,
+      // The lever's weather, drawn through the port's map (`cloudsWeather.ts`).
+      appliedWeather:
+        on && typeof levers?.weather === 'string' ? levers.weather : null,
       regime: on ? 'converging' : 'off',
       extents: {
         render: [scenePass.renderTarget.width, scenePass.renderTarget.height],
@@ -593,6 +615,45 @@ function build(
       atmosphere.sunDirectionECEF.value.copy(context.sunDirection)
       context.time = inputs.renderTime % 86_400
       context.frame = inputs.levers.jitterFrame ?? frames
+      // Our weather: the lever's, on the served body, round the anchor.
+      const record = inputs.record(body.address)
+      if (record !== null) {
+        const lever = inputs.levers.weather
+        if (
+          weatherFor?.address !== body.address ||
+          weatherFor.lever !== lever
+        ) {
+          // Another weather on the same body: what the histories hold is the
+          // last one's.
+          if (weatherFor?.address === body.address) reset()
+          weatherFor = {
+            address: body.address,
+            lever,
+            weather: assets.weatherOf(record, lever),
+          }
+        }
+        if (basisFor?.anchor !== anchor)
+          basisFor = { anchor, basis: coverBasis(anchor.point) }
+        assets.weather.update(
+          context,
+          {
+            weather: weatherFor.weather,
+            basis: basisFor.basis,
+            sun: Q.rotate(Q.conjugate(body.orientation), sun),
+            time: inputs.renderTime,
+            key: `${body.address}:${lever}:${anchor.point.x}:${anchor.point.y}:${anchor.point.z}:${rig.key ?? ''}`,
+          },
+          settings.authored,
+        )
+      }
+      /*
+       * The port compiles each layer's channel and which lanes are on into
+       * its graphs, and polls for a change once a frame in its own update,
+       * after the shadow pass has been prepared. The weather has just
+       * written the lanes, so the shadow of this frame is built from them.
+       */
+      context.checkLocalWeatherChannels()
+      context.checkLayerStructure()
       // The march's stride by the eye's height over the layers' top.
       let top = 0
       for (const layer of context.cloudLayers)
@@ -710,6 +771,8 @@ function build(
     },
     captureRadiance: () => radianceMeter.request(),
     resetHistory() {
+      // The sensor's cut — a new picture or held instant — is the weather's.
+      assets.weather.cut()
       reset()
     },
     async warm(progress = () => {}) {
@@ -774,17 +837,18 @@ let page: Promise<Clouds> | null = null
  * settings, and `engine.cloudTunables` would forget the preset and every tunable
  * the page had written.
  *
- * `wet` is `cloudsServed` and `air` is `cloudsAirParameters`, handed in and
- * not imported: this chunk sharing the weather's or the air's modules with
- * the page re-partitions them, and the page then loads one chunk more on
- * every visit (`check-site-chunks.mjs`).
+ * `wet` is `cloudsServed`, `air` is `cloudsAirParameters` and `weatherOf` is
+ * `cloudsWeatherOf`, handed in and not imported: this chunk sharing the
+ * weather's or the air's modules with the page re-partitions them, and the
+ * page then loads one chunk more on every visit (`check-site-chunks.mjs`).
  */
 export function loadClouds(
   wet: (body: Body) => boolean,
   air: CloudsAir,
+  weatherOf: CloudsAssets['weatherOf'],
   preset: string | null = null,
 ): Promise<Clouds> {
-  page ??= load(wet, air, preset).catch((cause: unknown) => {
+  page ??= load(wet, air, weatherOf, preset).catch((cause: unknown) => {
     // A load that failed is nobody's to keep: the next canvas asks again.
     page = null
     throw cause
@@ -795,6 +859,7 @@ export function loadClouds(
 async function load(
   wet: (body: Body) => boolean,
   air: CloudsAir,
+  weatherOf: CloudsAssets['weatherOf'],
   preset: string | null,
 ): Promise<Clouds> {
   const textures = await loadBakedCloudTextures({
@@ -805,11 +870,19 @@ async function load(
   })
   const settings = createCloudsSettings(preset)
   const shadow = createCloudsShadow()
-  const assets: CloudsAssets = { textures, wet, air, shadow }
+  const weather = createCloudsWeather()
+  const assets: CloudsAssets = {
+    textures,
+    wet,
+    air,
+    shadow,
+    weatherOf,
+    weather,
+  }
   return {
     factory: Object.assign(
       (deps: CloudSystemDeps) => build(deps, assets, settings),
-      { createFront, appliesWeather: false },
+      { createFront, appliesWeather: true },
     ),
     handle: settings,
     install(renderer) {

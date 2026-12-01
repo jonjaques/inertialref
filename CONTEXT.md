@@ -14058,6 +14058,41 @@ levels of a cell's mean, most where the path did not move between frames,
 from 296 km to 50 km. The first gate run on the commit failed in `test` while
 the production preview ran beside it; a forced rerun on the same tree passed.
 
+## The port draws our weather through its own map, and its weather coordinate snaps on its face's middle (28 Nov 2026)
+
+The port reads a weather texel as a potential and draws cloud past one
+global threshold, so a place's cover is the share of the map's texels past
+it. A patched weather read shifts each lane so the map's quantile of our
+cover falls on the threshold.
+[ADR-0080](docs/adr/0080-the-port-draws-our-weather-through-its-own-map.md)
+At G1, fair-weather cumulus, the stock map drew a stratocumulus deck under
+cirrus; ours draws separate cumulus over a clear sky. Under the climate, two
+places 500 km apart draw different skies, and three hours on the clouds have
+moved.
+
+The first climate stills 500 km apart drew the same cloud shapes in the same
+places: every anchor stands the eye on one point of the port's map. The
+map's offset now puts each anchor's own place there, and drifts with the low
+level's wind.
+
+The stock map's R and G channels are a quarter and two fifths exact zeros,
+which no shift of the threshold can take past three quarters cover without
+every clear texel turning at once. A thirty-second of another channel breaks
+the ties.
+
+The square cells at G1 at device resolution survived a bilinear read, a cubic
+B-spline on each mip's own grid (0.63 ms more), a constant cover, and the
+shape detail and turbulence off. The port's east cube coordinate is
+`sqrt(1.5 + mx² − my² − 0.5·sqrt(q² − 24mx²))`, and in float32 the
+difference is ε on the face's middle meridian: steps of 3e-4, 1.4 km of
+weather, on a north–south line through every anchor. Standing the anchor at
+cube coordinate 0.5 cured it with the plain read. The CPU twin in
+`cloudsCover.test.ts` meets the same cancellation at float64's √ε.
+
+`weatherClimate.ts` imported `GENUS_TABLE` from the module that imports the
+Mie tables, 190 kB gzipped; `check-chunks` refused `App`'s static chunks the
+moment the page asked for a body's weather. The table has a module of its own.
+
 ## Known gaps
 
 - **The cloud guide still needs a human on headphones.** Spoken delivery across

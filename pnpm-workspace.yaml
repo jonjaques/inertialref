@@ -61,5 +61,15 @@ overrides:
 #                  state, the second throws in `_finishPreCompile` (#35315),
 #                  and its pipeline is registered and never built, so the
 #                  object it was for draws nothing.
+#
+# And one seam the cloud port has and does not expose, offered upstream and
+# deleted with the release that exposes it (the plan's third rung, a patch,
+# design/plans/the-clouds.md §2):
+#
+#   three-clouds-webgpu  `CloudsContext.weatherSampler`: a consumer's read of
+#                  the weather map, through `sampleWeather`'s `weatherSampler`
+#                  argument, which only the port's evolving weather fills.
+#                  The game reads its own weather through it (ADR-0080).
 patchedDependencies:
+  three-clouds-webgpu: patches/three-clouds-webgpu.patch
   three@0.187.0: patches/three@0.187.0.patch

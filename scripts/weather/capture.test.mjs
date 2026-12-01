@@ -608,7 +608,7 @@ describe('what the capture refuses', () => {
     )
   })
 
-  it('accepts a settled port plate only with its own body, its stock weather and the full trace readback', () => {
+  it('accepts a settled port plate only with its own body, the picture’s weather drawn and the full trace readback', () => {
     const id = 'weather-g6-descent'
     const clouds = {
       on: true,
@@ -618,7 +618,7 @@ describe('what the capture refuses', () => {
     }
     const port = {
       ...read,
-      weather: 'renderer-default',
+      weather: 'drawn',
       port: { preset: 'high', frame: { marches: 130 } },
       clouds,
       cloud: { texels: 12, share: 0, meanClear: 0.3, meanCloud: null },
@@ -626,7 +626,7 @@ describe('what the capture refuses', () => {
     expect(checkStill(id, 'volume', port, 'port')).toBe(port)
     for (const bad of [
       { ...port, port: null },
-      { ...port, weather: 'drawn' },
+      { ...port, weather: 'renderer-default' },
       { ...port, clouds: { ...clouds, served: null } },
       { ...port, clouds: { ...clouds, settle: { pending: true } } },
       { ...port, cloud: { ...port.cloud, texels: 8 } },

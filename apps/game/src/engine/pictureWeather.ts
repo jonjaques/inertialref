@@ -64,7 +64,8 @@ const weatherOf = (regime: string): CloudWeather | null =>
  *   and the picture's body forced when it is outside the served set
  *   (`cloudsServed`), which is how the volume draws at all over Earth, with
  *   its authored deck. Inside the set no force is needed, and none is written.
- *   The native march applies the request. The port draws its own weather.
+ *   The renderer applies the request (`clouds.ts` draws it through the
+ *   port's weather map).
  * - No clouds on the page, no WebGPU, or an unknown regime: the volume off
  *   and nothing forced.
  * - No weather at all: the page's default. Where the player's setting draws
@@ -91,11 +92,12 @@ export function pictureWeatherLevers(
     }
   const requested = weatherOf(weather.regime)
   // A saved picture can name an authored deck outside the wet-world set.
-  // Only an explicit renderer link may force the stock volume over that deck.
+  // Only an explicit renderer link may force the volume over that deck: an
+  // ordinary page keeps Earth's.
   if (
     !page.available ||
     requested === null ||
-    (page.byDefault === true && !page.served && !page.appliesWeather)
+    (page.byDefault === true && !page.served)
   )
     return { levers: off, outcome: 'unavailable' }
   return {

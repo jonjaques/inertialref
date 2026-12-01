@@ -405,8 +405,18 @@ export class Observatory {
   get heldTime(): number | null {
     return this.#clock.heldTime
   }
+  /**
+   * How many times the instant has been set or released to live. Each is a
+   * jump of the picture's clock, where running, pausing and a new rate are
+   * not, so a picture's histories start again on a change of it.
+   */
+  get timeSets(): number {
+    return this.#timeSets
+  }
+  #timeSets = 0
   setTime(time: number | null): void {
     this.#changed()
+    this.#timeSets += 1
     this.#clock.set(time)
   }
 

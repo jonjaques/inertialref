@@ -2,7 +2,7 @@ import { deriveSeed, type Seed } from '@inertialref/procedural'
 import type { Vec3 } from '@inertialref/spatial'
 import type { Body } from '@inertialref/universe'
 import { periodIndex, reduceTurns } from './weatherClock.ts'
-import { GENUS_TABLE } from './weatherGenus.ts'
+import { GENUS_TABLE } from './weatherGenusTable.ts'
 import { baseNoiseTexture } from './weatherNoise.ts'
 import {
   BLOB_MEAN,

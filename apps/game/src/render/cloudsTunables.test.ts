@@ -232,3 +232,17 @@ describe('the clouds settings', () => {
     expect(() => createCloudsSettings('best')).toThrow('no such preset')
   })
 })
+
+describe('what the author holds', () => {
+  it('holds an overridden path, and the layers and the coverage under a cloud type', () => {
+    const settings = createCloudsSettings('high')
+    expect(settings.authored('cloudLayers.0.altitude')).toBe(false)
+    settings.set({ 'cloudLayers.0.altitude': 900 })
+    expect(settings.authored('cloudLayers.0.altitude')).toBe(true)
+    expect(settings.authored('cloudLayers.1.height')).toBe(false)
+    settings.cloudType(settings.cloudTypes[0] as never)
+    expect(settings.authored('cloudLayers.1.height')).toBe(true)
+    expect(settings.authored('coverage')).toBe(true)
+    expect(settings.authored('localWeatherOffset')).toBe(false)
+  })
+})

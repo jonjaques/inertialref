@@ -512,7 +512,7 @@ export const sampleArgs = (
 function checkScene(read, arm, renderer, refuse) {
   if (read.boot !== 'booted') refuse(`the boot phase is ${String(read.boot)}`)
   const port = arm === 'volume' && renderer === 'port'
-  const expected = port ? 'renderer-default' : ARM_WEATHER[arm]
+  const expected = ARM_WEATHER[arm]
   if (read.weather !== expected)
     refuse(
       `its weather is ${String(read.weather)}, where the ${arm} arm wants ${expected}`,

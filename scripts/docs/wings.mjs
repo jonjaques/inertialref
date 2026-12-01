@@ -278,6 +278,10 @@ export const WINGS = [
             'docs/adr/0079-from-orbit-the-ports-march-steps-by-the-layers-depth.md',
             'The clouds from orbit',
           ],
+          [
+            'docs/adr/0080-the-port-draws-our-weather-through-its-own-map.md',
+            'Our weather in the clouds',
+          ],
         ],
       },
     ],

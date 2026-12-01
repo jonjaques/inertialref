@@ -106,6 +106,9 @@ export function Sensor({
           engine.harness.observatory.timePaused
             ? engine.harness.observatory.heldTime
             : '',
+          // A set or a release of the instant jumps the clock even while it
+          // runs, and with it the weather the clouds were drawing.
+          engine.harness.observatory.timeSets,
         ].join(':')
         const view = engine.scene()
         return {

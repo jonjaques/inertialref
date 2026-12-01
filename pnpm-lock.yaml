@@ -186,6 +186,7 @@ overrides:
   '@takram/three-geospatial': file:./vendor/takram-three-geospatial-0.9.1+fork.8.tgz
 
 patchedDependencies:
+  three-clouds-webgpu: 6b07895b0ddb8b54591528d0a80e1dee04773c58a7ee205ae51a79916b6551b0
   three@0.187.0: 292cd7edb2ca5da2b1c795176c9cc9fb4ec34e58fe24d12ac60a47bb49a91cf7
 
 importers:
@@ -392,7 +393,7 @@ importers:
         version: 0.187.0(patch_hash=292cd7edb2ca5da2b1c795176c9cc9fb4ec34e58fe24d12ac60a47bb49a91cf7)
       three-clouds-webgpu:
         specifier: https://github.com/johnfewell/three-clouds-webgpu/releases/download/v0.1.0-alpha.9/three-clouds-webgpu-0.1.0-alpha.9.tgz
-        version: https://github.com/johnfewell/three-clouds-webgpu/releases/download/v0.1.0-alpha.9/three-clouds-webgpu-0.1.0-alpha.9.tgz(e50b67cd889a442dd80b87ba27f0ce18)
+        version: https://github.com/johnfewell/three-clouds-webgpu/releases/download/v0.1.0-alpha.9/three-clouds-webgpu-0.1.0-alpha.9.tgz(patch_hash=6b07895b0ddb8b54591528d0a80e1dee04773c58a7ee205ae51a79916b6551b0)(e50b67cd889a442dd80b87ba27f0ce18)
       zustand:
         specifier: ^5.1.0
         version: 5.1.0(@types/react@19.3.1)(react@19.3.1)(use-sync-external-store@1.6.0(react@19.3.1))
@@ -9970,7 +9971,7 @@ snapshots:
 
   tapable@2.3.3: {}
 
-  three-clouds-webgpu@https://github.com/johnfewell/three-clouds-webgpu/releases/download/v0.1.0-alpha.9/three-clouds-webgpu-0.1.0-alpha.9.tgz(e50b67cd889a442dd80b87ba27f0ce18):
+  three-clouds-webgpu@https://github.com/johnfewell/three-clouds-webgpu/releases/download/v0.1.0-alpha.9/three-clouds-webgpu-0.1.0-alpha.9.tgz(patch_hash=6b07895b0ddb8b54591528d0a80e1dee04773c58a7ee205ae51a79916b6551b0)(e50b67cd889a442dd80b87ba27f0ce18):
     dependencies:
       '@takram/three-atmosphere': https://github.com/johnfewell/three-geospatial/releases/download/fork-release-8/takram-three-atmosphere-0.19.1%2Bfork.8.tgz(@react-three/fiber@9.8.2(@types/react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0(patch_hash=292cd7edb2ca5da2b1c795176c9cc9fb4ec34e58fe24d12ac60a47bb49a91cf7)))(postprocessing@6.39.6(three@0.187.0(patch_hash=292cd7edb2ca5da2b1c795176c9cc9fb4ec34e58fe24d12ac60a47bb49a91cf7)))(react@19.3.1)(three@0.187.0(patch_hash=292cd7edb2ca5da2b1c795176c9cc9fb4ec34e58fe24d12ac60a47bb49a91cf7))
       '@takram/three-geospatial': file:vendor/takram-three-geospatial-0.9.1+fork.8.tgz(@react-three/fiber@9.8.2(@types/react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0(patch_hash=292cd7edb2ca5da2b1c795176c9cc9fb4ec34e58fe24d12ac60a47bb49a91cf7)))(react@19.3.1)(three@0.187.0(patch_hash=292cd7edb2ca5da2b1c795176c9cc9fb4ec34e58fe24d12ac60a47bb49a91cf7))
