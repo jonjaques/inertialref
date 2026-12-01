@@ -17,6 +17,7 @@ import {
   Node,
   type NodeFrame,
   NodeUpdateType,
+  type PerspectiveCamera,
   PlaneGeometry,
   Scene,
   Vector2,
@@ -56,6 +57,7 @@ import type {
   CloudFrontHandle,
   CloudSystemDeps,
 } from './cloudSystem.ts'
+import { createCloudsCamera } from './cloudsCamera.ts'
 import { cloudsMaterial } from './cloudsMaterial.ts'
 import { type CloudsShadow, createCloudsShadow } from './cloudsShadow.ts'
 import { type CloudsWeather, createCloudsWeather } from './cloudsWeather.ts'
@@ -70,6 +72,7 @@ import type { CloudsAirParameters } from './cloudsAir.ts'
 import { CloudRadianceMeter } from './cloudRadiance.ts'
 import { CloudsDepth } from './cloudsDepth.ts'
 import {
+  ANCHOR_TO_ECEF,
   CLOUDS_ANCHOR_REACH,
   type CloudsAnchor,
   cloudsAnchor,
@@ -94,7 +97,9 @@ import { warmCompile, warmRenderer } from './warmup.ts'
  * this module is the adapter round it, and holds no cloud shader of its own:
  *
  * - **The frame.** Our eye's height, heading and sun go into the port's
- *   Earth frame through one matrix (`cloudsFrame.ts`).
+ *   Earth frame through one matrix (`cloudsFrame.ts`), and the port's world
+ *   is the anchor's frame, which its camera is carried into
+ *   (`cloudsCamera.ts`): its histories hold only where a cloud stands still.
  * - **The depth.** The port stops its march at the scene by sampling a depth
  *   texture, and ours is multisampled, so it reads a one-sample copy
  *   (`cloudsDepth.ts`).
@@ -310,6 +315,11 @@ function build(
   const front = deps.front ?? createFront()
   const sceneMrt = scenePass.getMRT()
   invariant(sceneMrt !== null, 'the clouds need the scene pass’s MRT')
+  invariant(
+    (camera as PerspectiveCamera).isPerspectiveCamera === true,
+    'the clouds need a perspective camera: the port’s own is one',
+  )
+  const sceneCamera = camera as PerspectiveCamera
   assertWebGPUSupported(renderer)
 
   const depth = new CloudsDepth(layout)
@@ -318,11 +328,23 @@ function build(
   const gain = uniform(new Vector3(1, 1, 1))
   /** 0 until the rig's tables are baked: the march runs, and composites nothing. */
   const shown = uniform(0)
+  /*
+   * The port's camera and its world: the anchor's frame, where a cloud
+   * stands still, and not render space, which moves under a standing eye
+   * (`cloudsFrame.ts`). Its world-to-ECEF is therefore a constant.
+   */
+  const portCamera = createCloudsCamera()
+  const anchorToEcef = new Matrix4().fromArray(ANCHOR_TO_ECEF).transpose()
+  /** Render space to the anchor's frame, this frame's (`worldToAnchor`). */
+  const toAnchor = new Matrix4()
+  /** Render space to the port's ECEF, this frame's: what the scene's own points go through. */
+  const toEcef = new Matrix4()
   let last: Record<string, unknown> = {}
 
   const createRig = (air: CloudsAirParameters | null): Rig => {
     const atmosphere = createCloudsAtmosphere(air)
-    atmosphere.camera = camera
+    // The port's own camera, in the port's world, for the air it reads too.
+    atmosphere.camera = portCamera.camera
     // The port's own recipe: the lookup, not the raymarch, between eye and cloud.
     atmosphere.raymarchScattering = false
     // The node announces each table it computes; its types name `dispose` alone.
@@ -333,7 +355,7 @@ function build(
     tablesOf.addEventListener('update', tabled)
 
     const pass = clouds({ sceneDepth: depth.node })
-    pass.camera = camera
+    pass.camera = portCamera.camera
     /*
      * Once per render call, as the scene pass is here (`sensor.ts`): the port
      * ships it once per three frame, a counter only three's own animation
@@ -511,7 +533,6 @@ function build(
   let sinceReset = 0
   let inspected = false
   let disposed = false
-  const matrix = new Matrix4()
   const css = new Vector2()
 
   const reset = (): void => {
@@ -632,9 +653,10 @@ function build(
         reset()
       }
       // The placement is row-major and `fromArray` reads columns.
-      matrix.fromArray(placed.worldToEcef).transpose()
-      context.worldToECEFMatrix.copy(matrix)
-      atmosphere.matrixWorldToECEF.value.copy(matrix)
+      toEcef.fromArray(placed.worldToEcef).transpose()
+      toAnchor.fromArray(placed.worldToAnchor).transpose()
+      context.worldToECEFMatrix.copy(anchorToEcef)
+      atmosphere.matrixWorldToECEF.value.copy(anchorToEcef)
       context.sunDirection.set(placed.sun.x, placed.sun.y, placed.sun.z)
       atmosphere.sunDirectionECEF.value.copy(context.sunDirection)
       context.time = inputs.renderTime % 86_400
@@ -769,17 +791,31 @@ function build(
        * moves the projection between the two, and the port, finding a
        * projection other than the one it prepared for, builds the atlas
        * again and the scene and the march read two of them. The camera's
-       * matrix is the one the render will hold, for the same reason. A rig
-       * whose tables are still baking composites nothing and casts nothing.
+       * matrix is the one the render will hold, for the same reason, and the
+       * port's camera is stood on it here, once, for the shadow and the
+       * march both. A rig whose tables are still baking composites nothing
+       * and casts nothing, and still marches.
+       *
+       * On a renderer's first frame three gives the scene's camera its depth
+       * convention inside the scene's draw, after this, so that frame's
+       * march holds the projection of before it. No rig is lit on a first
+       * frame, and the first lit one starts the histories again.
        */
-      if (!drawing || !rig.lit) {
+      if (!drawing) {
         assets.shadow.release(rig.pass)
         return
       }
       camera.updateMatrixWorld()
-      rig.pass.prepareShadow(renderer, camera)
+      portCamera.follow(sceneCamera, toAnchor)
+      if (!rig.lit) {
+        assets.shadow.release(rig.pass)
+        return
+      }
+      rig.pass.prepareShadow(renderer, portCamera.camera)
       // As strongly as the composite: a volume fading out casts as it fades.
-      assets.shadow.follow(rig.pass, shown.value)
+      // The scene's points are render space's, and reach the atlas through
+      // this frame's own matrix.
+      assets.shadow.follow(rig.pass, toEcef, shown.value)
     },
     endFrame() {
       // The configured stride back in the context, where the settings and
@@ -821,6 +857,13 @@ function build(
       })
       progress()
       await inner.warm(renderer)
+      /*
+       * three runs a node's `updateBefore` while it compiles it, so the
+       * port has marched outside a frame, with the camera and the matrices
+       * the last one left. A chain that has drawn starts its histories
+       * again; one that has not does so on its first frame.
+       */
+      if (frames > 0) reset()
       progress()
       progress()
       progress()

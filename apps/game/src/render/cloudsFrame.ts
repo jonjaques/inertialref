@@ -29,6 +29,24 @@ import type {
  * true meters about the eye (a body in the near field is uncompressed), which
  * is where the port's depth test against the scene is meaningful. A
  * compressed body's depth is not metric, and nothing here corrects it.
+ *
+ * The port is not handed render space as its world. It keeps histories, its
+ * march's and its shadow atlas's, and finds where a cloud stood a frame ago
+ * by the view matrix it was handed then, in the world it was handed
+ * (`CameraUniforms`' reprojection, the cascades' own matrices). That holds in
+ * a world its clouds stand still in, and render space is not one: its origin
+ * is a snapped point of the system's frame, so an eye standing on Earth moves
+ * through it at Earth's own velocity, 485 m a frame at 60 Hz, and is put
+ * back some 3.6 km each time the origin is taken again, every tenth frame
+ * at that rate, while the clouds, fixed to the body, move with the eye.
+ * Read through render space, every history is fetched as if the camera had
+ * flown a frame's 485 m past standing clouds, and 3.6 km on the frame of a
+ * rebase, so no cloud converges while the clock runs. So the matrix is two:
+ * render space to the anchor's own
+ * frame (`worldToAnchor`), which a point of the body keeps its place in
+ * whatever render space does, and that frame to ECEF, a constant
+ * (`ANCHOR_TO_ECEF`). The port's world is the anchor's frame, and its camera
+ * the scene's carried into it (`cloudsCamera.ts`).
  */
 
 /** Meters: WGS84's equatorial radius, the ellipsoid the port ships. */
@@ -64,6 +82,31 @@ const spin = (v: Vec3): Vec3 => ({
   z: v.z,
 })
 
+/**
+ * The anchor's frame to the port's ECEF, row-major: up +X, east +Y and north
+ * +Z about the anchor's datum point, stood on Earth's equator at the anchor's
+ * longitude. The same for every anchor and every frame, so the port's world
+ * turns into its ECEF through one matrix that never moves.
+ */
+export const ANCHOR_TO_ECEF: readonly number[] = [
+  SPIN_COS,
+  -SPIN_SIN,
+  0,
+  SPIN_COS * WGS84_EQUATORIAL_RADIUS,
+  SPIN_SIN,
+  SPIN_COS,
+  0,
+  SPIN_SIN * WGS84_EQUATORIAL_RADIUS,
+  0,
+  0,
+  1,
+  0,
+  0,
+  0,
+  0,
+  1,
+]
+
 /** Meters along the ground past which a placement asks for a new anchor. */
 export const CLOUDS_ANCHOR_REACH = 20_000
 
@@ -79,6 +122,12 @@ export interface CloudsAnchor {
 export interface CloudsPlacement {
   /** Render space to the port's ECEF, row-major, as `Matrix4.set` takes it. */
   readonly worldToEcef: readonly number[]
+  /**
+   * Render space to the anchor's frame, row-major: the port's world, which
+   * `ANCHOR_TO_ECEF` takes on to ECEF. Rigid, and the same for a point of the
+   * body wherever render space puts the body this frame.
+   */
+  readonly worldToAnchor: readonly number[]
   /** The eye in the port's ECEF, meters. */
   readonly eye: Vec3
   /** Unit, ECEF: the key star's direction (`cloudsSun`). */
@@ -140,24 +189,32 @@ export function cloudsPlacement(
   const east = Vec.cross(north, up)
   // The eye from the anchor, true meters, render axes.
   const offset = Q.rotate(body.orientation, Vec.sub(fixed, anchor.point))
-  const placed: Vec3 = {
-    x: WGS84_EQUATORIAL_RADIUS + Vec.dot(offset, up),
+  // The eye in the anchor's frame, and over Earth's center in it.
+  const stood: Vec3 = {
+    x: Vec.dot(offset, up),
     y: Vec.dot(offset, east),
     z: Vec.dot(offset, north),
   }
-  // The rows of the anchor's own frame, then turned to the anchor's longitude.
-  const local = [
-    [up.x, up.y, up.z, placed.x - Vec.dot(up, eye)],
-    [east.x, east.y, east.z, placed.y - Vec.dot(east, eye)],
-    [north.x, north.y, north.z, placed.z - Vec.dot(north, eye)],
+  const placed: Vec3 = { ...stood, x: WGS84_EQUATORIAL_RADIUS + stood.x }
+  // The rows of the anchor's frame, about the anchor's datum point.
+  const about = [
+    [up.x, up.y, up.z, stood.x - Vec.dot(up, eye)],
+    [east.x, east.y, east.z, stood.y - Vec.dot(east, eye)],
+    [north.x, north.y, north.z, stood.z - Vec.dot(north, eye)],
   ] as const
+  // The same about Earth's center, then turned to the anchor's longitude.
   const turned = (k: number): Vec3 =>
-    spin({ x: local[0][k]!, y: local[1][k]!, z: local[2][k]! })
+    spin({
+      x: about[0][k]! + (k === 3 ? WGS84_EQUATORIAL_RADIUS : 0),
+      y: about[1][k]!,
+      z: about[2][k]!,
+    })
   const columns = [turned(0), turned(1), turned(2), turned(3)]
   const row = (axis: 'x' | 'y' | 'z'): readonly number[] =>
     columns.map((column) => column[axis])
   return {
     worldToEcef: [...row('x'), ...row('y'), ...row('z'), 0, 0, 0, 1],
+    worldToAnchor: [...about[0], ...about[1], ...about[2], 0, 0, 0, 1],
     eye: spin(placed),
     sun: spin({
       x: Vec.dot(sun, up),

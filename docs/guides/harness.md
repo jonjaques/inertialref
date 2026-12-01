@@ -950,6 +950,15 @@ each take's build and tree. Its cost is `ir.gpu()`'s, with the page's own
 loop turned between figures. The levers the port does not read draw nothing,
 so a figure measured across one of them measures one picture twice.
 
+**A held instant cannot show what fails under a running clock.** Every
+cornerstone holds its instant, and so does every cast but the clock's. The
+port's histories are read in the anchor's frame because render space moves
+485 m a frame at 60 Hz under an eye standing on Earth once the clock runs,
+which no held take sees. The clock casts, `weather-g1-fair` at `clock-1x`
+among them, are the takes that run it, and a defect that grows with a
+frame's length is taken at the reporter's window and DPR as well.
+[The port's world](../adr/0083-the-ports-world-is-the-anchors-frame.md).
+
 ---
 
 ## Scripted scenes

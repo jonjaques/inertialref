@@ -290,6 +290,10 @@ export const WINGS = [
             'docs/adr/0082-earths-clouds-are-the-volumes-under-the-decks-ceiling.md',
             'Earth on the volume',
           ],
+          [
+            'docs/adr/0083-the-ports-world-is-the-anchors-frame.md',
+            'The port’s world',
+          ],
         ],
       },
     ],
