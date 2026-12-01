@@ -135,6 +135,7 @@ describe('the capture’s plan', () => {
       'g6/stepped',
       'g6/zoom',
       'g5/fly',
+      'g1/turn',
       'g1/fly',
       'e1/clock-1x',
       'e1/clock-100x',
@@ -330,7 +331,7 @@ describe('the capture’s plan', () => {
           one.preset === 'weather-g6-descent stepped',
       ),
     ).toHaveLength(1)
-    expect(plan.filter((one) => one.role === 'clouds-off').length).toBe(10)
+    expect(plan.filter((one) => one.role === 'clouds-off').length).toBe(11)
     const entry = plan.find((one) =>
       one.preset.startsWith('weather-g5-inside-fly'),
     )
@@ -1413,6 +1414,20 @@ describe('the page-side path', () => {
     await send(page, stopPath())
     // Once, on the loop's frame 150: the seek set one height before it.
     expect(page.calls.levers).toEqual([[151, 'overcast']])
+  })
+
+  it('turns by the frame, a fixed angle of heading, and holds the heading from its stop', async () => {
+    const page = fakePage()
+    await send(page, INSTALL_PATH)
+    const turn = CASTS.find((one) => one.speed === 'turn')
+    await send(page, startPath(turn.path))
+    page.step(300)
+    await send(page, stopPath())
+    const at = (k) => page.calls.heading[k]
+    expect(at(10) - at(9)).toBeCloseTo(0.4 * DEG, 12)
+    expect(at(200) - at(0)).toBeCloseTo(200 * 0.4 * DEG, 9)
+    // Held from the stop on.
+    expect(at(260)).toBe(at(200))
   })
 
   it('seeks a frame of a path from its own origin, however often it is asked', async () => {

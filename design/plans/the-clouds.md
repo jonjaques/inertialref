@@ -260,23 +260,46 @@ has no velocity for it, and the port's `reactive` share is unwritten. Nothing
 reads the cloud in front of a transparent object: a ring or a plume beyond a
 cloud draws over it.
 
-**The route.** The port resolves its own history at display resolution, so
-under temporal reconstruction the cloud layer is composited after the
-upscaler and not before it, and needs no velocity. That is a change to where
-the composite stands and it is measured against ADR-0063's placement before it
-is taken. For transparents, the front handle answers from the port's layer
+**The candidate route.** The port resolves its own history at display
+resolution, so under temporal reconstruction the cloud layer could be
+composited after the upscaler and not before it, and need no velocity. That
+is a change to where the composite stands, taken only if a smear the
+settled-still comparison below finds asks for it, and measured against
+ADR-0063's placement first. For transparents, the front handle answers from the port's layer
 depth where it has one, and otherwise an object over the clouds stays marked
 for the over pass, which is rule 69 as it stands.
 
 **What is measured.** `frameDiff` flags no strobe in either 390-frame cast
 of the fast G6 descent on the production build at 1440 × 900 at DPR 2, under
-`temporal:native` and `msaa:quality`. Their rates, 43.6 and 55.8 fps, are
-averages, which say nothing of their cadence, and `frameDiff` can miss a
-strobe while the camera moves. A descent has no stop, so the cast log holds
-no `stopAt` and `castSteps.mjs`'s trail measure (two frames at one pose
-after a stop) is unmeasured. The measurement the route needs is a cast that
-stops: a turn held at a rate the rig can trust, under temporal
-reconstruction, with the composite before and after the upscaler.
+`temporal:native` and `msaa:quality`. A descent has no stop, so its trail is
+unmeasured; `g1/turn` is the cast that stops. From G1's stance it turns the
+heading 0.4° a frame for 200 frames and holds for a hundred, on the same
+build and rig, with the composite where it stands, before the upscaler. Over
+frames 0 to 200 the clouds-on takes run at 41.0 and 49.0 Hz, so the turn is
+16.4° a second under temporal reconstruction and 19.6° under MSAA.
+
+| Picture           | Clouds on, dropped, coverage | Clouds off, dropped | After the stop, no blur | 3 px box | Floor |
+| ----------------- | ---------------------------- | ------------------- | ----------------------- | -------- | ----- |
+| `temporal:native` | 41.2 Hz, 0, 69%              | 60.6 Hz, 0          | 0.0018                  | 0.0013   | 0.005 |
+| `msaa:quality`    | 49.0 Hz, 2, 79%              | refused, 7.7%       | 0.0020                  | 0.0014   | 0.005 |
+
+The rates and drops in the table are the capture's own `checkCast`, over the
+whole recorded path. The figure after the stop is `castSteps.mjs`'s trail
+measure: the mean absolute difference of the frames three and thirty-two
+after the stop. A trace texel is 1.78 px of the cast's 1280 × 800 frames, and
+the measure's box is a whole number of pixels, so it is given unblurred and
+with the 3 px box a size of 2 takes. Both are under the default floor of
+0.005 in both takes; the scene's own floor, twice the measure on a held cast
+at the turn's last heading, is not taken. Of four takes of the temporal
+turn, three miss one of the two frames the measure reads and the fourth
+holds both, and MSAA's clouds-off arm drops past the capture's 3%.
+
+So in these two takes, under the composite before the upscaler, the frames
+three and thirty-two after the stop differ by less than the default floor.
+Whether a cloud smears while the camera turns, as one with no motion vector
+could, is what settled stills of the same path at frames 50, 100 and 150
+(rubric C8) measure at those poses, with the composite where it stands; they
+are not taken.
 
 **Size:** not estimated. [The frame](the-frame.md) §3 has the history rules
 both paths are held to.
