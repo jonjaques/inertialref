@@ -183,6 +183,39 @@ it('ignores delayed validation and pipeline rejection from a retired device', as
   stopSecond()
 })
 
+it.each(['render', 'compute'])(
+  "ends a lost device's rejected pop of a %s scope where it is watched",
+  async (kind) => {
+    const { device, renderer } = webgpu()
+    const scope = deferred<GPUError | null>()
+    device.popErrorScope.mockReturnValueOnce(scope.promise)
+    const fail = vi.fn()
+    const stop = watchRendererValidation(renderer, fail)
+    device.pushErrorScope('validation')
+    if (kind === 'render') device.createRenderPipeline(descriptor)
+    // three's synchronous pipeline path: a `.then` and no rejection handler.
+    const chained = device.popErrorScope().then((error) => error)
+    // The release that follows a failure, with the pop still in flight.
+    stop()
+    scope.reject(
+      new DOMException('Device lost during popErrorScope', 'OperationError'),
+    )
+    await expect(chained).resolves.toBeNull()
+    expect(fail).not.toHaveBeenCalled()
+  },
+)
+
+it('leaves the rejection of a pop it saw no push for to the caller', async () => {
+  const { device, renderer } = webgpu()
+  const cause = new DOMException('No error scopes to pop', 'OperationError')
+  device.popErrorScope.mockRejectedValueOnce(cause)
+  const fail = vi.fn()
+  const stop = watchRendererValidation(renderer, fail)
+  await expect(device.popErrorScope()).rejects.toBe(cause)
+  expect(fail).not.toHaveBeenCalled()
+  stop()
+})
+
 it('reports WebGL compile and link failures without changing their status', () => {
   const { gl, renderer } = webgl()
   const original = { ...gl }
