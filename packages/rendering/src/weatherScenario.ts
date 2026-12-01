@@ -586,14 +586,15 @@ export function wetWorld(body: Body): boolean {
 }
 
 /**
- * Drawn by the volume unasked: wet, and no authored deck to lose. Derived;
- * stored nowhere (rule 17).
+ * Drawn by the volume unasked: a wet world, Earth among them. Derived; stored
+ * nowhere (rule 17).
  *
- * Earth is wet and keeps its textured deck until the volume draws Earth with
- * its shadow and its light, so it is outside this set: a picture or a lever
- * that wants the volume there names it by address, which wins over the set.
- * A body leaves its deck behind and joins the set with no change here.
+ * An authored deck does not keep a body out. The volume draws Earth with its
+ * shadow, its light and its climate (ADR-0077, 0078, 0080), and a deck yields
+ * to the volume on the body it serves (`deckYields`), so a canvas with no
+ * cloud renderer, and every body the volume is not serving, still wears its
+ * deck.
  */
 export function cloudsServed(body: Body): boolean {
-  return wetWorld(body) && body.appearance.clouds === null
+  return wetWorld(body)
 }

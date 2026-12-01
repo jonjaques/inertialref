@@ -39,7 +39,9 @@ marked as one.
 - **The port is the WebGPU volume.** A saved off switch disables it. A link
   can select the port (`?clouds=1`), its quality, or the deck alone
   (`?clouds=0`).
-  Earth retains its textured deck on ordinary visits. [ADR-0076](../../docs/adr/0076-the-webgpu-cloud-renderer-is-takrams-port.md)
+  On Earth the volume draws under the deck's ceiling, 316 km, and the
+  textured deck draws over it
+  ([ADR-0082](../../docs/adr/0082-earths-clouds-are-the-volumes-under-the-decks-ceiling.md)). [ADR-0076](../../docs/adr/0076-the-webgpu-cloud-renderer-is-takrams-port.md)
 - **The adapter supplies the frame, depth, settings and composite.** `render/clouds.ts` builds the
   port's pass and takram's atmosphere and draws the port's resolved layer as
   the first opaque of the scene pass over the clouds. `render/cloudsFrame.ts`
@@ -319,8 +321,8 @@ The ones a later phase would otherwise find again:
 - A chain is built beside the one still drawing. Anything the page holds for
   "the" cloud context is held per context.
 - A lazy chunk that imports a module the page also loads re-partitions the
-  page's chunks. The adapter takes `cloudsServed`, the air's mapping and the
-  weather's as arguments, and the gate's `chunks` stage reads the last build:
+  page's chunks. The adapter takes the served predicate, the air's mapping
+  and the weather's as arguments, and the gate's `chunks` stage reads the last build:
   `pnpm build` in `apps/game` is what counts them.
 - The port's weather coordinate snaps in float32 along its cube face's middle
   meridian, 1.4 km of weather a step. An anchor there drew cumulus with square
@@ -328,10 +330,16 @@ The ones a later phase would otherwise find again:
 
 ## 8. Open, and whose
 
-- **Earth's deck.** The weather plan keeps Earth's textured deck until a
-  volume can draw Earth with its shadow, its light and its climate. The port
-  now has all three (ADR-0077, 0078, 0080); whether Earth leaves its deck for
-  the volume is the author's to decide, and a page keeps the deck until then.
+- **Earth's far field.** Earth draws the volume under the deck's ceiling and
+  the deck over it (ADR-0082). From the whole face the volume draws nothing,
+  so E3's picture, which names Earth, is blank; a far picture baked from our
+  climate, crossing by footprint as the weather plan's §5.4 asks, would draw
+  the face and retire the deck. Not sized.
+- **A low deck inside high ground.** The port measures its layers from the
+  datum, and over 1,099 m of ground at 5°S 60°W `overcast`'s stratus, 300 to
+  1,000 m up, lies under the drawn surface: from above the scene's depth
+  hides it, and from 6 km up its share of the trace is 0. Standing the
+  layers on the ground under the anchor is the candidate.
 - **What goes upstream.** The far-plane fit of the shadow cascades and the
   first-frame compile are defects any consumer with a large far plane meets,
   and the face-middle cancellation any consumer whose camera stands there.

@@ -458,8 +458,13 @@ far atlas of ADR-0064 stays for orbit. Either way two things hold:
   authored beside it. That is what lets the two agree, and it is the art
   direction's third continuity item.
 
-The deck mesh, its map and the 0.4% lift retire when a body's volume can be
-seen from orbit, and not before.
+Earth's deck mesh, its map and the 0.4% lift draw over the deck's ceiling,
+316 km, where the volume's cover window no longer reaches the horizon, and
+the volume under it
+([ADR-0082](../../docs/adr/0082-earths-clouds-are-the-volumes-under-the-decks-ceiling.md)).
+That handover is by altitude and to a photograph, against both rules above;
+they hold of a far picture baked from the field, which retires the deck when
+it is built.
 
 ### 5.5 Temporal reconstruction
 

@@ -188,9 +188,9 @@ without writing to the library. See the
 
 A picture with weather is `shot=3` and carries `weather.regime`. The
 cornerstones (`weather-e1-cumulus-orbit` … `weather-g6-descent`) are
-`--preset` ids like the bundled shots. The default WebGPU port draws its stock
-weather on wet worlds without an authored deck. Ordinary Earth views use the
-textured deck. Use `--query clouds=1` to select the port explicitly, or
+`--preset` ids like the bundled shots. The default WebGPU port draws its
+weather on wet worlds. On Earth it draws under the deck's ceiling, 316 km, and
+the textured deck draws over it. Use `--query clouds=1` to select the port explicitly, or
 `--query clouds=0` to disable the volume. While clouds draw, `--settle`
 waits for the port's atmosphere tables and 128 history frames.
 [ADR-0076](../adr/0076-the-webgpu-cloud-renderer-is-takrams-port.md).

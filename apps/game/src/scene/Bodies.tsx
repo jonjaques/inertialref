@@ -64,7 +64,11 @@ import { airLuminance, observerAir, skyOverhead } from '../render/radiance.ts'
 import { texturesFor } from '../render/planetTextures.ts'
 import { proceduralRingStrip } from '../render/proceduralRings.ts'
 import { markOverClouds } from '../render/cloudLayers.ts'
-import { deckYields } from '../render/cloudLevers.ts'
+import {
+  type DeckYield,
+  deckShare,
+  deckShareOf,
+} from '../render/cloudLevers.ts'
 import { shapeGeometryFor } from '../render/shapeModels.ts'
 import { createBodyResidency } from './bodyResidency.ts'
 import { useTimedFrame } from './useTimedFrame.ts'
@@ -313,7 +317,29 @@ export function Bodies({
    */
   useTimedFrame('orbitalBake', () => baker.current?.advance(), -0.25)
 
+  /*
+   * Every deck this frame draws, with the uniforms its share scales. The
+   * frame sets them from the body the last frame composited; the sensor then
+   * names the body this frame composites, how strongly and under which
+   * levers, after the clouds' frame begins and before the scene draws, and
+   * `engine.deckYield` sets them again from that, so a deck and the volume
+   * over it are decided by one frame and their shares sum to one.
+   */
+  const decks = useRef<DeckEntry[]>([])
+  useEffect(() => {
+    const yieldDecks: DeckYield = (composited, shown, levers) => {
+      for (const entry of decks.current)
+        setDeck(entry, deckShareOf(levers, composited, shown, entry.address))
+    }
+    engine.deckYield = yieldDecks
+    return () => {
+      if (engine.deckYield === yieldDecks) engine.deckYield = null
+    }
+  }, [engine])
+
   useTimedFrame('bodies', () => {
+    // Nothing of an earlier frame's for the sensor to set again.
+    decks.current.length = 0
     const scene = engine.scene()
     const container = group.current
     const visibility = engine.visibilityProcessing
@@ -321,7 +347,7 @@ export function Bodies({
     residency.begin()
     // A canvas without a cloud renderer keeps each body's authored deck.
     const clouds = engine.cloudsAvailable ? engine.clouds : null
-    // The served body alone: the report beside it is built whole at each read.
+    // The body the last frame composited, until the sensor names this one's.
     const served =
       clouds?.on === true
         ? (engine.sensorDiagnostics?.cloudsServed ?? null)
@@ -455,6 +481,21 @@ export function Bodies({
         },
         star,
       )
+      // The eye's height over the body's datum, which its deck's share reads.
+      const height =
+        Vec.distance(scene.camera.position, body.placement.position) /
+          body.placement.compression -
+        body.trueRadius
+      const deck: DeckEntry = {
+        address: body.address,
+        height,
+        mesh: null,
+        drawn: false,
+        opacity: null,
+        baseOpacity: 0,
+        shadow: null,
+        baseShadow: 0,
+      }
       const { orientation } = body
       const quaternion = visual.mesh.quaternion.set(
         orientation.x,
@@ -535,16 +576,9 @@ export function Bodies({
         }
         setNumber(planet.specularStrength, values.specularStrength)
         setNumber(planet.nightStrength, values.nightStrength)
-        // A deck the volume hides still darkens the sphere through its map,
-        // and under the volume's clouds that is a second set of shadows of
-        // clouds nobody can see. Its shadow yields with it: a uniform's
-        // value, so no graph moves.
-        setNumber(
-          planet.cloudShadow,
-          clouds !== null && deckYields(clouds, served, body.address)
-            ? 0
-            : values.cloudShadow,
-        )
+        // Scaled by the deck's share (`setDeck`).
+        deck.shadow = planet.cloudShadow
+        deck.baseShadow = values.cloudShadow
         setNumber(planet.cloudHeight, values.cloudHeight)
         setNumber(planet.ringInner, values.ringInner)
         setNumber(planet.ringOuter, values.ringOuter)
@@ -554,10 +588,8 @@ export function Bodies({
       /* --- the cloud deck ------------------------------------------------- */
       if (visual.clouds !== null && visual.cloudMaterial !== null) {
         const values = uniforms.clouds
-        // A traced body shows no deck: the clouds are its weather now.
-        visual.clouds.visible =
-          values !== null &&
-          (clouds === null || !deckYields(clouds, served, body.address))
+        deck.mesh = visual.clouds
+        deck.drawn = values !== null
         if (values !== null) {
           visual.clouds.position.copy(visual.mesh.position)
           visual.clouds.quaternion.copy(quaternion)
@@ -572,9 +604,19 @@ export function Bodies({
           setColor(material.sunColor, uniforms.sunColor)
           if (values.sunsetColor !== null)
             setColor(material.sunsetColor, values.sunsetColor)
-          setNumber(material.opacity, values.opacity)
+          deck.opacity = material.opacity
+          deck.baseOpacity = values.opacity
           setNumber(material.drift, values.drift)
         }
+      }
+      if (deck.mesh !== null || deck.shadow !== null) {
+        decks.current.push(deck)
+        setDeck(
+          deck,
+          clouds === null
+            ? 1
+            : deckShare(clouds, served, deck.address, deck.height),
+        )
       }
 
       /* --- the rings ------------------------------------------------------ */
@@ -813,6 +855,31 @@ function ringStrip(
  * frame, so a write that changes nothing is pure cost — and most of a body's
  * uniforms are the same from one frame to the next.
  */
+/** A body's deck this frame: what draws it, and the values its share scales. */
+interface DeckEntry {
+  readonly address: string
+  readonly height: number
+  mesh: Mesh | null
+  drawn: boolean
+  opacity: { value: number } | null
+  baseOpacity: number
+  /** The shadow the deck's map casts on the sphere under it. */
+  shadow: { value: number } | null
+  baseShadow: number
+}
+
+/**
+ * A deck at `share` of its body's sky. A deck the volume hides still darkens
+ * the sphere through its map, and under the volume's clouds that is a second
+ * set of shadows of clouds nobody can see, so its shadow yields with it: a
+ * uniform's value, so no graph moves.
+ */
+function setDeck(deck: DeckEntry, share: number): void {
+  if (deck.mesh !== null) deck.mesh.visible = deck.drawn && share > 0
+  if (deck.opacity !== null) setNumber(deck.opacity, deck.baseOpacity * share)
+  if (deck.shadow !== null) setNumber(deck.shadow, deck.baseShadow * share)
+}
+
 function setNumber(uniform: { value: number }, value: number): void {
   if (uniform.value !== value) uniform.value = value
 }

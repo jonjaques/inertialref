@@ -373,15 +373,94 @@ export function cloudLeversHash(resolved: CloudLevers): string {
 }
 
 /**
- * Whether a body's cloud deck hides this frame: every deck under `deck:
- * 'hidden'`, which is how Earth's A/B prices the deck it replaces (§8.3),
- * and the served body's whenever the clouds are on, read off the last
- * frame's report — a frame late, which the volume hides.
+ * Meters over its datum under which the volume serves a body that wears an
+ * authored deck, unasked: Earth's ceiling. 316 km.
+ *
+ * The port's world is a tangent fit about one anchor, and our cover is baked
+ * over a window of ±0.454 of a cube coordinate round it (`cloudsCover.ts`).
+ * The window's nearest edge is 1,989 km of arc from the anchor, and the anchor
+ * stands up to `CLOUDS_ANCHOR_REACH`, 20 km, behind the eye before it is taken
+ * again. Under this height the ground's horizon is inside what is left,
+ * `R·(1/cos θ − 1)` with θ that arc, and the cover test holds the constant
+ * there. A cloud top stands over the horizon, so the farthest clouds the eye
+ * sees, under 400 km past it at 12 km up, read the window's edge clamped.
+ * Over the ceiling the volume draws past its window, and from the whole face
+ * it draws nothing at all, where the deck draws the planet's weather.
  */
-export function deckYields(
+export const DECK_CEILING = 316_400
+
+/** The share of the ceiling at which the deck starts to come back. */
+const DECK_FADE_FROM = 0.8
+
+/**
+ * The deck's share of a decked body's sky at `height` meters over its datum:
+ * 0 under four fifths of the ceiling, 1 from the ceiling up, a smoothstep
+ * between.
+ */
+function handover(height: number): number {
+  const from = DECK_CEILING * DECK_FADE_FROM
+  const t = Math.min(Math.max((height - from) / (DECK_CEILING - from), 0), 1)
+  return t * t * (3 - 2 * t)
+}
+
+/**
+ * How strongly the volume draws a body unasked with the eye `height` meters
+ * over its datum, 0 to 1, where 0 is not served: a body with no authored deck
+ * whole at any height, and one with a deck by the complement of the deck's
+ * handover, so the volume and the deck cross over one band and the volume is
+ * gone by the ceiling, where the chain stops serving it.
+ */
+export function volumeShare(decked: boolean, height: number): number {
+  return decked ? 1 - handover(height) : 1
+}
+
+/**
+ * What the sensor tells the decks once the clouds' frame has begun: the body
+ * whose clouds the frame composites, how strongly, and the levers it drew
+ * them under (`engine.deckYield`).
+ */
+export type DeckYield = (
+  composited: string | null,
+  shown: number,
+  levers: CloudLevers | null,
+) => void
+
+/**
+ * A deck's share from the frame the clouds composite: none under `deck:
+ * 'hidden'`, the whole deck on every body the clouds do not composite, and on
+ * the body they do, the complement of how strongly they draw it, so the two
+ * sum to one whatever height either measured from. A lever naming the body
+ * draws the volume whole, and the deck not at all.
+ */
+export function deckShareOf(
+  levers: CloudLevers | null,
+  composited: string | null,
+  shown: number,
+  address: string,
+): number {
+  if (levers === null) return 1
+  if (levers.deck === 'hidden') return 0
+  if (!levers.on || composited !== address) return 1
+  return 1 - shown
+}
+
+/**
+ * How much of a body's cloud deck draws this frame, 0 to 1: none under
+ * `deck: 'hidden'`, which is how Earth's A/B prices the deck it replaces
+ * (§8.3), and none on the body the clouds served when a lever names it. On a
+ * body served unasked the deck takes the handover's share, the volume's
+ * complement. `served` is the body whose clouds the frame composites, which
+ * the sensor names once the clouds' frame has begun, so a chain whose tables
+ * are still baking leaves every deck whole.
+ */
+export function deckShare(
   levers: CloudLevers,
   served: string | null,
   address: string,
-): boolean {
-  return levers.deck === 'hidden' || (levers.on && served === address)
+  height: number,
+): number {
+  if (levers.deck === 'hidden') return 0
+  if (!levers.on || served !== address) return 1
+  if (levers.served === address) return 0
+  return handover(height)
 }

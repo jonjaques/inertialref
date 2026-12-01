@@ -15,6 +15,7 @@ import {
   cloudsPlacement,
   cloudsSun,
   WGS84_EQUATORIAL_RADIUS,
+  cloudsComposite,
 } from './cloudsFrame.ts'
 
 /** A body as the placement reads it: where it is, how it is turned, how large. */
@@ -241,6 +242,38 @@ describe('cloudsSun', () => {
         // No star in the scene, and a star the eye stands on.
         expect(cloudsSun(body, sceneOf(eye, null))).toEqual(pole)
         expect(cloudsSun(body, sceneOf(eye, placedAt(eye, 0)))).toEqual(pole)
+      }),
+    )
+  })
+})
+
+describe('cloudsComposite', () => {
+  it('composites nothing, and leaves every deck whole, while the tables bake', () => {
+    fc.assert(
+      fc.property(
+        fc.boolean(),
+        fc.double({ min: 0, max: 1 }),
+        (forced, share) => {
+          expect(cloudsComposite('b:earth', false, forced, share)).toEqual({
+            shown: 0,
+            composited: null,
+          })
+        },
+      ),
+    )
+  })
+
+  it('draws a named body whole, and one served unasked at the volume’s share', () => {
+    fc.assert(
+      fc.property(fc.double({ min: 0, max: 1, noNaN: true }), (share) => {
+        expect(cloudsComposite('b:earth', true, true, share)).toEqual({
+          shown: 1,
+          composited: 'b:earth',
+        })
+        expect(cloudsComposite('b:earth', true, false, share)).toEqual({
+          shown: share,
+          composited: 'b:earth',
+        })
       }),
     )
   })

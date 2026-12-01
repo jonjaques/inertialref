@@ -111,6 +111,7 @@ import {
 import { holdFrames } from './frameHold.ts'
 import {
   type CloudLevers,
+  type DeckYield,
   DEFAULT_CLOUD_LEVERS,
   isCloudLevers,
 } from '../render/cloudLevers.ts'
@@ -805,6 +806,12 @@ export class GameEngine {
   rotationStop: (RotationStopCue & { readonly entity: EntityId }) | null = null
   exposure: Exposure | null = null
   sensorDiagnostics: SensorDiagnostics | null = null
+  /**
+   * Sets each body's cloud deck from the body whose clouds the frame about to
+   * draw composites, how strongly, and its levers; `scene/Bodies.tsx` sets it, and the sensor calls it once
+   * the clouds' frame has begun. Null with no bodies mounted.
+   */
+  deckYield: DeckYield | null = null
   /**
    * The cloud system's radiance capture on the chain on screen, set with it
    * by `scene/Sensor.tsx`; null without one (`ir.cloudRadiance()`).

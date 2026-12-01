@@ -164,11 +164,18 @@ export interface CloudChainSystem {
   /** Every pipeline the renderer draws with; `progress` four times. */
   warm(progress?: () => void): Promise<void>
   /**
-   * The body the last frame served, or null: what a deck yields to
-   * (`scene/Bodies.tsx`), read every frame, where `report` is built whole
-   * at every read.
+   * The body whose clouds the frame composites, or null, from `beginFrame`
+   * on: what a deck yields to (`scene/Bodies.tsx`, through the sensor's
+   * `composited`), where `report` is built whole at every read. A served
+   * body whose air's tables are still baking composites nothing, and its
+   * deck stays whole until it does.
    */
   readonly served: string | null
+  /**
+   * How strongly the frame composites `served`'s clouds, 0 to 1: the volume's
+   * share, which a deck takes the complement of. 0 when nothing composites.
+   */
+  readonly shown: number
   readonly report: CloudRenderReport
   /** The handle this system writes each frame: the engine's, or its own. */
   readonly front: CloudFrontHandle

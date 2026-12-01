@@ -74,6 +74,7 @@ it('prepares what the scene reads of the clouds at the projection the scene draw
     resetHistory() {},
     async warm() {},
     served: null,
+    shown: 0,
     report: cloudReportIdle(),
     front: {
       textures: () => null,

@@ -129,6 +129,7 @@ export function Sensor({
           noiseTick: Math.floor(
             engine.cinematic?.frame ?? (engine.snapshot?.renderTime ?? 0) * 60,
           ),
+          composited: engine.deckYield,
           // The pose the frame is drawn from, unjittered, copied: the camera's
           // own vectors move under the reader on the next frame.
           clouds:

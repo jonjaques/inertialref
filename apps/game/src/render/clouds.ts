@@ -2,7 +2,7 @@ import { getLogger, invariant } from '@inertialref/shared'
 import type { AtmosphereRecipe, RenderBody } from '@inertialref/rendering'
 import type { Body } from '@inertialref/universe'
 import type { BodyWeather } from '@inertialref/rendering'
-import { Quaternion as Q } from '@inertialref/spatial'
+import { Quaternion as Q, Vec } from '@inertialref/spatial'
 import {
   type CloudRenderReport,
   cloudReportIdle,
@@ -74,6 +74,7 @@ import {
   cloudsAnchor,
   cloudsPlacement,
   cloudsBody,
+  cloudsComposite,
   cloudsSun,
 } from './cloudsFrame.ts'
 import {
@@ -133,8 +134,12 @@ const LUMINANCE = new Vector3(0.2126, 0.7152, 0.0722)
 
 interface CloudsAssets {
   readonly textures: BakedCloudTextures
-  /** `cloudsServed`: whether a body is drawn with clouds unasked. */
-  readonly wet: (body: Body) => boolean
+  /**
+   * How strongly the volume draws a body unasked with the eye `height`
+   * meters over its datum, 0 to 1, where 0 is not served: `cloudsServed`,
+   * then `volumeShare`, which fades a body wearing a deck out by its ceiling.
+   */
+  readonly serves: (body: Body, height: number) => number
   /** `cloudsAirParameters` at the aerosol's asymmetry: a body's recipe in takram's terms. */
   readonly air: CloudsAir
   /** The shadow the page's materials read, which the chain on screen fills. */
@@ -478,6 +483,8 @@ function build(
   })
 
   let served: RenderBody | null = null
+  /** The body whose clouds this frame composites: what a deck yields to. */
+  let composited: string | null = null
   /** The weather and the cover's basis last asked for: rebuilt on a change only. */
   let weatherFor: {
     readonly address: string
@@ -564,7 +571,18 @@ function build(
               inputs.camera.position,
               (candidate) => {
                 const record = inputs.record(candidate.address)
-                return record !== null && assets.wet(record)
+                return (
+                  record !== null &&
+                  assets.serves(
+                    record,
+                    Vec.distance(
+                      inputs.camera.position,
+                      candidate.placement.position,
+                    ) /
+                      candidate.placement.compression -
+                      candidate.trueRadius,
+                  ) > 0
+                )
               },
               inputs.levers.served,
             )
@@ -574,6 +592,7 @@ function build(
       airPending = body !== null && body.hasAtmosphere && scattering === null
       if (inputs === null || body === null || airPending) {
         served = null
+        composited = null
         anchor = null
         assets.shadow.release(rig.pass)
         settings.flush(rig.context)
@@ -665,7 +684,16 @@ function build(
        * starts again on the first frame that is.
        */
       const ready = rig.tables >= ATMOSPHERE_TABLES
-      shown.value = ready ? 1 : 0
+      // A lever that names the body draws it whole; served unasked, a body
+      // wearing a deck fades out toward its ceiling as the deck fades in.
+      const composite = cloudsComposite(
+        body.address,
+        ready,
+        inputs.levers.served === body.address,
+        record === null ? 1 : assets.serves(record, placed.altitude),
+      )
+      shown.value = composite.shown
+      composited = composite.composited
       if (ready && !rig.lit) {
         rig.lit = true
         reset()
@@ -744,7 +772,8 @@ function build(
       }
       camera.updateMatrixWorld()
       rig.pass.prepareShadow(renderer, camera)
-      assets.shadow.follow(rig.pass)
+      // As strongly as the composite: a volume fading out casts as it fades.
+      assets.shadow.follow(rig.pass, shown.value)
     },
     endFrame() {
       // The configured stride back in the context, where the settings and
@@ -791,7 +820,10 @@ function build(
       progress()
     },
     get served() {
-      return served?.address ?? null
+      return composited
+    },
+    get shown() {
+      return composited === null ? 0 : shown.value
     },
     get report() {
       return reportOf()
@@ -836,18 +868,18 @@ let page: Promise<Clouds> | null = null
  * settings, and `engine.cloudTunables` would forget the preset and every tunable
  * the page had written.
  *
- * `wet` is `cloudsServed`, `air` is `cloudsAirParameters` and `weatherOf` is
+ * `serves` is `cloudsServed` and `volumeShare`, `air` is `cloudsAirParameters` and `weatherOf` is
  * `cloudsWeatherOf`, handed in and not imported: this chunk sharing the
  * weather's or the air's modules with the page re-partitions them, and the
  * page then loads one chunk more on every visit (`check-site-chunks.mjs`).
  */
 export function loadClouds(
-  wet: (body: Body) => boolean,
+  serves: CloudsAssets['serves'],
   air: CloudsAir,
   weatherOf: CloudsAssets['weatherOf'],
   preset: string | null = null,
 ): Promise<Clouds> {
-  page ??= load(wet, air, weatherOf, preset).catch((cause: unknown) => {
+  page ??= load(serves, air, weatherOf, preset).catch((cause: unknown) => {
     // A load that failed is nobody's to keep: the next canvas asks again.
     page = null
     throw cause
@@ -856,7 +888,7 @@ export function loadClouds(
 }
 
 async function load(
-  wet: (body: Body) => boolean,
+  serves: CloudsAssets['serves'],
   air: CloudsAir,
   weatherOf: CloudsAssets['weatherOf'],
   preset: string | null,
@@ -872,7 +904,7 @@ async function load(
   const weather = createCloudsWeather()
   const assets: CloudsAssets = {
     textures,
-    wet,
+    serves,
     air,
     shadow,
     weatherOf,

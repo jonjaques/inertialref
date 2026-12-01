@@ -482,11 +482,11 @@ a warning. This differs from canonical-save drift reporting.
 and current limitation.
 
 **A picture can hold its weather.** Version 3 adds `weather: { regime }`, a
-scenario's id or `'climate'`. On a wet world without an authored deck, the
-default WebGPU port draws the requested regime through its weather map and
-reports `'drawn'`.
-Earth keeps its textured deck. An explicit renderer link can force the volume
-over Earth: use `?clouds=1`. A disabled volume, WebGL or an unknown regime gives `'unavailable'`. A
+scenario's id or `'climate'`. On a wet world, Earth included, the default
+WebGPU port draws the requested regime through its weather map and reports
+`'drawn'`. A picture names a body that wears a deck, so the volume draws
+Earth's picture at the picture's own height. A disabled volume, WebGL or an
+unknown regime gives `'unavailable'`. A
 picture without weather gives `'none'` and follows the player's setting. On
 an explicit renderer link, that picture turns the volume off. Set test levers
 after `ir.preset`. Leaving the picture restores the held levers.
@@ -923,9 +923,12 @@ Everything else the port draws with is `engine.cloudTunables`'s
 (`render/cloudsTunables.ts`): its quality preset, its 174 tunables and its
 experimental switches, the settings table the picture's panel writes.
 
-**The volume serves a wet world with no authored cloud deck, and no other
-unasked.** Earth has a deck, so `on` alone draws nothing over Earth: name it,
-`served: 'g:milky-way/s:SOL/b:2'`, and its deck hides while the volume draws.
+**The volume serves a wet world unasked, and no other.** Earth wears a deck,
+so the volume serves it unasked only while the eye is under the deck's
+ceiling, 316 km over its datum, and over the last fifth under it the
+volume fades out as the deck fades back in. Over the ceiling `on` alone draws the deck: name Earth,
+`served: 'g:milky-way/s:SOL/b:2'`, to draw the volume at any height, with the
+deck hidden. [Earth on the volume](../adr/0082-earths-clouds-are-the-volumes-under-the-decks-ceiling.md).
 
 **`leversHash` binds a capture to its lever set.** It covers every lever but
 the ones that only steer a measurement, so a held still and a free one share
