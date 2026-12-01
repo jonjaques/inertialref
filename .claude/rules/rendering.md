@@ -162,8 +162,8 @@ Reasoning: `AGENTS.md` § "The rules that actually matter",
   albedo.
 
 - **Mark every object drawn over the clouds with `markOverClouds` when
-  `engine.cloudsAvailable` is true.** Both the default WebGPU port and the
-  native diagnostic (`?clouds=march`) use this split. The scene pass takes
+  `engine.cloudsAvailable` is true.** The WebGPU cloud renderer, takram's
+  port, uses this split. The scene pass takes
   camera layer 0 and a second pass draws layer 1 over the composite, so an
   overlay left on layer 0 is drawn first and veiled by cloud it stands in front
   of. Mark the object and every descendant — `markOverClouds` does, a `Group`

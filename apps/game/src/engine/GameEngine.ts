@@ -111,6 +111,7 @@ import {
 import { holdFrames } from './frameHold.ts'
 import {
   type CloudLevers,
+  type DeckYield,
   DEFAULT_CLOUD_LEVERS,
   isCloudLevers,
 } from '../render/cloudLevers.ts'
@@ -525,7 +526,7 @@ export class GameEngine {
   #cloudFront: CloudFrontHandle | null = null
 
   /**
-   * `?clouds=march`'s chunk, or the port's, resolved in the canvas's
+   * The port's chunk, resolved in the canvas's
    * renderer factory. Null when the canvas has no cloud renderer. What comes back builds a system
    * that writes this engine's front handle, so every chain the sensor builds
    * feeds the one handle the scene's materials hold.
@@ -558,9 +559,6 @@ export class GameEngine {
    * and name the body they are served on.
    */
   cloudTunables: CloudsHandle | null = null
-
-  /** Whether the canvas being built needs the native march's sky table. */
-  cloudSkyTable = false
 
   /**
    * What a material drawn after the composite reads the clouds in front of
@@ -808,6 +806,12 @@ export class GameEngine {
   rotationStop: (RotationStopCue & { readonly entity: EntityId }) | null = null
   exposure: Exposure | null = null
   sensorDiagnostics: SensorDiagnostics | null = null
+  /**
+   * Sets each body's cloud deck from the body whose clouds the frame about to
+   * draw composites, how strongly, and its levers; `scene/Bodies.tsx` sets it, and the sensor calls it once
+   * the clouds' frame has begun. Null with no bodies mounted.
+   */
+  deckYield: DeckYield | null = null
   /**
    * The cloud system's radiance capture on the chain on screen, set with it
    * by `scene/Sensor.tsx`; null without one (`ir.cloudRadiance()`).

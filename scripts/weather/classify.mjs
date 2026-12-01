@@ -107,6 +107,24 @@ export function boundaryOf(entries, fieldAt = null) {
  */
 export function classifyStep({ step, cast, settled, entries, fieldAt = null }) {
   const at = { from: step.from, to: step.to, series: step.series }
+  // The path's own step fires across it and the weather drawn changes with
+  // it, as the positive control's does (`g6/stepped`): the step is that
+  // change. A cut's change of picture changes the weather too, and is read
+  // as any other step.
+  const weathers = new Set(
+    entries.map((entry) => entry.weather).filter((one) => one != null),
+  )
+  const fired =
+    entries.some((entry) => entry.stepped === true) &&
+    entries.some((entry) => entry.stepped === false)
+  if (fired && weathers.size > 1)
+    return {
+      ...at,
+      kind: 'error',
+      cause: 'weather',
+      fails: true,
+      reason: `the weather drawn changed across it, ${[...weathers].join(' to ')}: a change the levers made`,
+    }
   if (settled === null || settled.a === null || settled.b === null)
     return {
       ...at,
@@ -335,9 +353,9 @@ export function dropsOf(record, name) {
   if (entry === undefined) throw new Error(`no cast named ${name}`)
   checkTake(entry, true)
   if (!entry.clouds) return { entry, drops: [] }
-  // The capture names each cast's control: the climate and injected casts
-  // are read against the slow descent's, which shares neither their speed
-  // nor a clouds-off arm of their own.
+  // The capture names each cast's control: the climate cast is read against
+  // the slow descent's, which shares neither its speed nor a clouds-off arm
+  // of its own.
   const control = record.casts.find((one) =>
     entry.control === undefined
       ? one.id === entry.id && one.speed === entry.speed && !one.clouds

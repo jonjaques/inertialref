@@ -21,11 +21,15 @@ import {
   type CloudLevers,
   cloudLeversHash,
   cloudResetKey,
+  DECK_CEILING,
+  deckShare,
+  deckShareOf,
   DEFAULT_CLOUD_LEVERS,
+  CLOUD_MAX_STEPS_COUNTED,
   isCloudLevers,
   resolveCloudLevers,
+  volumeShare,
 } from './cloudLevers.ts'
-import { CLOUD_MAX_STEPS_COUNTED } from './cloudKinds.ts'
 
 /** The levers a history texel's meaning depends on (§3.4). */
 const RESET_LEVERS = [
@@ -58,7 +62,7 @@ const MALFORMED: Record<keyof CloudLevers, readonly unknown[]> = {
   scrubSeconds: [Number.NaN, Infinity, '10800'],
   flySpeed: [-1, Number.NaN],
   traceScale: [0.25, 4, '1'],
-  // Past what a ray's counts by kind hold (`CLOUD_MAX_STEPS_COUNTED`).
+  // Past the bound (`CLOUD_MAX_STEPS_COUNTED`).
   maxSteps: [0, -8, 1.5, Infinity, 1024, 4096],
   jitterFrame: [-1, 2.5, Number.NaN, '0', undefined],
   served: [0, undefined, {}],
@@ -156,10 +160,9 @@ describe('the cloud levers', () => {
     },
   )
 
-  it('take every step budget a ray counts exactly, every rung among them, and refuse the next', () => {
+  it('take every step budget to the bound, every rung among them, and refuse the next', () => {
     const take = (maxSteps: number): boolean =>
       isCloudLevers({ ...DEFAULT_CLOUD_LEVERS, maxSteps })
-    expect(CLOUD_MAX_STEPS_COUNTED).toBe(1006)
     for (const rung of CLOUD_MAX_STEPS) expect(take(rung)).toBe(true)
     expect(take(CLOUD_MAX_STEPS_COUNTED)).toBe(true)
     expect(take(CLOUD_MAX_STEPS_COUNTED + 1)).toBe(false)
@@ -338,5 +341,84 @@ describe('the resolved levers', () => {
         )
       }),
     )
+  })
+})
+
+describe('the deck and the volume', () => {
+  const EARTH = 'g:milky-way/s:SOL/b:2'
+  const on = { ...DEFAULT_CLOUD_LEVERS, on: true }
+  const height = fc.double({ min: 0, max: 1e9, noNaN: true })
+
+  it('draws a bare body whole at any height, and a decked one out by its ceiling', () => {
+    fc.assert(
+      fc.property(height, (h) => {
+        expect(volumeShare(false, h)).toBe(1)
+        const share = volumeShare(true, h)
+        expect(share).toBeGreaterThanOrEqual(0)
+        expect(share).toBeLessThanOrEqual(1)
+        // Served at all exactly under the ceiling: the chain drops the body
+        // where the volume has already faded to nothing.
+        expect(share > 0).toBe(h < DECK_CEILING)
+      }),
+    )
+  })
+
+  it('draws the whole deck wherever the volume does not serve its body', () => {
+    fc.assert(
+      fc.property(height, fc.constantFrom(null, 'b:other'), (h, served) => {
+        expect(deckShare(on, served, EARTH, h)).toBe(1)
+        expect(deckShare({ ...on, on: false }, EARTH, EARTH, h)).toBe(1)
+      }),
+    )
+  })
+
+  it('hides it under a lever: deck hidden, or a picture naming the body', () => {
+    fc.assert(
+      fc.property(height, (h) => {
+        expect(deckShare({ ...on, deck: 'hidden' }, null, EARTH, h)).toBe(0)
+        expect(deckShare({ ...on, served: EARTH }, EARTH, EARTH, h)).toBe(0)
+      }),
+    )
+  })
+
+  it('crosses the deck and the volume over the last fifth under the ceiling, one the other’s complement', () => {
+    const at = (share: number) => DECK_CEILING * share
+    expect(deckShare(on, EARTH, EARTH, at(0.8))).toBe(0)
+    expect(volumeShare(true, at(0.8))).toBe(1)
+    // The band's middle is half and half: not a switch at either end.
+    expect(deckShare(on, EARTH, EARTH, at(0.9))).toBeCloseTo(0.5, 12)
+    expect(deckShare(on, EARTH, EARTH, at(0.85))).toBeCloseTo(0.15625, 12)
+    expect(deckShare(on, EARTH, EARTH, DECK_CEILING)).toBe(1)
+    expect(volumeShare(true, DECK_CEILING)).toBe(0)
+    fc.assert(
+      fc.property(
+        fc.double({ min: 0, max: 2 * DECK_CEILING, noNaN: true }),
+        fc.double({ min: 0, max: 2 * DECK_CEILING, noNaN: true }),
+        (a, b) => {
+          const [low, high] = a < b ? [a, b] : [b, a]
+          const deck = deckShare(on, EARTH, EARTH, low)
+          expect(deck + volumeShare(true, low)).toBeCloseTo(1, 12)
+          expect(deckShare(on, EARTH, EARTH, high)).toBeGreaterThanOrEqual(deck)
+        },
+      ),
+    )
+  })
+
+  it('takes the complement of how strongly the frame composites the body, whatever height either read', () => {
+    fc.assert(
+      fc.property(fc.double({ min: 0, max: 1, noNaN: true }), (shown) => {
+        expect(deckShareOf(on, EARTH, shown, EARTH)).toBeCloseTo(1 - shown, 12)
+        // Every other body's deck is whole, and so is every deck with no
+        // cloud renderer or the clouds off.
+        expect(deckShareOf(on, 'b:other', shown, EARTH)).toBe(1)
+        expect(deckShareOf(null, EARTH, shown, EARTH)).toBe(1)
+        expect(deckShareOf({ ...on, on: false }, EARTH, shown, EARTH)).toBe(1)
+        expect(deckShareOf({ ...on, deck: 'hidden' }, null, shown, EARTH)).toBe(
+          0,
+        )
+      }),
+    )
+    // A lever naming the body draws the volume whole, so the deck goes.
+    expect(deckShareOf({ ...on, served: EARTH }, EARTH, 1, EARTH)).toBe(0)
   })
 })

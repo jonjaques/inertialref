@@ -693,6 +693,11 @@ export interface CloudsHandle {
   read(): Record<string, unknown> | null
   /** The preset and the overrides the page holds, and the adapter's own state. */
   state(): CloudsState
+  /**
+   * Whether the author holds `path`: an override of it, or a cloud type,
+   * which holds the layers and the coverage. Allocation-free, for a frame.
+   */
+  authored(path: string): boolean
 }
 
 export interface CloudsState {
@@ -836,6 +841,10 @@ export function createCloudsSettings(
         CLOUDS_TUNABLES.map(({ path }) => [path, readTunable(context, path)]),
       )
     },
+    authored: (path) =>
+      overrides.has(path) ||
+      (cloudType !== null &&
+        (path === 'coverage' || path.startsWith('cloudLayers.'))),
     state: () => ({
       preset,
       cloudType,

@@ -58,7 +58,7 @@ export function ThrusterFx({ engine }: { engine: GameEngine }) {
       if (staged === undefined) {
         const layout = thrusterLayoutFor(id)
         staged = {
-          // The native diagnostic attenuates plumes through its front samples.
+          // A plume is attenuated by the knots the handle follows, if any.
           plumes: createThrusterPlumes(layout, engine.cloudFront ?? undefined),
           visuals: new ThrusterVisuals(layout),
           firing: new Float32Array(layout.nozzles.length),

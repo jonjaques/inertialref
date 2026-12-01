@@ -62,9 +62,12 @@ const weatherOf = (regime: string): CloudWeather | null =>
  *
  * - A known regime on a clouds page: the volume on, the regime as its weather,
  *   and the picture's body forced when it is outside the served set
- *   (`cloudsServed`), which is how the volume draws at all over Earth, with
- *   its authored deck. Inside the set no force is needed, and none is written.
- *   The native march applies the request. The port draws its own weather.
+ *   (`cloudsServed`), or wears a deck. The volume serves a decked body, Earth,
+ *   unasked only under the deck's ceiling (`servesUnasked`), and a picture's
+ *   weather is drawn at the picture's own height, the whole face's included.
+ *   A body in the set with no deck needs no force, and none is written.
+ *   The renderer applies the request (`clouds.ts` draws it through the
+ *   port's weather map).
  * - No clouds on the page, no WebGPU, or an unknown regime: the volume off
  *   and nothing forced.
  * - No weather at all: the page's default. Where the player's setting draws
@@ -79,6 +82,8 @@ export function pictureWeatherLevers(
     readonly available: boolean
     readonly appliesWeather: boolean
     readonly served: boolean
+    /** Whether the body wears an authored deck, which the volume yields to over its ceiling. */
+    readonly decked?: boolean
     readonly address: string
     readonly byDefault?: boolean
   },
@@ -90,12 +95,13 @@ export function pictureWeatherLevers(
       outcome: 'none',
     }
   const requested = weatherOf(weather.regime)
-  // A saved picture can name an authored deck outside the wet-world set.
-  // Only an explicit renderer link may force the stock volume over that deck.
+  // A saved picture can name a body outside the wet-world set, a deck the
+  // air's tables already draw. Only an explicit renderer link may force the
+  // volume over it: an ordinary page keeps that body's own.
   if (
     !page.available ||
     requested === null ||
-    (page.byDefault === true && !page.served && !page.appliesWeather)
+    (page.byDefault === true && !page.served)
   )
     return { levers: off, outcome: 'unavailable' }
   return {
@@ -103,7 +109,7 @@ export function pictureWeatherLevers(
       ...found,
       on: true,
       weather: requested,
-      served: page.served ? null : page.address,
+      served: page.served && page.decked !== true ? null : page.address,
     },
     outcome: page.appliesWeather ? 'drawn' : 'renderer-default',
   }
@@ -118,7 +124,9 @@ export function pictureWeatherLevers(
  * `'drawn'` if it applies the request, or `'renderer-default'` if it uses
  * its own weather. A frame serving another body or none is `'unavailable'`,
  * as is a renderer that cannot draw the clouds. Null while no frame on the
- * report reads these levers.
+ * report reads these levers. A frame that serves the body while its air's
+ * tables bake composites nothing, and reports `'unavailable'` until a frame
+ * draws it.
  */
 export function servedOutcome(
   report: CloudRenderReport | null,
@@ -133,6 +141,9 @@ export function servedOutcome(
   )
     return null
   if (!report.on || report.served !== address) return 'unavailable'
+  // A served body whose air's tables are still baking composites nothing
+  // yet, and the picture's weather is not drawn until they land.
+  if (report.pending.maps) return 'unavailable'
   if (report.appliedWeather === null) return 'renderer-default'
   return report.appliedWeather === levers.weather ? 'drawn' : 'unavailable'
 }
@@ -220,6 +231,7 @@ export class PictureWeatherHold {
       available,
       appliesWeather: renderer?.appliesWeather === true,
       served: body !== null && cloudsServed(body),
+      decked: body !== null && body.appearance.clouds !== null,
       address,
       byDefault: this.#byDefault,
     })

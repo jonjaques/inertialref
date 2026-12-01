@@ -13982,6 +13982,205 @@ waits for `ir.status().boot` to reach `booted` before settling, and checks
 the phase again on the read kept with the plate. All six replacement PNGs
 show the scene on production build `377787ae`. [Capture ledger](design/plans/weather/phase1/measurements/clouds-c-2026-11-26.json)
 
+## The port's clouds stand in the served body's air, and takram's table misses 100 m of it (28 Nov 2026)
+
+The port lit and hazed every cloud through takram's Earth, Bruneton's
+parameters: an aerosol column of 0.005 against ADR-0056's measured 0.12. At
+G1, at 1440 × 900 on the dev build, the cloud band just over the horizon read
+(165, 176, 214) over a ground horizon of (197, 203, 224); built from the
+recipe the ground's tables hold, it reads (190, 187, 205). On
+`P21w_9_3_d/b:1`, whose aerosol is 0.4 deep and orange, the clouds drew white
+and blue under Earth's sky and now draw orange.
+[ADR-0077](docs/adr/0077-the-port-draws-a-cloud-through-the-served-bodys-own-air.md)
+
+Our density fades to zero at the ceiling and takram's cannot, so the mapped
+coefficient keeps the column. The first property run took the ozone's tent
+to have its whole area inside the shell; a generated gas 40 km tall puts its
+ozone over a 40 km ceiling, and the shell holds none of it.
+
+The GPU test reads the baked transmittance's first texel, the vertical path
+at the ground. Each medium alone came back short by e^(−h/H) for one h:
+the aerosol's column 8.1%, the gas's 1.2%, the ozone, which starts
+kilometers up, exact: the column reads as though its lowest 100 m were
+missing. takram maps that texel to the ground radius, so the cause is in the
+bake, and it is not found. takram's own Earth hides it, because its aerosol is
+too thin to show it.
+
+The local gate passed and CI refused the page at 60 chunks against 59: the
+clouds chunk had imported `densityColumn` and `AEROSOL_ASYMMETRY` from
+`@inertialref/rendering`, and then `cloudsAirKey` from a module `App` also
+imports. The gate's `chunks` stage reads the last build; `pnpm build` in
+`apps/game` is what counts them. The mapping is handed to `loadClouds`, as
+`cloudsServed` is, and the chunk forms the rig's key itself.
+
+## A cloud shadows the ground, the sea and the sphere, and a cascade with no far edge drew a rectangle from orbit (28 Nov 2026)
+
+The ground, the sea and the sphere multiply their direct beam by one
+`cloudSunlight` term, which reads a page-owned copy of the port's cascades.
+[ADR-0078](docs/adr/0078-a-clouds-shadow-is-one-term-in-the-ground-the-sea-and-the-sphere.md)
+From 4 km over G1 each cumulus lays a soft blue patch on the ground, offset
+toward the low side of a 74° sun. From 40 m the lowland past the rise lies
+under the shadows of its clouds, and its straight edge is the crest, not a
+cascade.
+
+The first build drew the shadow out to wherever the atlas reached. From
+600 km and 1,200 km up, looking down, a rectangle of shadow sat in the middle
+of the disk with hard edges. The port's last cascade has no far edge, and
+under a high sun its atlas, fitted to the view's first 200 km, lies on the
+ground below the eye. The term now fades back to 1 between 150 and 200 km
+from the eye. The descent gate on G1's world is between 1,200 and 2,500 km,
+so it has no shadow on either side.
+
+At G1, at 1920 × 1080 on the dev build, the term costs 0.70 ms, 14.46 to
+15.18 ms over the least of three `ir.gpu(135)` reads.
+
+## The port draws orbit by its stride, and `maxRayDistance` never bound it (28 Nov 2026)
+
+From 400 km the port drew a scatter of specks, and the plan's first
+experiment, `maxRayDistance` past the limb, changed no pixel: over the layers'
+top the march starts at its own entry into the shell. The weather reads at
+mip 0 there. The stride was the bind: the first step is
+`minStepSize + (perspectiveStepScale − 1)·d`, 4 km at 400 km, and an empty
+step takes up to `maxStepSize`. Over the layers' top the stride now eases to
+steps of 200 to 300 m.
+[ADR-0079](docs/adr/0079-from-orbit-the-ports-march-steps-by-the-layers-depth.md)
+
+On the M6 mini at G1, 1920 × 1080 on the dev build, 400 km up: 10.96 ms with
+`high`'s stride, 22.13 ms at 200 to 300 m steps, 34.64 ms at 100 to 150 m,
+the last two drawing one picture. The ground's frame stays 15.12 ms.
+
+The slow G6 descent at 1440 × 900 and DPR 2 held 28.7 Hz with the clouds on,
+and the capture refused it three times at 4.1 to 4.5% missed frames against
+its 3%. A fourth take, kept by hand with the capture's own arguments
+(`castArgs`), went to `castSteps.mjs` against the kept clouds-off control: no
+strobe, 32 steps the control lacks and 346 it shares. The 32 are one or two
+levels of a cell's mean, most where the path did not move between frames,
+from 296 km to 50 km. The first gate run on the commit failed in `test` while
+the production preview ran beside it; a forced rerun on the same tree passed.
+
+## The port draws our weather through its own map, and its weather coordinate snaps on its face's middle (28 Nov 2026)
+
+The port reads a weather texel as a potential and draws cloud past one
+global threshold, so a place's cover is the share of the map's texels past
+it. A patched weather read shifts each lane so the map's quantile of our
+cover falls on the threshold.
+[ADR-0080](docs/adr/0080-the-port-draws-our-weather-through-its-own-map.md)
+At G1, fair-weather cumulus, the stock map drew a stratocumulus deck under
+cirrus; ours draws separate cumulus over a clear sky. Under the climate, two
+places 500 km apart draw different skies, and three hours on the clouds have
+moved.
+
+The first climate stills 500 km apart drew the same cloud shapes in the same
+places: every anchor stands the eye on one point of the port's map. The
+map's offset now puts each anchor's own place there, and drifts with the low
+level's wind.
+
+The stock map's R and G channels are a quarter and two fifths exact zeros,
+which no shift of the threshold can take past three quarters cover without
+every clear texel turning at once. A thirty-second of another channel breaks
+the ties.
+
+The square cells at G1 at device resolution survived a bilinear read, a cubic
+B-spline on each mip's own grid (0.63 ms more), a constant cover, and the
+shape detail and turbulence off. The port's east cube coordinate is
+`sqrt(1.5 + mx² − my² − 0.5·sqrt(q² − 24mx²))`, and in float32 the
+difference is ε on the face's middle meridian: steps of 3e-4, 1.4 km of
+weather, on a north–south line through every anchor. Standing the anchor at
+cube coordinate 0.5 cured it with the plain read. The CPU twin in
+`cloudsCover.test.ts` meets the same cancellation at float64's √ε.
+
+`weatherClimate.ts` imported `GENUS_TABLE` from the module that imports the
+Mie tables, 190 kB gzipped; `check-chunks` refused `App`'s static chunks the
+moment the page asked for a body's weather. The table has a module of its own.
+
+## The native march is retired, and the front handle reads clear air (28 Nov 2026)
+
+`?clouds=march`, `createCloudSystem` and everything only they reached are
+deleted: 37 modules and 40 test files, with three landed measurement files.
+The code and the documents, against `c3b41072`, are 142 files, 607 insertions and 87,935
+deletions. `pnpm build` puts the game's page at 56 chunks where it was 59.
+[ADR-0081](docs/adr/0081-the-native-cloud-march-is-retired.md)
+
+Reachability decided every module. The worker registry imported the
+statistics task and the phase convolution statically, so they were on every
+page and went with the march; nothing else outside `render/cloud*.ts` held
+one. Three things looked like the march's and are not:
+
+- **The Mie tables.** The field's genera read the droplets' table for a
+  level's diffraction share (`genusDiffractionShare`), and `apps/ingest`
+  generates and reads the light's tables, so they stay, and ADR-0066 with
+  them. The glory and the cloudbow go anyway: only the native light drew
+  them.
+- **The front handle.** The ring, the plumes and the entry trace build on it.
+  The port's handle follows nothing, so they read clear air; the reader keeps
+  the knots' layout.
+- **`CloudFrameInputs`.** It lived in the deleted `cloudFrame.ts` and the
+  sensor hands it to the port, so it moved into `cloudSystem.ts`, which is now
+  types alone.
+
+The capture's still count rose from 8 to 10: under the port G5 and G6 are
+the casts' baselines, so every cornerstone is a still.
+
+## The port's boot adds under two seconds locally, and its largest texture arrives uncompressed (28 Nov 2026)
+
+At G1 on the production build served locally, 1440 × 900 at DPR 2 on the M6
+mini with a fresh profile's `high`, the time from navigation to `ir.status().boot === 'booted'`, after the
+cover has faded, was 5.53,
+4.90 and 6.04 s with the clouds and 4.89, 4.90 and 4.49 s without: 0.64 s at
+the median and at most 1.55 s across the samples. The plan's done-when is the
+page's ≤4 s cold boot on a 20 Mbit connection plus two seconds, and the 6.04 s
+sample is over that 6 s even locally; the 20 Mbit boot is unmeasured. The runs
+used the page's warm-up, whose census includes the cloud chain; the
+off-screen warm-up of the port's draw passes is untested.
+
+`shape.bin` is 2,097,152 bytes, 1,335,986 under brotli and 1,643,727 under
+gzip. Brotli would save 761,166 bytes a transfer. `shape_detail.bin` saves 7,980 bytes under
+brotli, and the two PNGs nothing. The deployed `shape.bin` answered
+`content-type: application/octet-stream` with no `content-encoding`.
+
+The motion question of the plan's §5.6 is open. `frameDiff` flags no strobe
+in the fast G6 descent under `temporal:native` or `msaa:quality` (390 frames
+each, averaging 43.6 and 55.8 fps), and a descent has no stop for
+`castSteps.mjs`'s trail measure to read.
+
+## The port's clouds never converged under a running clock, because render space moves under a standing eye (29 Nov 2026)
+
+Standing on Earth with the clock at 1×, every frame drew another realization
+of the cloud field, and paused it settled in a second. The port finds last
+frame's cloud by the view matrix it was handed then, in the world it is
+handed now, and it was handed render space. At 39.3°N 102.8°W, 58 m up, the
+scene camera's render position moves 485 m a frame at 60 Hz, Earth's
+velocity, and goes back 3.6 km every tenth frame when the origin is taken
+again, while the eye's place in the port's ECEF does not move.
+[ADR-0083](docs/adr/0083-the-ports-world-is-the-anchors-frame.md)
+
+The port's world is the anchor's frame and its camera the scene's carried
+into it (`render/cloudsCamera.ts`). Neighboring frames' mean luminance
+difference at 160 × 90, at that stance at 1600 × 900 and 60 Hz, went from a
+median of 1.80 with peaks of 3.49 to 0.20, against 0.05 with the clock held.
+At the size of the recording that reported it, 1653 × 989 at DPR 2, where
+the rig holds 26 Hz, it went from 7.93 with 38 of 240 frames flashing to
+0.11 with none.
+
+- **A world handed to a renderer with a history has to be one its subject
+  stands still in.** Render space is not, for anything fixed to a body, once
+  the clock runs: the same holds for any later pass that reprojects.
+- **Every still and cast taken of the port held its instant.** A held
+  instant is what makes two takes the same frames, and it is also the one
+  condition this cannot show under. The catalogue's clock casts
+  (`weather-g1-fair` at `clock-1x`) run the clock, and the step detector
+  reads 196 cloud-only steps in that cast with render space as the world and
+  none with the anchor's frame, both with a quarter of the path's 300 frames
+  missing where its ruling allows 3%.
+- **A defect that scales with a frame's length shows at the reporter's
+  frame rate.** At 1600 × 900 and 60 Hz the rig drew a shimmer; at the
+  recording's 1653 × 989 and DPR 2 it drew the report. `castSteps.mjs` takes
+  `--path-frames`: without it the coverage it prints is of the log's frames,
+  29% where the record says 75%.
+- **`three` keeps a camera's reversed-depth flag in a private its renderer
+  writes.** `reversedDepth` has a getter alone, so a camera that stands in
+  for the scene's copies `_reversedDepth`.
+
 ## Known gaps
 
 - **The cloud guide still needs a human on headphones.** Spoken delivery across

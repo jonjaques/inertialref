@@ -482,12 +482,11 @@ a warning. This differs from canonical-save drift reporting.
 and current limitation.
 
 **A picture can hold its weather.** Version 3 adds `weather: { regime }`, a
-scenario's id or `'climate'`. On a wet world without an authored deck, the
-default WebGPU port draws its stock map and reports `'renderer-default'`.
-Earth keeps its textured deck. An explicit renderer link can force the volume
-over Earth. Use `?clouds=1` for the port, or `?clouds=march` for the native
-diagnostic, which reports `'drawn'` when it applies the requested regime.
-A disabled volume, WebGL or an unknown regime gives `'unavailable'`. A
+scenario's id or `'climate'`. On a wet world, Earth included, the default
+WebGPU port draws the requested regime through its weather map and reports
+`'drawn'`. A picture names a body that wears a deck, so the volume draws
+Earth's picture at the picture's own height. A disabled volume, WebGL or an
+unknown regime gives `'unavailable'`. A
 picture without weather gives `'none'` and follows the player's setting. On
 an explicit renderer link, that picture turns the volume off. Set test levers
 after `ir.preset`. Leaving the picture restores the held levers.
@@ -735,10 +734,7 @@ resumed after the sea read the frame behind it, `defocus 0`–`3`,
 `psf up 0`–`4` and `psf resolve` are the optics, `galaxy volume`,
 `galaxy rays`, `galaxy history`, `galaxy structure` and `galaxy sky` are the
 galaxy's, and `canvas` is the output. When clouds draw, `scene over clouds`
-is the second scene pass. For the native diagnostic (`?clouds=march`), `cloud maps`,
-`cloud clipmap`, `cloud volume`, `cloud sun grid`, `cloud far atlas`,
-`cloud far second`, `cloud depth`, `cloud trace` and `cloud history` are the
-passes issued inside it ([Measuring the weather](#measuring-the-weather)). Every quad pass is named where it draws,
+is the second scene pass ([Measuring the weather](#measuring-the-weather)). Every quad pass is named where it draws,
 by `runQuadPasses` in `render/quadPass.ts`. It returns `wallMs` —
 `ir.gpu()`'s figure over the same frames — beside `busyMs`, the passes' shares
 summed, and the two agree within 2% at the shore; a larger disagreement is time
@@ -897,167 +893,71 @@ quality presets are available through `engine.cloudTunables`. A drawn port
 frame reports its body and target bytes through `ir.clouds()`. Its settle
 flag waits for four atmosphere tables and 128 frames since the last reset.
 
-The lever examples and pass measurements below use the native diagnostic.
-Open `?clouds=march` and take a weather picture or enable the volume:
+Take a weather picture or enable the volume:
 
 ```js
-engine.clouds = { ...engine.clouds, on: true, weather: 'broken-horizon' }
-ir.clouds() // the report: levers, their hash, frame, caches, bytes, steps
-ir.clouds().leversHash // eight hex digits over the levers the frame drew with
-ir.clouds().settle // { pending, history: 'n/32', caches } — null while off
-await ir.cloudRadiance() // the next frame at the trace's texels: luminance and cloud mask
+engine.clouds = { ...engine.clouds, on: true, served: 'g:milky-way/s:SOL/b:2' }
+engine.cloudTunables.preset('ultra') // one of the port's five quality presets
+engine.cloudTunables.set({ coverage: 0.4 }) // any of its tunables, over the preset
+ir.clouds() // the report: levers, their hash, frame, extents, bytes
+ir.clouds().settle // { pending, history: 'n/128', caches } — null while off
+await ir.cloudRadiance() // the next frame at the cloud layer's texels: luminance and cloud mask
 ir.cloudRadianceDifference(a, b) // two captures' radiance RMSE over their cloud texels
 ```
 
-`engine.clouds` is the lever set (`render/cloudLevers.ts`). The native chain reads it
+`engine.clouds` is the lever set (`render/cloudLevers.ts`). The chain reads it
 every render call, so a change lands on the next frame, and the setter throws on
 a set with an unknown key or a value out of range. Always spread the current
-value: the guard takes a whole set.
+value: the guard takes a whole set. The port reads four of its levers, and the
+scene a fifth; the rest of the set validates and hashes and draws nothing.
 
-**The volume serves a wet world with no authored cloud deck, and no other
-unasked.** Earth has a deck, so `on` alone draws nothing over Earth: name it,
-`served: 'g:milky-way/s:SOL/b:2'`, and its deck hides while the volume draws.
+| Lever         | What it does                                                                                                        |
+| ------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `on`          | Draws the clouds                                                                                                    |
+| `served`      | Forces the served body by address                                                                                   |
+| `over`        | The composite's form: `passes`, `lean` or `chain` (ADR-0063)                                                        |
+| `jitterFrame` | Holds the port's temporal jitter at one frame index, so a held still repeats                                        |
+| `deck`        | `hidden` hides every cloud deck whatever `on` is, which prices Earth's deck against the volume (`scene/Bodies.tsx`) |
+
+Everything else the port draws with is `engine.cloudTunables`'s
+(`render/cloudsTunables.ts`): its quality preset, its 174 tunables and its
+experimental switches, the settings table the picture's panel writes.
+
+**The volume serves a wet world unasked, and no other.** Earth wears a deck,
+so the volume serves it unasked only while the eye is under the deck's
+ceiling, 316 km over its datum, and over the last fifth under it the
+volume fades out as the deck fades back in. Over the ceiling `on` alone draws the deck: name Earth,
+`served: 'g:milky-way/s:SOL/b:2'`, to draw the volume at any height, with the
+deck hidden. [Earth on the volume](../adr/0082-earths-clouds-are-the-volumes-under-the-decks-ceiling.md).
 
 **`leversHash` binds a capture to its lever set.** It covers every lever but
-the ones that only steer a measurement (`force`, `warp`, `scrubSeconds`,
-`flySpeed`, `jitterFrame`, `stats`), so a forced row and its steady row share
+the ones that only steer a measurement, so a held still and a free one share
 one hash.
-
-| Lever                                                                                        | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `on`                                                                                         | Draws the clouds. Off by default                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `weather`                                                                                    | What every clouded body draws. `climate`, the default, is the body's own, which is one regime, `fair-cumulus`, on every wet body. A regime's id holds that regime over the whole body: `fair-cumulus`, `broken-horizon`, `inside`, `two-decks`, `near-gap-far`, `cirrus-over-cumulus`, `anvil`, `overcast`, `fog`, and the cornerstones' `altocumulus`, `dusk-altocumulus` (the deck ending where the local sun clears the horizon) and `stratocumulus` |
-| `maxSteps`, `lightTaps`, `farFootprint`                                                      | The quality ladders: 192 steps, 4 taps, a handover where a trace texel spans 800 m. `lightTaps` takes 0, 2, 4, 6 and 8, and 6 and 8 draw as 4                                                                                                                                                                                                                                                                                                           |
-| `traceScale`                                                                                 | 0.5, 1 or 2 times the trace's extent                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `composite`                                                                                  | `identity`, `thin`, or `residual`, which draws nothing and fills `ir.clouds().residual` after the frame                                                                                                                                                                                                                                                                                                                                                 |
-| `force`                                                                                      | A path a held loop never takes: `reset`, `cut`, `scrub`, `warp`, `fly`                                                                                                                                                                                                                                                                                                                                                                                  |
-| `warp`, `scrubSeconds`, `flySpeed`                                                           | The forced paths' time scale, seconds a frame and m/s                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `jitterFrame`                                                                                | Holds the trace's jitter at one frame index, so a held still repeats every four frames                                                                                                                                                                                                                                                                                                                                                                  |
-| `served`, `second`                                                                           | Force the served body, and a second clouded one, by address                                                                                                                                                                                                                                                                                                                                                                                             |
-| `deck`                                                                                       | `hidden` hides every cloud deck whatever `on` is, which prices Earth's deck against the volume                                                                                                                                                                                                                                                                                                                                                          |
-| `stats`                                                                                      | Counts each ray's steps into `ir.clouds().steps`                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `phaseMode`, `phaseBins`, `jitter`, `transport`, `over`, `sunSlices`, `sunRamp`, `farBlocks` | The measured choices: two or more candidates behind one lever until a campaign picks one. Each stands at the candidate the frame draws, and setting another draws the same frame                                                                                                                                                                                                                                                                        |
-| `handoverBand`, `clip`                                                                       | The handover band's width as a ratio of footprint, and the history clip's half-width in standard deviations. Neither is read by a pass                                                                                                                                                                                                                                                                                                                  |
-
-**`ir.gpu()` and `ir.passes()` hold the loop, and a held loop never cuts,
-scrubs or flies.** The frame's cloud state is built inside the chain, so a held
-frame still measures real work with live uniforms, but it is always the steady
-path. `force` makes every held frame take the path named: under `cut` each
-frame rebuilds every eye-anchored cache as a teleport does, under `scrub` each
-jumps the field `scrubSeconds` and turns the sun with the body, and under `fly`
-the rays and the caches follow a synthetic eye at `flySpeed`. The cost is the
-real one and the picture is not.
 
 **`ir.settled()` waits on the clouds.** Its `clouds` is the report's own
 `settle`, null while the system is off or absent. `settle.pending` is true
-while any cache is pending. The native march also waits 32 frames, the time
-its 1/8 weight floor takes to hold eight samples a pixel. A forced path never
-settles, so cap the wait: 240 frames is longer than the far atlas's 45-frame
-cycle.
+until the served air's four tables have landed and 128 frames have drawn since
+the last reset.
 
-**Compare two images with the jitter held.** Two frames four apart differ by
-about 2% of radiance under the moving jitter, which is more than a 1% rule can
-read. Set `jitterFrame`, capture with `ir.cloudRadiance()` on each side, and
-difference them.
+**Compare two images with the jitter held.** Set `jitterFrame`, capture with
+`ir.cloudRadiance()` on each side, and difference them.
 
-### The runner
+### Measuring the port
 
-`scripts/clouds/measure.mjs` runs the weather's batches on the rig, base and
-candidate interleaved in one boot, under one hold on the machine's GPU lock.
-`scripts/clouds/campaign.mjs` runs them end to end, detached, for the hours a
-campaign takes.
+The port's evidence is the capture's (`scripts/weather/capture.mjs`, above):
+its stills, its casts read by `scripts/castSteps.mjs`, and its record of
+each take's build and tree. Its cost is `ir.gpu()`'s, with the page's own
+loop turned between figures. The levers the port does not read draw nothing,
+so a figure measured across one of them measures one picture twice.
 
-```sh
-pnpm preview                                            # builds, then serves 8787
-node scripts/clouds/measure.mjs --batch stances         # every scenario's sun, passes and a still
-node scripts/clouds/measure.mjs --batch targets --gpu-wait 900
-node scripts/clouds/measure.mjs --batch images --dry-run   # the plan; nothing launches
-
-node scripts/clouds/campaign.mjs start landed           # detaches; prints where it writes
-node scripts/clouds/campaign.mjs status
-node scripts/clouds/campaign.mjs stop                   # rigs closed, lock and preview released
-node scripts/clouds/campaign.mjs start landed --resume  # where a stopped one left off
-```
-
-| Batch     | Measures                                                                                                                      |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `stances` | Each scenario's sun, its pass list and a still, before a batch stands on it                                                   |
-| `images`  | The radiance differences the quality ladders are read from                                                                    |
-| `targets` | The landed frame against clouds off: steady, `cut`, `scrub` and `fly`, on a generated world and on Earth with its deck priced |
-| `memory`  | Cold compile: three boots with the flag and three without at each size, each on a deleted Chrome profile                      |
-| `error`   | The composite's residuals on the scene as built, Enhanced off and on                                                          |
-
-A campaign is `choices` (`images`, then the instruments) or `landed`
-(`targets`, `memory`, `error`, then the instruments). Each batch writes
-`.data/clouds/<batch>-<time>.json` and prints its Markdown tables; a campaign
-keeps its state, its log and its summary in `.data/clouds/campaign/`.
-
-- **Production only.** Dev React costs about five times the shipped CPU, and
-  the second scene pass's traversal is a CPU cost. Every invocation passes
-  `--no-serve` against the preview, and the runner refuses a URL that does not
-  answer. The preview names no tree, so a figure is tied to the code by the
-  commit, a clean status and a build that carries the commit's build id (the
-  `git describe` that `vite.config.ts` defines into the bundle). A file's time
-  cannot say it: a bundle built at one commit is newer than an older commit
-  checked out after it. A dirty tree is refused without `--allow-dirty`, which
-  marks every row.
-- **A quiet machine is checked, not assumed.** The GPU lock keeps other GPU
-  jobs off the machine and nothing else. Before and after every run the runner
-  reads the one-minute load and scans the process table for `vitest`, `tsc`,
-  `tsgo`, `vite`, `astro`, `oxlint`, `knip`, `pnpm` and another rig's
-  `drive.mjs`. Quiet is a load of at most half the cores (`--max-load`) with
-  none of them running. It waits up to ten minutes for a quiet start, takes
-  again a run that ends under load, and a row marked not quiet counts toward
-  no decision. A Stop-hook gate in a sibling session is the usual cause.
-- **Every row records the rate it presented at.** `operatingPoint.presentHz`
-  is read with the clouds off before the row measures. A CPU span and a
-  late-frame count follow the rate; `ir.gpu()`'s difference does not. Compare
-  frame-paced figures only between rows at one rate.
-- **The rigs are the runner's own:** measurement on port 9341 and cold boots
-  on 9342. Before each cold boot the runner closes the rig and deletes
-  `.data/drive/profile-9342`, because `drive.mjs` keeps one Chrome profile a
-  port and Chrome's GPU caches live in it; `--fresh` only reboots the page. The
-  OS's Metal shader cache lives outside the profile and is not cleared, so a
-  cold figure is "a fresh Chrome profile, the OS cache possibly warm".
-- **Every stance starts from its preset's picture.** One page serves every run
-  of a size and preset in turn, and `ir.visit` sets no lens, so a stance
-  applies its preset first: its lens, time and processing, then the visit, the
-  rise or the raise over them. Without it, a run after the moon's rise looks
-  through the rise's lens. A forced row's clouds-off base and its
-  stance's steady one should agree; where they do not, the stance is not the
-  one specified.
-- **A row finishes its run only when it is quiet and whole.** A residual drawn
-  under the other processing, a radiance capture that answered null, or a
-  stance whose scene drive.mjs's settle gave up on is kept in the document,
-  named in the table's `quiet` column, and written as a failure of its run.
-- **A batch can be continued.** `--resume <file>` keeps the runs whose rows
-  finished them and runs the rest. Exit 1 is a batch that stopped and is worth
-  continuing; exit 2 is a refusal the same command would meet again.
-
-### The instruments
-
-Three GPU tests measure rather than gate. They are skipped unless
-`IR_CLOUD_MEASURE` is set, write `.data/clouds/<name>.json`, and assert only
-that every figure is finite and inside a sanity bound.
-
-```sh
-IR_CLOUD_MEASURE=1 IR_GPU_WAIT=900 pnpm vitest run --config apps/game/vitest.gpu.config.ts cloudFarCompare cloudSunAccuracy cloudCompositeError
-```
-
-| Test                  | Scores                                                                                              |
-| --------------------- | --------------------------------------------------------------------------------------------------- |
-| `cloudFarCompare`     | The far atlas against the fine march over the whole ray, on four handover cases at three footprints |
-| `cloudSunAccuracy`    | The sun grid's `T_cloud` against a 256-step march of the field, at five scenarios and two suns      |
-| `cloudCompositeError` | The identity and the thin form against a 512-sample joint march of air and cloud, on analytic slabs |
-
-Each run overwrites its file. A campaign's summary names the three paths and
-copies none of them, so keep a copy under the campaign's name before the next
-one runs; phase 0's are in
-[`design/plans/weather/phase0/measurements/`](../../design/plans/weather/phase0/measurements/README.md).
-[ADR-0063](../adr/0063-the-weather-draws-between-a-scene-pass-under-the-clouds-and-one-over-them.md)
-and
-[ADR-0064](../adr/0064-the-clouds-march-the-field-and-the-suns-depth-is-a-grid-summed-through-the-volume.md)
-have what they measured.
+**A held instant cannot show what fails under a running clock.** Every
+cornerstone holds its instant, and so does every cast but the clock's. The
+port's histories are read in the anchor's frame because render space moves
+485 m a frame at 60 Hz under an eye standing on Earth once the clock runs,
+which no held take sees. The clock casts, `weather-g1-fair` at `clock-1x`
+among them, are the takes that run it, and a defect that grows with a
+frame's length is taken at the reporter's window and DPR as well.
+[The port's world](../adr/0083-the-ports-world-is-the-anchors-frame.md).
 
 ---
 

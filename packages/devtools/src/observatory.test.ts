@@ -142,6 +142,24 @@ describe('the observatory', () => {
     expect(ir.observatory.state).toEqual(state)
   })
 
+  it('counts a set or a release of the instant, and nothing that only runs the clock', () => {
+    const { harness: ir, session } = harness()
+    const eye = ir.observatory
+    const start = eye.timeSets
+    eye.setTime(eye.time + 3_600)
+    expect(eye.timeSets).toBe(start + 1)
+    // Running held, at a rate, paused and resumed: the clock moves, no jump.
+    eye.setTimeScale(60)
+    eye.advanceTime(10)
+    eye.setTimePaused(true)
+    eye.setTimePaused(false)
+    session.world.advance(1 / 60)
+    expect(eye.timeSets).toBe(start + 1)
+    // Following the simulation again is a jump back to live time.
+    eye.setTime(null)
+    expect(eye.timeSets).toBe(start + 2)
+  })
+
   it('sweeps with the presented frame, not the time warp the session left', () => {
     // The front door is forbidden from changing the warp, and it mutes the
     // keys that would; a sweep on the simulated clock would spin it at warp

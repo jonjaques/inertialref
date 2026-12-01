@@ -5,20 +5,18 @@
  * stage, over the site Astro wrote.
  *
  * The clouds load behind `import()`. A static edge into one of these from
- * anything a page loads at startup puts it, and through the march the mie
- * table (190 kB gzipped), on every page, and nothing else fails: the build
- * succeeds and the page draws the same.
+ * anything a page loads at startup puts it on every page: the port and its
+ * atmosphere, or the weather field and through its genera the mie table
+ * (190 kB gzipped). Nothing else fails: the build succeeds and the page
+ * draws the same.
  */
 import { relative, resolve } from 'node:path'
 
 export const root = new URL('..', import.meta.url).pathname
 
 export const CLOUD_MODULES = [
-  'apps/game/src/render/cloudSystem.ts',
-  'apps/game/src/render/cloudTrace.ts',
-  'apps/game/src/render/cloudMarch.ts',
-  // The default WebGPU volume loads the port and its atmosphere behind these.
-  // The tunables import the port too, and are the one of the two the engine
+  // The WebGPU volume loads the port and its atmosphere behind these. The
+  // tunables import the port too, and are the one of the two the engine
   // names, for a type: kept as a value, that edge is the port on every page.
   'apps/game/src/render/clouds.ts',
   'apps/game/src/render/cloudsTunables.ts',
@@ -30,8 +28,8 @@ export const CLOUD_MODULES = [
 /**
  * A module id or a source map's source as a path from the repository root.
  * Vite marks a virtual module with a leading NUL and keeps an import's query
- * (`cloudMarch.ts?raw`, `?worker`) in the id, and the module is the same file
- * either way: compared whole, `cloudMarch.ts?review` read as no cloud module.
+ * (`clouds.ts?raw`, `?worker`) in the id, and the module is the same file
+ * either way: compared whole, `clouds.ts?review` reads as no cloud module.
  */
 export function sourcePath(id, from = root) {
   const path = id.replace(/^\0/, '').replace(/[?#].*$/, '')

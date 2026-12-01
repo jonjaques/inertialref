@@ -266,6 +266,34 @@ export const WINGS = [
             'docs/adr/0076-the-webgpu-cloud-renderer-is-takrams-port.md',
             'The cloud renderer',
           ],
+          [
+            'docs/adr/0077-the-port-draws-a-cloud-through-the-served-bodys-own-air.md',
+            'The clouds in our air',
+          ],
+          [
+            'docs/adr/0078-a-clouds-shadow-is-one-term-in-the-ground-the-sea-and-the-sphere.md',
+            'A cloud’s shadow',
+          ],
+          [
+            'docs/adr/0079-from-orbit-the-ports-march-steps-by-the-layers-depth.md',
+            'The clouds from orbit',
+          ],
+          [
+            'docs/adr/0080-the-port-draws-our-weather-through-its-own-map.md',
+            'Our weather in the clouds',
+          ],
+          [
+            'docs/adr/0081-the-native-cloud-march-is-retired.md',
+            'The march retired',
+          ],
+          [
+            'docs/adr/0082-earths-clouds-are-the-volumes-under-the-decks-ceiling.md',
+            'Earth on the volume',
+          ],
+          [
+            'docs/adr/0083-the-ports-world-is-the-anchors-frame.md',
+            'The port’s world',
+          ],
         ],
       },
     ],

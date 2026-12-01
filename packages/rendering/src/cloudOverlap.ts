@@ -1,7 +1,5 @@
 /*
- * A ray's crossing of a partly cloudy level, as the trace's kernel and the
- * far march are both held to it (plan §3): the CPU reference of
- * `apps/game/src/render/cloudMix.ts`.
+ * A ray's crossing of a partly cloudy level (plan §3).
  *
  * A ray is in the cloudy share of a column or out of it for the column's
  * whole crossing, and between columns the overlap is random, so a crossing
@@ -42,8 +40,7 @@
  * step at a time, in arithmetic that holds where the whole form does not: a
  * thin column's opacity against one, a deep column's transmittance against
  * the clear share. `cloudOverlap.test.ts` holds their composition to
- * `crossingForm`, and `cloudTrace.gpu.test.ts` holds the kernel's functions
- * to these and the march itself to `crossingForm`. A level's shape is taken
+ * `crossingForm`. A level's shape is taken
  * as depths that do not spread from `UNSPREAD_SHAPE` up, the table's own
  * value for a level of one depth, where a column passes `e^(−x)`.
  */
@@ -190,8 +187,7 @@ export function stepLight(start: number, end: number, depth: number): number {
  * The sky's light on a sample is this kind of source: its lean is linear
  * in the column's depth under the sample, which a ray crosses in step with
  * its own, so a ramp is exact where the logarithm's form is not, and it
- * takes no logarithm. The CPU reference of `stepRamp` in
- * `apps/game/src/render/cloudMix.ts`.
+ * takes no logarithm.
  */
 export function stepRamp(start: number, end: number, depth: number): number {
   const opacity = depth * stepShare(depth)
@@ -228,8 +224,7 @@ const NO_DEPTH = 1e-6
 /**
  * A resolved step's slab: the depth along the sun's ray to the sun, and the
  * whole of that ray's, each times the sun's cosine to the local vertical,
- * its size where the sun stands under the sample's horizon. The CPU
- * reference of `resolvedSlab` in `apps/game/src/render/cloudMix.ts`.
+ * its size where the sun stands under the sample's horizon.
  */
 export function resolvedSlab(
   toSun: number,
@@ -250,8 +245,7 @@ export function resolvedSlab(
  * gamma of `shape` about `mean`, weighed as a ray that has crossed the
  * share `seen` of the level at a cosine `viewMu` has weighed them, which is
  * a gamma of shape `k + 1` and scale `1/(k/m + s/μ_v)`. `point` 0 is the
- * shallower of two. The CPU reference of `statisticalSlab` in
- * `apps/game/src/render/cloudMix.ts`, which states the rule.
+ * shallower of two.
  */
 export function statisticalSlab(
   statistics: { readonly shape: number; readonly mean: number },
@@ -323,8 +317,6 @@ export interface SkySides {
  * it is already too dark. Under the air's own sky at suns of 15° and 45°,
  * against a path tracer, the term with `c` is the nearer on every one of
  * 72 slabs and without it on 19 of 24 masks of two cumulus.
- *
- * The CPU reference of `skySource` in `apps/game/src/render/cloudMix.ts`.
  */
 export function skySource(
   sides: SkySides,

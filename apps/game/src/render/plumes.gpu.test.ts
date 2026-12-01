@@ -15,9 +15,8 @@ import {
   Scene,
 } from 'three/webgpu'
 import { pass, vec3 } from 'three/tsl'
-import { KNOT_PADDING } from './cloudKnots.ts'
-import { createCloudFrontHandle } from './cloudSystem.ts'
-import type { CloudTraceTextures } from './cloudTrace.ts'
+import { createCloudFrontHandle, KNOT_PADDING } from './cloudFront.ts'
+import type { CloudFrontTextures } from './cloudSystem.ts'
 import { openGpu, type GpuSession, type Pixels } from './gpuHarness.ts'
 import { createThrusterPlumes } from './plumes.ts'
 import { setSceneExposure } from './radiance.ts'
@@ -164,12 +163,12 @@ it.each(['rcs', 'pod'] as const)(
   },
 )
 
-/** A one-texel trace: one slab's knot, the other three padding (design §4.9). */
+/** One texel of knots: one slab's, the other three padding. */
 function slab(
   [entry, exit]: readonly [number, number],
   through: number,
   light: number,
-): CloudTraceTextures {
+): CloudFrontTextures {
   const half = (values: readonly number[]) =>
     new Uint16Array(values.map((v) => DataUtils.toHalfFloat(v)))
   const pad = KNOT_PADDING.depth
@@ -196,12 +195,9 @@ function slab(
   depth.needsUpdate = true
   knots.needsUpdate = true
   return {
-    light: depth,
-    aux: depth,
     knotDepth: depth,
     knotLight: knots,
-    extent: { width: 1, height: 1 },
-  } as unknown as CloudTraceTextures
+  } as unknown as CloudFrontTextures
 }
 
 describe('a plume seen through the clouds in front of it', () => {

@@ -380,38 +380,11 @@ cloud on the windward side, clearing in the lee and a lenticular over a peak,
 and the drainage graph's valleys hold radiation fog at dawn. The Arsia Mons
 cloud is that rule on Mars.
 
-The sizes are the built ones, declared from each texture's dimensions, texel
-size and single level and held to the GPU's own figures by a test
-([ADR-0064](../../docs/adr/0064-the-clouds-march-the-field-and-the-suns-depth-is-a-grid-summed-through-the-volume.md)).
-Two figures in a cell are 1920×1080 and 2880×1800.
-
-The weather cube and the clipmap are the field's, and stay: they are what the
-port's weather map is drawn from ([the clouds](the-clouds.md) §5.2). The far
-atlas stays until orbit is settled. Every other row is the native march's and
-goes when it retires. The port's own targets are not in this table; its
-memory is declared in the clouds plan's phase C.
-
-| Resource                   | Size                                                        | A texel on Earth  | Memory                 | Refresh                                                             |
-| -------------------------- | ----------------------------------------------------------- | ----------------- | ---------------------- | ------------------------------------------------------------------- |
-| Weather cube               | 6 faces × 514² in one atlas, a one-texel gutter, four RGBA8 | 19.5 km           | 25.36 MB               | A face a frame; six over six frames after a jump                    |
-| Clipmap                    | 6 levels × 256² in a 2D array, four RGBA8                   | 250 m to 8 km     | 6.29 MB                | Toroidally, in strips; an eighth of a level a frame for time        |
-| Far atlas (§5.4)           | 6 faces × 3 layers × 258², RGBA8                            | 39 km             | 4.79 MB                | One block a frame                                                   |
-| Local volume (§6.1)        | 3 levels × 256² × 34 slices, RG8                            | 50, 200 and 800 m | 13.37 MB               | Eight slices a frame; whole after a jump                            |
-| Sun's optical depth (§6.1) | 128 × 128 × 32, R16F                                        | 400 m cells       | 1.05 MB                | Four slices a frame; whole when the sun turns 0.05° or after a jump |
-| History, at ½              | 48 B a texel                                                | —                 | 24.88 MB, 15.55 MB     | Every frame                                                         |
-| Trace and its knots, at ¼  | 72 B a texel                                                | —                 | 9.33 MB, 5.83 MB       | Every frame                                                         |
-| Depth copy                 | The scene target's extent, R16F                             | —                 | 4.15 MB, 10.37 MB      | Every frame                                                         |
-| Noise                      | 128³ and 32³, R8                                            | —                 | 2.13 MB                | Once, at boot                                                       |
-| Droplets' phase (§5.3)     | 1,024 angles × 32 radii, RGBA16F                            | —                 | 0.26 MB                | Once, at boot                                                       |
-| **All of the above**       |                                                             |                   | **91.62 MB, 85.01 MB** |                                                                     |
-| Reflection probe (§6.5)    | 256² octahedral RGBA16F, a target                           | —                 | 0.5 MB, a target       | Progressively; phase 1 builds and measures it                       |
-
-The trace and the history follow the CSS axes, so at Retina they hold fewer
-texels than at 1080p and the depth copy more. What a later phase adds to the
-history or the trace — a second beam's accumulators, a class of scatterer — is
-measured by the phase that adds it. Under an eye moving 8 km/s in orbit, the
-finest clipmap level, 64 km across in 250 m texels, rewrites about half a
-column a frame.
+The textures the native march baked from the field, the cube, the clipmap,
+the far atlas, the local volume and the sun's grid among them, are retired
+with it ([ADR-0081](../../docs/adr/0081-the-native-cloud-march-is-retired.md));
+ADR-0064 has their sizes. The port reads no texture of ours, and its own
+targets are declared in the clouds plan's phase C.
 
 ---
 
@@ -485,8 +458,13 @@ far atlas of ADR-0064 stays for orbit. Either way two things hold:
   authored beside it. That is what lets the two agree, and it is the art
   direction's third continuity item.
 
-The deck mesh, its map and the 0.4% lift retire when a body's volume can be
-seen from orbit, and not before.
+Earth's deck mesh, its map and the 0.4% lift draw over the deck's ceiling,
+316 km, where the volume's cover window no longer reaches the horizon, and
+the volume under it
+([ADR-0082](../../docs/adr/0082-earths-clouds-are-the-volumes-under-the-decks-ceiling.md)).
+That handover is by altitude and to a photograph, against both rules above;
+they hold of a far picture baked from the field, which retires the deck when
+it is built.
 
 ### 5.5 Temporal reconstruction
 
@@ -760,8 +738,8 @@ units by dividing by `SCENE_UNIT_LUMINANCE`, 42,590 cd/m²
 
 ## 9. The budget
 
-**The rows below are the native march's.** They are what phase 0 measured and
-what ADR-0063 and ADR-0064 record. The port's rows, by preset, are in
+**The rows below are the native march's,** which ADR-0081 retires. They are
+what phase 0 measured and what ADR-0063 and ADR-0064 record. The port's rows, by preset, are in
 [the clouds](the-clouds.md) §1, and its targets are set there in phase C by
 what each machine holds. The frame-level rows that are not a renderer's, the
 second scene pass and the sea's far reflection, bind both.
@@ -850,9 +828,10 @@ field the march reads, never authored beside it (§5.4). And five more:
 3. **WebGL draws the far march alone**, from phase 1, declared as it declares
    Manual in place of Automatic.
 4. **The volume is drawn by takram's clouds, through their WebGPU port.** The
-   port draws in the native composite's slot with no change to it, at four
-   times the native trace's resolution on each axis, and it carries presets,
-   shadows, shafts and rain the native march would have had to grow.
+   port draws in the composite's slot ADR-0063 placed, at four times the
+   native trace's resolution on each axis, and it carries presets, shadows,
+   shafts and rain the native march would have had to grow. It is the one
+   cloud renderer (ADR-0081).
    [The clouds](the-clouds.md) has the order and what of ours it retires.
 5. **Below the clouds, the eye decides.** A picture is filtered by the blind
    panel and passed by eye, and where it looks better and misses a

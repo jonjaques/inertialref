@@ -5,8 +5,9 @@ through `three-clouds-webgpu`, the unofficial WebGPU port
 ([build log, 14 Nov 2026](../../CONTEXT.md)). This plan makes that renderer the
 game's own: its presets and tunables in the picture's settings, its shadow on
 our ground and sea, our weather in its map, our air in its light. And it
-retires the march phases 0 and 1 of [the weather](the-weather.md) built, one
-piece at a time, as each piece loses its last reader.
+is the one cloud renderer: the march phases 0 and 1 of
+[the weather](the-weather.md) built is retired
+([ADR-0081](../../docs/adr/0081-the-native-cloud-march-is-retired.md)).
 
 The weather plan still says what the weather is: a function of time, with
 storms, rain and night riding on it. This plan says what draws it.
@@ -35,10 +36,12 @@ marked as one.
 
 ## 1. What draws today
 
-- **The port is the default WebGPU volume.** A saved off switch disables
-  it. A link can select the port (`?clouds=1`), its quality, the native
-  diagnostic (`?clouds=march`), or the deck alone (`?clouds=0`).
-  Earth retains its textured deck on ordinary visits. [ADR-0076](../../docs/adr/0076-the-webgpu-cloud-renderer-is-takrams-port.md)
+- **The port is the WebGPU volume.** A saved off switch disables it. A link
+  can select the port (`?clouds=1`), its quality, or the deck alone
+  (`?clouds=0`).
+  On Earth the volume draws under the deck's ceiling, 316 km, and the
+  textured deck draws over it
+  ([ADR-0082](../../docs/adr/0082-earths-clouds-are-the-volumes-under-the-decks-ceiling.md)). [ADR-0076](../../docs/adr/0076-the-webgpu-cloud-renderer-is-takrams-port.md)
 - **The adapter supplies the frame, depth, settings and composite.** `render/clouds.ts` builds the
   port's pass and takram's atmosphere and draws the port's resolved layer as
   the first opaque of the scene pass over the clouds. `render/cloudsFrame.ts`
@@ -47,8 +50,8 @@ marked as one.
   in float64. `render/cloudsDepth.ts` copies the scene's 4× MSAA depth to one
   sample. The settings table in `render/cloudsTunables.ts` writes to the port
   through `engine.cloudTunables`.
-- **The native march is 41 modules and 45 test files,** 54,463 lines with
-  their tests, under `render/cloud*.ts`.
+- **The native march is retired,** and with it every module only it reached
+  ([ADR-0081](../../docs/adr/0081-the-native-cloud-march-is-retired.md)).
 - **The 14 November spike costs** at 1920 × 1080 and at 2880 × 1800, against a frame
   that costs 5.2 and 11.9 ms without clouds:
 
@@ -66,9 +69,17 @@ marked as one.
   whole of it, 720 × 450 into 2880 × 1800. The native trace is 360 × 225 into
   720 × 450.
 
-- **What the port does not do here.** It draws almost nothing from 400 km. Its
-  weather is a stock 512² map tiled round the globe. Its light and its haze
-  are Earth's. No cloud shadows our ground or sea. A cloud writes no motion
+- **The port's air is the served body's.** takram's atmosphere is built from
+  the recipe the ground's tables hold, and an air is a rig of its own.
+  [ADR-0077](../../docs/adr/0077-the-port-draws-a-cloud-through-the-served-bodys-own-air.md)
+- **A cloud shadows the ground, the sea and the sphere** through one term in
+  their direct beam, out to 200 km from the eye.
+  [ADR-0078](../../docs/adr/0078-a-clouds-shadow-is-one-term-in-the-ground-the-sea-and-the-sphere.md)
+- **The port draws orbit.** Over the layers' top its march steps by the layers'
+  depth. [ADR-0079](../../docs/adr/0079-from-orbit-the-ports-march-steps-by-the-layers-depth.md)
+- **The port draws our weather.** Its stock map is read through a weather read
+  of ours, which shifts each lane to the map's quantile of the body's cover.
+  [ADR-0080](../../docs/adr/0080-the-port-draws-our-weather-through-its-own-map.md) A cloud writes no motion
   vector and no transmittance for a transparent object in front of it. It has
   no compile-ahead. §5 takes each in turn.
 
@@ -138,118 +149,109 @@ phase that turns one on takes its picture and its cost.
 
 ## 4. Ours: what stays and what goes
 
-A native module goes when nothing reads it, and not before. The gate on each
-row is the phase of §6 that removes its last reader.
+The native march, its light, its history and composite, its far field, its
+knots and its references are gone with their tests
+([ADR-0081](../../docs/adr/0081-the-native-cloud-march-is-retired.md)). What
+of ours is left:
 
-| Ours                                                                                                                                                                            | Verdict                                                                                                  | Goes with   |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ----------- |
-| The weather as a function of time: `weatherField`, `weatherGenus`, `weatherClimate`, `weatherScenario`                                                                          | **Stays.** It is the plan's own subject, and the port has no climate                                     | —           |
-| The maps and the field read: `cloudMaps`, `cloudField`                                                                                                                          | **Stays, with a new reader.** They feed the port's weather map (§5.2)                                    | —           |
-| The frame's contract: `cloudSystem` (its interfaces), `cloudLevers`, `cloudLayers`, `cloudOverPass`                                                                             | **Stays.** The port's system is built on them, and rule 69 is theirs                                     | —           |
-| The cornerstones, the capture, the instruments, the panel's tools (phase 1's K, U, I and J)                                                                                     | **Stay.** They judge a picture, whoever drew it                                                          | —           |
-| The scene unit and the `motion` row (ADR-0065, phase 1's V)                                                                                                                     | **Stay**                                                                                                 | —           |
-| The far field: `cloudFarAtlas` and the far march                                                                                                                                | **Stays until orbit is settled** (§5.4). The port draws nothing from 400 km as shipped                   | G, or never |
-| The front handle and its knots: `cloudFront`, `cloudKnots`                                                                                                                      | **The interface stays; the knots go** unless the port grows a transmittance by depth (§5.6)              | H           |
-| The march: `cloudMarch`, `cloudTrace`, `cloudDensity`, `cloudProfile`, `cloudNoise`, `cloudJitter`, `cloudGeometry`, `cloudMix`, `cloudKinds`                                   | **Goes**                                                                                                 | J           |
-| Its light: `cloudPhase`, `cloudSky`, `cloudSunGrid`, `cloudSunlight`, `cloudVolume`, `cloudClipmap`, `cloudSource`, `cloudRadiance`, and the Mie tables in `packages/rendering` | **Goes.** The glory and the cloudbow go with the tables; they return as their own work if a picture asks | J           |
-| Its history and composite: `cloudHistory`, `cloudComposite`, `cloudCompositeAir`, `cloudDepth`, `cloudFrame`, `cloudFrameNode`, `cloudUniforms`, `cloudNodes`                   | **Goes**                                                                                                 | J           |
-| Its references: `cloudPathTrace`, the slab rig, the statistics tables, and their GPU tests                                                                                      | **Goes with the march.** A reference for a renderer we do not own is upstream's to hold                  | J           |
-| Phase 1's open packages that build the native light: the reference transport, the phase tables, the higher orders, the irradiance table                                         | **Stopped.** No further radiometric package is started ([the weather](the-weather.md) §10)               | Now         |
-
-Three rules of ours are copied into the adapter today to keep the page's chunk
-count: the served body, the true sun, and the over-blend. When the march goes
-they have one home again.
+| Ours                                                                                                                                    | Verdict                                                                                                            | Goes with |
+| --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | --------- |
+| The weather as a function of time: `weatherField`, `weatherGenus`, `weatherClimate`, `weatherScenario`                                  | **Stays.** It is the plan's own subject, and the port has no climate                                               | —         |
+| The frame's contract: `cloudSystem` (its interfaces), `cloudLevers`, `cloudLayers`, `cloudOverPass`                                     | **Stays.** The port's system is built on them, and rule 69 is theirs                                               | —         |
+| The cornerstones, the capture, the instruments, the panel's tools (phase 1's K, U, I and J)                                             | **Stay.** They judge a picture, whoever drew it                                                                    | —         |
+| The scene unit and the `motion` row (ADR-0065, phase 1's V)                                                                             | **Stay**                                                                                                           | —         |
+| The front handle and its reader: `cloudFront`                                                                                           | **Stays.** The port records no knots, so the handle reads clear air until it grows a transmittance by depth (§5.6) | H         |
+| Phase 1's open packages that build the native light: the reference transport, the phase tables, the higher orders, the irradiance table | **Stopped.** No further radiometric package is started ([the weather](the-weather.md) §10)                         | Now       |
 
 ## 5. The gaps, each with its route
 
 ### 5.1 One shadow
 
-**The defect.** No cloud shadows the ground, the sea, the sphere, the hull or
-the flare. Shadows are what the ground most lacks.
-
-**The route is the adapter.** `cloudShadowAt(worldPosition)` answers the sun's
-transmittance through the port's cascades at any point of its world. Our
-terrain, water and sphere materials take a `cloudSunlight` term, each through
-the same node, so rule 59 holds: a term on the ground is a term on the sphere.
-The point handed in goes through the frame matrix `cloudsFrame.ts` already
-builds.
-
-**What has to be true first.** The cascades are fitted to the camera's far
-plane, and ours is 10¹⁰ m. As shipped a texel spans thousands of kilometers.
-`shadow.maxFar` 200,000 gives real self-shadowing and takes `high` from 19.82
-to 9.10 ms, so the range is ours to set per stance: it follows the eye's
-height, and from orbit `experimental.distantCloudShadows` is the candidate.
-
-**Size, estimated:** 300 lines of ours and no fork. **Done when** one shadow
-crosses the descent gate with no step, on a cast, and the ground under a
-cumulus reads darker than the ground beside it by the transmittance the port
-reports, within 5%, in a GPU test.
+ADR-0078's. What is left is orbit's: nothing casts past 200 km from the eye,
+and `experimental.distantCloudShadows` is the candidate there (§5.4). The
+hull and the flare take no shadow yet.
 
 ### 5.2 Our weather in its map
 
-**The defect.** The port reads a stock 512² weather map, tiled a hundred times
-round the globe. At G1 its texels show as square-footprint cells 400 to 800 m
-across, and the same weather stands over every place and every world.
-
-**The route is the adapter.** `localWeatherTexture` is an input. Our maps
-already bake coverage and genus round the eye from the field. A module renders
-them into the port's channel layout, one channel a layer, and sets the repeat
-so one tile spans our window. The cloud-type presets map from our regimes. The
-port's own detail noise stays: it is what makes its clouds read as clouds.
-
-**What is not known.** Whether the port's shadow cascades and its far field
-tolerate a map that is a window round the eye and not a globe. The first
-experiment is the map alone, at G1 and at one stance 500 km from it.
-
-**Size, estimated:** 400 lines of ours and no fork. **Done when** two
-cornerstones 500 km apart draw different skies from one field, a scrub of the
-clock moves the weather, and no square cell shows at G1 at device resolution.
+ADR-0080's. What is left: the lanes read the shift at the map's own mip,
+whose distribution the table does not hold, so far cover drifts from ours;
+the port's 3D shape noise repeats at every anchor; and the cloud-type
+presets do not yet follow our genera.
 
 ### 5.3 Our air in its light
 
-**The defect.** The light on a cloud and the haze in front of it come from
-takram's atmosphere at Earth's parameters. Far clouds meet our horizon in
-another color, and a generated world's clouds are lit by Earth's sky.
+The first route, takram's atmosphere built from our recipe, is ADR-0077's.
+What is left is the haze in front of a cloud: the port draws it from
+takram's tables over our parameters, and the ground draws it from our own
+march through our own tables.
 
-**Three routes, cheapest first.**
+**The residual.** At G1 the band of cloud just over the horizon reads
+(190, 187, 205) against the ground's (197, 203, 224) under it, at
+1440 × 900 on the dev build: the same brightness to within 16 in a channel,
+and a neutral against the ground's blue. Before ADR-0077 the band read
+(165, 176, 214).
 
-1. **Parameters.** takram's atmosphere is Bruneton's, precomputed from a set
-   of parameters: scale heights, scattering and absorption coefficients, the
-   sun's irradiance. Our air has the same quantities per body (ADR-0056). The
-   adapter builds the port's atmosphere from the body's record and not from
-   Earth's defaults. The planet stays Earth-sized in the port's world, so
-   height-dependent terms follow our scale heights and the horizon's geometry
-   stays Earth's. No fork.
-2. **The composite.** The port's own aerial perspective on a cloud is turned
-   off, and our composite applies our air in front of the cloud, as ADR-0063's
-   identity does for the native march. This needs the cloud's depth from the
-   port's layer. A patch if the layer does not carry it.
-3. **Our tables in its march.** The port's sun and sky terms read our
+**Two routes are left, cheapest first.**
+
+1. **The composite.** The port's own aerial perspective on a cloud is turned
+   off, and our composite applies our air in front of the cloud, as
+   ADR-0063's identity does for the native march. The port has no switch for
+   its haze, so this is a patch of a few lines, and the cloud's depth is the
+   layer's second texture, a quarter of the buffer on each axis with no
+   history, under a color resolved through one: its edges are the work.
+2. **Our tables in its march.** The port's sun and sky terms read our
    transmittance and irradiance tables. This is the fork, and it is the last
    resort: it is the one gap that reaches into `lighting/sunSkyLight.ts`.
 
-**Size, estimated:** 250 lines for the first, 300 more for the second, and the
-third is not sized until the first two are judged. **Done when** the blind
-panel cannot pick the cloud's horizon color from the ground's at G1 and at
-G3, and a generated world with a red sky draws red-lit clouds.
+**Size, estimated:** 300 lines for the first, and the second is not sized
+until the first is judged. **Done when** the blind panel cannot pick the
+cloud's horizon color from the ground's at G1 and at G3. The panel has not
+sat on ADR-0077's plates; it decides whether either route is taken.
 
 ### 5.4 Orbit
 
-**The defect.** From 400 km the port draws almost nothing. Its march ends at
-`maxRayDistance`, 200 km in every preset but `lowEnd`.
+ADR-0079's: over the layers' top the port's march steps by the layers' depth,
+so the port draws orbit. What is left is a descent that does not step.
 
-**The route starts as a setting.** `maxRayDistance` is a tunable. The first
-experiment raises it past the limb's 2,290 km at E1 and reads the picture and
-the cost. If the march holds, orbit is a preset row and the far atlas has no
-reader. If it does not, the far atlas stays for orbit and the two renderers
-hand over by pixel footprint, as §5.4 of the weather plan already requires of
-any pair, and the handover is the work.
+**The rate holds.** On the production build at the rubric's 1440 × 900 at
+DPR 2, the slow descent from 400 km to 2 m draws at 43.7 Hz with 12 of its
+1,102 frames dropped, 1.1%, and four more takes of its path at 44.1 to
+45.0 Hz with 7 to 14: each is kept under the capture's 3%. Its clouds-off
+control draws at 52.1 to 53.2 Hz.
 
-**The showcase is one unbroken descent.** Whichever route is taken, the proof
-is a cast from 400 km to standing with no frame that steps.
+**The detector's floor is under the take-to-take difference.** With no held
+cast, or with G6's held one (whose noise times three is under it), the floor
+is 0.4% of full scale, about one level. Over that floor two takes of the
+same descent flag about a hundred steps each of one to three levels the
+control lacks, above the deck, and share about 65 of them. What the shared
+ones are, repeatable change or noise that happens to repeat, is open; the
+spread of two takes' residuals at matched path frames is what would set a
+floor between them.
 
-**Size:** one rig session to decide. A handover, if it comes to one, is
-estimated at 600 lines and is the largest item here.
+**A step the port draws is a ramp, unless its history is cut.** The port's
+history spreads any change it draws over 60 to 90 frames: on the rig at
+65 km over G6's deck, the low lane's density from 0.2 to 2 moves the frame's
+mean 4 levels in its first three frames and 25 by the ninetieth, a ramp the
+detector does not see. A cut of the sensor's history, the instant set to
+itself, lands at once but is the sensor's: with the clouds off it drops the
+whole frame 15.8 levels, exposure and the upscaler restarting with the port.
+Another weather on the same body cuts the port's history alone. So the
+positive control, `g6/stepped`, changes G6's weather to overcast at frame
+150, against its own clouds-off arm, and the detector flags it there and
+nowhere the off arm steps: two cells at frame 151 whose residuals, what is
+left of their differences once the motion their windows predict is taken
+out, are −6.90 and −6.64 against thresholds of 2.55 and 2.09.
+
+**The clean descent steps inside the deck.** At frame 504, 911 m up and
+inside the deck's 800 to 1,300 m, one cell of the frame drops 28 levels and
+recovers 27 the next. In that one frame the clouds' shadow on the ground
+spreads and darkens and the clouds nearest the eye turn sharp and grainy, as
+a history thrown away would draw them; frame 505 is as 503 was. Both takes
+have it, at the same frame. From 800 to 600 m, as the eye leaves the deck's
+base, frames 516 to 538 flag steps of 4 to 14 levels the control lacks. It
+is a discontinuity that repeats, with its cause open. The shadow and the
+march stepping together point at something they share for a frame, the shadow's cascades or the history's reprojection; which, is the
+next work, and the done-when is not met until the frame does not step.
 
 ### 5.6 Motion, and what draws in front of a cloud
 
@@ -258,30 +260,91 @@ has no velocity for it, and the port's `reactive` share is unwritten. Nothing
 reads the cloud in front of a transparent object: a ring or a plume beyond a
 cloud draws over it.
 
-**The route.** The port resolves its own history at display resolution, so
-under temporal reconstruction the cloud layer is composited after the
-upscaler and not before it, and needs no velocity. That is a change to where
-the composite stands and it is measured against ADR-0063's placement before it
-is taken. For transparents, the front handle answers from the port's layer
+**The candidate route.** The port resolves its own history at display
+resolution, so under temporal reconstruction the cloud layer could be
+composited after the upscaler and not before it, and need no velocity. That
+is a change to where the composite stands, taken only if a smear the
+settled-still comparison below finds asks for it, and measured against
+ADR-0063's placement first. For transparents, the front handle answers from the port's layer
 depth where it has one, and otherwise an object over the clouds stays marked
 for the over pass, which is rule 69 as it stands.
 
-**Size:** not estimated; the first step is a measurement. [The frame](the-frame.md)
-§3 has the history rules both paths are held to.
+**What is measured.** `frameDiff` flags no strobe in either 390-frame cast
+of the fast G6 descent on the production build at 1440 × 900 at DPR 2, under
+`temporal:native` and `msaa:quality`. A descent has no stop, so its trail is
+unmeasured; `g1/turn` is the cast that stops. From G1's stance it turns the
+heading 0.4° a frame for 200 frames and holds for a hundred, on the same
+build and rig, with the composite where it stands, before the upscaler. Over
+frames 0 to 200 the clouds-on takes run at 41.0 and 49.0 Hz, so the turn is
+16.4° a second under temporal reconstruction and 19.6° under MSAA.
+
+| Picture           | Clouds on, dropped, coverage | Clouds off, dropped | After the stop, no blur | 3 px box | Floor |
+| ----------------- | ---------------------------- | ------------------- | ----------------------- | -------- | ----- |
+| `temporal:native` | 41.2 Hz, 0, 69%              | 60.6 Hz, 0          | 0.0018                  | 0.0013   | 0.005 |
+| `msaa:quality`    | 49.0 Hz, 2, 79%              | refused, 7.7%       | 0.0020                  | 0.0014   | 0.005 |
+
+The rates and drops in the table are the capture's own `checkCast`, over the
+whole recorded path. The figure after the stop is `castSteps.mjs`'s trail
+measure: the mean absolute difference of the frames three and thirty-two
+after the stop. A trace texel is 1.78 px of the cast's 1280 × 800 frames, and
+the measure's box is a whole number of pixels, so it is given unblurred and
+with the 3 px box a size of 2 takes. Both are under the default floor of
+0.005 in both takes; the scene's own floor, twice the measure on a held cast
+at the turn's last heading, is not taken. Of four takes of the temporal
+turn, three miss one of the two frames the measure reads and the fourth
+holds both, and MSAA's clouds-off arm drops past the capture's 3%.
+
+So in these two takes, under the composite before the upscaler, the frames
+three and thirty-two after the stop differ by less than the default floor.
+Whether a cloud smears while the camera turns, as one with no motion vector
+could, is what settled stills of the same path at frames 50, 100 and 150
+(rubric C8) measure at those poses, with the composite where it stands; they
+are not taken.
+
+**Size:** not estimated. [The frame](the-frame.md) §3 has the history rules
+both paths are held to.
 
 ### 5.7 Boot and the first frame
 
-**The defect.** The port's pipelines build on the first frame drawn. At G1
-the cloud history can settle while the cover still shows. At 2880 × 1800 the
-cover lifted at 20.67 s at G1 and 22.76 s at G3 (build log, 26 Nov 2026).
+**The done-when** is the boot budget [perf](perf.md) holds for the page
+without clouds, ≤4 s cold on a 20 Mbit connection, plus two seconds, at
+`high`: 6 s. The page without clouds does not hold its own 4 s, so the
+criterion as written cannot be met by the clouds. The time is from
+navigation to `ir.status().boot === 'booted'`, after the cover has faded, at
+G1, on the production build served by `cf dev`, 1440 × 900 at DPR 2 on the
+M6 mini with a fresh profile's `high`.
 
-**The route.** The adapter builds at the page's selected preset (ADR-0076).
-Measure an off-screen warm-up of the port's passes behind the cover. The
-four baked textures are 2.86 MB of download, 2.10 MB of it `shape.bin`;
-measure brotli on the files before considering another format.
+| Connection                                      | With clouds           | Without               | The clouds add   |
+| ----------------------------------------------- | --------------------- | --------------------- | ---------------- |
+| Local, warm cache                               | 5.53, 4.90, 6.04 s    | 4.89, 4.90, 4.49 s    | 0.64 s at median |
+| 20 Mbit, 40 ms, cold (`drive.mjs --network 20`) | 29.28, 29.30, 29.28 s | 26.67, 26.57, 26.64 s | 2.64 s at median |
 
-**Done when** the cover lifts within the boot budget [perf](perf.md) holds
-for the page without clouds, plus two seconds, at `high`.
+Cold, the page transfers 59.4 MiB before it boots with the clouds off and
+61.8 MiB with them, by the resources' own `transferSize`. Of the first, the
+two hull models are 27.6 MiB (`rocinante.glb` 14.3 MiB, `enterprise-d.glb`
+13.3 MiB) and the surface maps 24.9 MiB. That is the page's boot, and perf's.
+The clouds' 2.64 s at 20 Mbit is over the two seconds the criterion allows
+them; their four textures, 2.4 MB with the gzip copy, would take about a
+second of it on the connection alone.
+
+**The download.** The deployed `shape.bin` answers `content-type:
+application/octet-stream`, a type Cloudflare's default compression leaves
+alone, so it crossed the wire whole. The build now writes a gzip copy beside
+it, which the page inflates (`render/cloudsGzip.ts`): 1,643,727 bytes in
+place of 2,097,152. At 20 Mbit those bytes alone take 0.66 s against 0.84 s;
+sharing the connection with the rest of the boot, the request took 4.1 s
+against 5.1 s from start to end, and the page booted at a median of
+29.28 s against 29.51 s, three runs each, 0.23 s sooner. Brotli would save 307,741 bytes
+more, and Chrome's `DecompressionStream` inflates no brotli (Chrome 158); a zone compression rule
+for `.bin` is the site's configuration and would give it. `shape_detail.bin`
+saves 5,469 bytes under gzip and is left. The service worker keeps every
+`/assets/` file cache-first, so a boot after the first fetches none of them.
+
+**The route.** The cloud chain is in the boot's census, so the page waits for
+the clouds before its cover fades. A boot that reveals without them and
+fades the volume in once its textures land takes their 2.64 s off the boot;
+the off-screen warm-up of the port's draw passes behind the cover is the
+other candidate. Neither is measured.
 
 ### 5.8 The grain
 
@@ -300,20 +363,17 @@ texels, against alpha.9's `experimental.freshTexelBlend` off and on.
 Each phase lands green on its own, with its picture and its numbers, as a pull
 request targeting `main`. Dependent phases can stack while a predecessor is in review.
 
-| Phase | Lands                                                                                                                                                  | Done when                                                                                                                    |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| F     | **Our air,** routes 1 and 2 (§5.3)                                                                                                                     | §5.3                                                                                                                         |
-| D     | **One shadow** (§5.1)                                                                                                                                  | §5.1                                                                                                                         |
-| E     | **Our weather** (§5.2)                                                                                                                                 | §5.2                                                                                                                         |
-| G     | **Orbit** (§5.4), and the descent                                                                                                                      | A cast from 400 km to standing with no frame that steps                                                                      |
-| H     | **Motion and the front** (§5.6), **boot** (§5.7)                                                                                                       | §5.6, §5.7                                                                                                                   |
-| J     | **The march retires.** The modules of §4 marked J are deleted with their tests, `?clouds=march` with them, and `CLOUD_MODULES` shrinks to what is left | Nothing imports a deleted module; the page's chunk count is re-stated; ADR-0064 is superseded by the record of this renderer |
+| Phase | Lands                                                     | Done when                                                                         |
+| ----- | --------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| F     | **Our air** in front of a cloud, if the panel asks (§5.3) | §5.3                                                                              |
+| G     | **The descent cast** (§5.4): the stride is ADR-0079's     | A cast from 400 km to standing, at a rate the rig holds, with no frame that steps |
+| H     | **Motion and the front** (§5.6), **boot** (§5.7)          | §5.6, §5.7                                                                        |
 
 There is no phase I: beside a numbered phase the letter reads as a numeral.
-The six phase C plates are the reference for later phases. F comes first
-so the cloud and ground horizons can be judged together at G1 and G3.
-J comes last because the far field and front handle have readers until G
-and H. [Default renderer and presets](../../docs/adr/0076-the-webgpu-cloud-renderer-is-takrams-port.md)
+The six phase C plates are the reference for later phases. F's first route
+is ADR-0077, and the panel judges the cloud and ground horizons together at
+G1 and G3 before the rest of F is taken.
+[Default renderer and presets](../../docs/adr/0076-the-webgpu-cloud-renderer-is-takrams-port.md)
 
 ## 7. The traps already paid for
 
@@ -333,19 +393,34 @@ The ones a later phase would otherwise find again:
 - A chain is built beside the one still drawing. Anything the page holds for
   "the" cloud context is held per context.
 - A lazy chunk that imports a module the page also loads re-partitions the
-  page's chunks. The adapter takes `cloudsServed` as an argument.
+  page's chunks. The adapter takes the served predicate, the air's mapping
+  and the weather's as arguments, and the gate's `chunks` stage reads the last build:
+  `pnpm build` in `apps/game` is what counts them.
+- The port's weather coordinate snaps in float32 along its cube face's middle
+  meridian, 1.4 km of weather a step. An anchor there drew cumulus with square
+  sides; the frame stands it at the face's cube coordinate (0.5, 0).
 
 ## 8. Open, and whose
 
-- **Earth's deck.** The weather plan keeps Earth's textured deck until a
-  volume can draw Earth with its shadow and its light. That rule stands; this
-  renderer reaches Earth after phase E gives it Earth's climate.
+- **Earth's far field.** Earth draws the volume under the deck's ceiling and
+  the deck over it (ADR-0082). From the whole face the volume draws nothing,
+  so E3's picture, which names Earth, is blank; a far picture baked from our
+  climate, crossing by footprint as the weather plan's §5.4 asks, would draw
+  the face and retire the deck. Not sized.
+- **A low deck inside high ground.** The port measures its layers from the
+  datum, and over 1,099 m of ground at 5°S 60°W `overcast`'s stratus, 300 to
+  1,000 m up, lies under the drawn surface: from above the scene's depth
+  hides it, and from 6 km up its share of the trace is 0. Standing the
+  layers on the ground under the anchor is the candidate.
 - **What goes upstream.** The far-plane fit of the shadow cascades and the
-  first-frame compile are defects any consumer with a large far plane meets.
-  Offering them to the port's author is cheaper than carrying a patch.
-- **The glory.** It leaves with the Mie tables. "Over the deck" is one of the
-  weather's pictures, and it is judged without a glory until someone asks for
-  one.
+  first-frame compile are defects any consumer with a large far plane meets,
+  and the face-middle cancellation any consumer whose camera stands there.
+  The weather-read seam is carried as a patch (ADR-0080) and offered with
+  them. Offering them to the port's author is cheaper than carrying patches.
+- **The glory and the cloudbow.** They left with the native light; the Mie
+  tables stay, read by the field's genera and by `apps/ingest`. "Over the
+  deck" is one of the weather's pictures, and it is judged without a glory
+  until someone asks for one.
 
 ## Related
 

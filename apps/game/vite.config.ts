@@ -9,6 +9,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { constants, gzipSync } from 'node:zlib'
 import { defineConfig, loadEnv, type UserConfig } from 'vite'
 import react, { reactCompilerPreset } from '@vitejs/plugin-react'
 import babel from '@rolldown/plugin-babel'
@@ -281,6 +282,72 @@ function requireSourceMaps() {
 }
 
 /**
+ * Write the port's shape noise again as `<file>.gz`, beside the file.
+ *
+ * The site serves a `.bin` as `application/octet-stream`, which Cloudflare's
+ * default compression does not touch, so the 2 MiB texture crossed the wire
+ * whole. The page fetches this copy and inflates it
+ * (`src/render/cloudsGzip.ts`), 453,425 bytes less a cold boot, and falls
+ * back to the file when the copy is missing. The asset is found by the file
+ * it was emitted from, not by its name, in the client's build alone; a client
+ * build that emits it never, or twice, refuses, rather than ship a page that
+ * quietly falls back on every boot.
+ */
+const CLOUD_SHAPE_SOURCE = /three-clouds-webgpu\/assets\/shape\.bin$/
+
+interface BundleAsset {
+  readonly type: string
+  readonly fileName?: string
+  readonly source?: string | Uint8Array
+  readonly originalFileNames?: readonly string[]
+}
+
+function gzipCloudShape() {
+  return {
+    name: 'inertialref:gzip-cloud-shape',
+    apply: 'build' as const,
+    // The server's and the prerender's builds load no cloud chunk.
+    applyToEnvironment: (environment: { readonly name: string }) =>
+      environment.name === 'client',
+    generateBundle(
+      this: {
+        emitFile(file: {
+          type: 'asset'
+          fileName: string
+          source: Uint8Array
+        }): string
+      },
+      _options: unknown,
+      bundle: Record<string, BundleAsset>,
+    ) {
+      const shapes = Object.entries(bundle).filter(
+        ([, entry]) =>
+          entry.type === 'asset' &&
+          (entry.originalFileNames ?? []).some((name) =>
+            CLOUD_SHAPE_SOURCE.test(name.replaceAll('\\', '/')),
+          ),
+      )
+      if (shapes.length !== 1)
+        throw new Error(
+          `${shapes.length} assets were emitted from the clouds' shape noise ` +
+            `(${shapes.map(([name]) => name).join(', ') || 'none'}); ` +
+            'the page fetches exactly one gzip copy (vite.config.ts, gzipCloudShape).',
+        )
+      const [name, entry] = shapes[0]!
+      const source =
+        typeof entry.source === 'string'
+          ? new TextEncoder().encode(entry.source)
+          : entry.source!
+      this.emitFile({
+        type: 'asset',
+        fileName: `${entry.fileName ?? name}.gz`,
+        source: gzipSync(source, { level: constants.Z_BEST_COMPRESSION }),
+      })
+    },
+  }
+}
+
+/**
  * Refuse an asset whose name a content blocker would block.
  *
  * Rollup names a shared chunk after one of the modules in it, so the shared
@@ -378,6 +445,7 @@ export function gameVite(
       requireRealModels(),
       requireSourceMaps(),
       refuseBlockedAssetNames(),
+      gzipCloudShape(),
       crashReportHeader(mode),
       ...(standalone ? [react()] : []),
       // React Compiler handles memoization, so components here do not hand-write

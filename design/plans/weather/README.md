@@ -1,9 +1,11 @@
 # The weather: where the work stands
 
 The default WebGPU volume uses takram's renderer through `three-clouds-webgpu`.
-It draws stock weather on wet worlds without an authored deck. Earth keeps its
-textured deck on ordinary visits. The native diagnostic at `?clouds=march`
-draws the weather field and exposes its light and depth instruments.
+It draws our weather on wet worlds. On Earth it draws under the deck's
+ceiling, 316 km, and the textured deck draws over it
+([ADR-0082](../../../docs/adr/0082-earths-clouds-are-the-volumes-under-the-decks-ceiling.md)).
+It is the one cloud renderer
+([ADR-0081](../../../docs/adr/0081-the-native-cloud-march-is-retired.md)).
 [The weather](../the-weather.md) · [Cloud renderer](../../../docs/adr/0076-the-webgpu-cloud-renderer-is-takrams-port.md)
 
 Six generated-world plates are the reference for the served body's air,
@@ -16,9 +18,10 @@ new plate with the same view.
 ## The native reference
 
 The measurements below describe the native march at the commits named in
-each table. Both renderers use the cornerstones, capture tools, motion row
-and weather levers. The reference transport, phase tables, higher orders
-and irradiance tables belong to the native diagnostic.
+each table; ADR-0081 retires it. The port uses the cornerstones, the capture
+tools, the motion row and the weather levers. The reference transport, the
+phase tables, the higher orders and the irradiance tables are the native
+light's, and `apps/ingest` still generates them.
 
 ## What phase 0 decided
 

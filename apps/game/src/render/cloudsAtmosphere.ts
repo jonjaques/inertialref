@@ -1,5 +1,44 @@
-import { AtmosphereContext } from '@takram/three-atmosphere/webgpu'
+import {
+  AtmosphereContext,
+  AtmosphereParameters,
+  DensityProfile,
+  DensityProfileLayer,
+} from '@takram/three-atmosphere/webgpu'
 import type { Renderer, StructNode, VarNode } from 'three/webgpu'
+import type { CloudsAirParameters, CloudsAirProfile } from './cloudsAir.ts'
+
+function profileOf(profile: CloudsAirProfile): DensityProfile {
+  const layer = (at: CloudsAirProfile[number]) =>
+    new DensityProfileLayer(
+      at.width,
+      at.expTerm,
+      at.expScale,
+      at.linearTerm,
+      at.constantTerm,
+    )
+  return new DensityProfile([layer(profile[0]), layer(profile[1])])
+}
+
+/**
+ * takram's parameters for `air`, or its own Earth's for null. They are
+ * constants of every program built over them, so they are set before the
+ * context is.
+ */
+function parametersOf(air: CloudsAirParameters | null): AtmosphereParameters {
+  const parameters = new AtmosphereParameters()
+  if (air === null) return parameters
+  parameters.bottomRadius = air.bottomRadius
+  parameters.topRadius = air.topRadius
+  parameters.rayleighDensity = profileOf(air.rayleighDensity)
+  parameters.rayleighScattering.set(...air.rayleighScattering)
+  parameters.mieDensity = profileOf(air.mieDensity)
+  parameters.mieScattering.set(...air.mieScattering)
+  parameters.mieExtinction.set(...air.mieExtinction)
+  parameters.miePhaseFunctionG = air.miePhaseFunctionG
+  parameters.absorptionDensity = profileOf(air.absorptionDensity)
+  parameters.absorptionExtinction.set(...air.absorptionExtinction)
+  return parameters
+}
 
 /**
  * The port defers freeing its tables until the idle-sliced bake settles. A
@@ -7,8 +46,10 @@ import type { Renderer, StructNode, VarNode } from 'three/webgpu'
  * iterator at the next slice after this context is disposed. The port's own
  * `finally` still releases its compute context and drains its disposal.
  */
-export function createCloudsAtmosphere(): AtmosphereContext {
-  const atmosphere = new AtmosphereContext()
+export function createCloudsAtmosphere(
+  air: CloudsAirParameters | null = null,
+): AtmosphereContext {
+  const atmosphere = new AtmosphereContext(parametersOf(air))
   // A laid-out function reads its parameter's type from the current shader
   // stage. The port uses this one constant in both vertex and fragment light.
   // Three runs the constant's setup once, so register its declared type each

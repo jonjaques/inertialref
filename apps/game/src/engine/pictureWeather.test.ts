@@ -24,9 +24,9 @@ import {
 } from './pictureWeather.ts'
 
 /*
- * A picture's weather against real records: Earth, wet and still wearing its
- * authored deck, and Earth's record with the deck taken away, which is what
- * the served set admits unasked.
+ * A picture's weather against real records: Earth, wet and wearing its
+ * authored deck, which a picture forces, and Earth's record with the deck
+ * taken away, which the volume serves unasked at any height.
  */
 
 const ROOT = rootSeed('inertialref')
@@ -115,22 +115,25 @@ describe('a picture’s weather as levers', () => {
     address: EARTH,
   }
 
-  it('keeps an authored deck when the default port cannot serve the requested weather', () => {
-    const result = pictureWeatherLevers(
-      DEFAULT_CLOUD_LEVERS,
-      { regime: 'overcast' },
-      {
-        available: true,
-        appliesWeather: false,
-        served: false,
-        address: EARTH,
-        byDefault: true,
-      },
-    )
-    expect(result.levers.on).toBe(false)
-    expect(result.levers.served).toBeNull()
-    expect(result.outcome).toBe('unavailable')
-  })
+  it.each([false, true])(
+    'keeps an authored deck on an ordinary page, whether or not the renderer applies weather (%s)',
+    (appliesWeather) => {
+      const result = pictureWeatherLevers(
+        DEFAULT_CLOUD_LEVERS,
+        { regime: 'overcast' },
+        {
+          available: true,
+          appliesWeather,
+          served: false,
+          address: EARTH,
+          byDefault: true,
+        },
+      )
+      expect(result.levers.on).toBe(false)
+      expect(result.levers.served).toBeNull()
+      expect(result.outcome).toBe('unavailable')
+    },
+  )
 
   it('draws a known regime, and forces a body outside the served set by its address', () => {
     const { levers, outcome } = pictureWeatherLevers(
@@ -231,9 +234,11 @@ describe('the hold', () => {
   it.each([true, false])(
     'decides a saved picture when its body loads (port ready: %s)',
     (ready) => {
-      for (const [address, draws] of [
-        [decklessAddress, true],
-        [EARTH, false],
+      // Earth wears its deck and is forced, so the picture's weather draws at
+      // the picture's height, over the deck's ceiling too.
+      for (const [address, served] of [
+        [decklessAddress, null],
+        [EARTH, EARTH],
       ] as const) {
         const page = engine(ready, null, false)
         page.loaded = false
@@ -247,8 +252,8 @@ describe('the hold', () => {
         expect(page.clouds).toMatchObject({ on: false, served: null })
         page.loaded = true
         hold.frame(page, true)
-        expect(page.clouds).toMatchObject({ on: draws, served: null })
-        expect(hold.outcome).toBe(draws ? 'renderer-default' : 'unavailable')
+        expect(page.clouds).toMatchObject({ on: true, served })
+        expect(hold.outcome).toBe('renderer-default')
         hold.frame(page, false)
         expect(page.clouds).toEqual({ ...DEFAULT_CLOUD_LEVERS, on: true })
       }
@@ -282,6 +287,22 @@ describe('the hold', () => {
     diagnostics.clouds = reportOf(page.clouds, null)
     hold.frame(page, true)
     expect(hold.outcome).toBe('unavailable')
+  })
+
+  it('reports a picture unavailable while its tables bake, and drawn on the first frame that draws it', () => {
+    const diagnostics: { clouds: CloudRenderReport | null } = { clouds: null }
+    const page = engine(true, diagnostics)
+    const hold = new PictureWeatherHold()
+    // The levers predict the draw before any frame has made one.
+    expect(hold.apply(page, { regime: 'fair-cumulus' }, EARTH)).toBe('drawn')
+    page.aim(EARTH)
+    const ready = reportOf(page.clouds, EARTH)
+    diagnostics.clouds = { ...ready, pending: { ...ready.pending, maps: true } }
+    hold.frame(page, true)
+    expect(hold.outcome).toBe('unavailable')
+    diagnostics.clouds = ready
+    hold.frame(page, true)
+    expect(hold.outcome).toBe('drawn')
   })
 
   it('reports unavailable when a linked port falls back to WebGL before presenting', () => {
@@ -435,6 +456,15 @@ describe('the hold', () => {
     // Unforced, the eye in another body's air: served, and not the picture's.
     const levers = { ...page.clouds, served: null }
     expect(servedOutcome(reportOf(levers, EARTH), levers, EARTH)).toBe('drawn')
+    // Served while its air's tables bake: nothing composited, nothing drawn.
+    const baking = reportOf(levers, EARTH)
+    expect(
+      servedOutcome(
+        { ...baking, pending: { ...baking.pending, maps: true } },
+        levers,
+        EARTH,
+      ),
+    ).toBe('unavailable')
     expect(
       servedOutcome(reportOf(levers, 'g:milky-way/s:SOL/b:3'), levers, EARTH),
     ).toBe('unavailable')

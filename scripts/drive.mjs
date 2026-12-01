@@ -144,6 +144,8 @@ const OPTIONS = {
   document: { type: 'boolean', default: false },
   javascript: { type: 'boolean', default: true },
   'block-url': { type: 'string', multiple: true },
+  /** A cold boot over a connection of this many Mbit, `<mbit>[,<ms>]`. */
+  network: { type: 'string' },
   /** Start `pnpm dev` when nothing answers `--url`; `--no-serve` to fail
    *  instead, which `allowNegative` gives for free. */
   serve: { type: 'boolean', default: true },
@@ -244,6 +246,12 @@ Session flags:
                      --js still evaluates inspection expressions through CDP.
   --block-url <glob> block matching requests before navigation; repeat for more.
                      Pair with --document to inspect a failed runtime startup.
+  --network <mbit>[,<ms>]
+                     a cold boot over a connection of that rate, 40 ms of
+                     latency unless given: the HTTP cache off, the service
+                     worker bypassed, and the page's archives cleared, the
+                     saves and a kept soundtrack left, before a forced boot. What the perf budget's 20 Mbit
+                     boot is measured with; pair it with --fresh
   --no-serve         fail instead of starting \`pnpm dev\` when nothing answers
   --tree <path>      the checkout --url must be served from; default this
                      driver's own. After every boot and attach the page's
@@ -352,6 +360,24 @@ const SERVE = values.serve === true
 const JAVASCRIPT = values.javascript === true
 const DOCUMENT = values.document === true || !JAVASCRIPT
 const BLOCKED_URLS = values['block-url'] ?? []
+/**
+ * What a cold boot clears: the archives the page regenerates. The terrain's
+ * (`engine/terrainStore.ts`) and the galaxy sky's (`engine/galaxySkyStore.ts`)
+ * databases, and every Cache Storage bucket but the soundtrack the player
+ * chose to keep (`audio/offline.ts`). Never the saves (`inertialref`).
+ */
+const COLD_DATABASES = ['inertialref-terrain', 'inertialref-galaxy-sky']
+const KEPT_CACHE = 'inertialref-music'
+/** `--network`: the connection's rate in bytes a second and its latency, or null. */
+const NETWORK = (() => {
+  if (values.network === undefined) return null
+  const [mbit, ms = '40'] = values.network.split(',')
+  const rate = Number(mbit)
+  const latency = Number(ms)
+  if (!(rate > 0) || !(latency >= 0))
+    throw new Error(`--network takes <mbit>[,<ms>], not "${values.network}"`)
+  return { bytes: (rate * 1e6) / 8, latency }
+})()
 const STATE = sessionPath(PORT)
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -541,7 +567,9 @@ async function launchChrome(state, gpu) {
         : [`--force-color-profile=${COLOR_PROFILE}`]),
       // A proof with scripts disabled or requests blocked must not execute
       // the requested page before the DevTools controls reach this target.
-      DOCUMENT || BLOCKED_URLS.length > 0 ? 'about:blank' : URL_,
+      DOCUMENT || BLOCKED_URLS.length > 0 || NETWORK !== null
+        ? 'about:blank'
+        : URL_,
     ],
     { stdio: 'ignore', detached: true },
   )
@@ -934,8 +962,19 @@ async function main() {
   // A service worker can satisfy a request without the network blocker seeing
   // it. Failure proofs bypass it; ordinary runs restore its offline behavior.
   await send('Network.setBypassServiceWorker', {
-    bypass: BLOCKED_URLS.length > 0,
+    bypass: BLOCKED_URLS.length > 0 || NETWORK !== null,
   })
+  // A cold boot over a set rate: no HTTP cache to answer from, and the
+  // throughput Chrome holds the page's every request to.
+  if (NETWORK !== null) {
+    await send('Network.setCacheDisabled', { cacheDisabled: true })
+    await send('Network.emulateNetworkConditions', {
+      offline: false,
+      latency: NETWORK.latency,
+      downloadThroughput: NETWORK.bytes,
+      uploadThroughput: NETWORK.bytes,
+    })
+  }
   await send('Emulation.setFocusEmulationEnabled', { enabled: true })
   await send('Emulation.setDeviceMetricsOverride', {
     width: WIDTH,
@@ -946,6 +985,63 @@ async function main() {
   await send('Page.bringToFront')
   const page = { url: URL_, document: DOCUMENT, note, sleep, now: Date.now }
   if (values['keep-storage'] !== true) await clearStorage(send, page)
+  // Cold means the archives too: the sky's cube, the terrain's and the
+  // service worker's copies and its registration would otherwise answer what
+  // the network is timing. Only what the page regenerates goes
+  // (`COLD_DATABASES`, `KEPT_CACHE`): the saves and a kept soundtrack stay.
+  // They are cleared from the site's `robots.txt`, a document of the origin
+  // that runs nothing of the app, because a blank page has no origin to clear
+  // and the devtools' own IndexedDB calls need such a document. The page must
+  // stand on the origin asked for, not one a redirect took it to, and a
+  // deletion another tab blocks or that fails stops the run: a boot timed
+  // over an archive left in place would be a warm one. Chrome launched at a
+  // blank page for this, so nothing of the app ran unthrottled first.
+  if (NETWORK !== null) {
+    const origin = new URL(URL_).origin
+    await send('Page.navigate', { url: `${origin}/robots.txt` })
+    for (let i = 0; ; i++) {
+      const there = await evaluate(
+        send,
+        `location.origin === ${JSON.stringify(origin)} && location.pathname === '/robots.txt' && document.readyState === 'complete'`,
+      ).catch(() => false)
+      if (there) break
+      if (i === 200)
+        throw new Error(`${origin}/robots.txt did not load before a cold boot`)
+      await sleep(50)
+    }
+    const cleared = await evaluate(
+      send,
+      `(async () => {
+        // Both by name, present or not: a list of the databases is a
+        // snapshot an open queued elsewhere can miss, and deleting one that
+        // is not there succeeds.
+        const names = ${JSON.stringify(COLD_DATABASES)}
+        for (const name of names)
+          await new Promise((done, fail) => {
+            const request = indexedDB.deleteDatabase(name)
+            const late = setTimeout(
+              () => fail(new Error('another page holds ' + name + ' open')),
+              5000,
+            )
+            request.onsuccess = () => { clearTimeout(late); done() }
+            request.onerror = () => {
+              clearTimeout(late)
+              fail(new Error('could not delete ' + name + ': ' + request.error))
+            }
+          })
+        for (const key of await caches.keys())
+          if (key !== ${JSON.stringify(KEPT_CACHE)}) await caches.delete(key)
+        for (const one of await navigator.serviceWorker.getRegistrations())
+          await one.unregister()
+        return names
+      })()`,
+    )
+    note(
+      `network: ${values.network} — ${NETWORK.bytes / 125_000} Mbit, ` +
+        `${NETWORK.latency} ms, HTTP cache off, caches cleared, ` +
+        `${cleared.join(' and ')} deleted, the saves and a kept soundtrack left`,
+    )
+  }
   // The boot or the attach, then the guard, before the first step: a page at
   // another operating point, or served from another checkout, is refused
   // before anything is read from it. The session records the controls with
@@ -956,6 +1052,8 @@ async function main() {
     {
       force:
         values.fresh === true ||
+        // A cold boot is the measurement: never an attach.
+        NETWORK !== null ||
         (prior.javascript ?? true) !== JAVASCRIPT ||
         JSON.stringify(prior.blockedUrls ?? []) !==
           JSON.stringify(BLOCKED_URLS),

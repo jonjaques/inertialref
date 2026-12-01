@@ -13,8 +13,9 @@ import type {
  * through one matrix, world to ECEF. Ours is a body of any radius about a
  * floating origin. This maps the one onto the other without touching the
  * port: a point of the body's datum, the anchor, stands on Earth's equator at
- * longitude 0, where ECEF's +X is up, +Y east and +Z north, and the eye
- * keeps its true height, heading and offset from that point.
+ * `CLOUDS_ANCHOR_LONGITUDE`, with up, east and north the ECEF axes turned
+ * there about Z, and the eye keeps its true height, heading and offset from
+ * that point.
  *
  * The anchor is fixed in the body's own axes, so the cloud field turns with
  * the ground and a camera that moves moves through it. It is a tangent-plane
@@ -28,10 +29,83 @@ import type {
  * true meters about the eye (a body in the near field is uncompressed), which
  * is where the port's depth test against the scene is meaningful. A
  * compressed body's depth is not metric, and nothing here corrects it.
+ *
+ * The port is not handed render space as its world. It keeps histories, its
+ * march's and its shadow atlas's, and finds where a cloud stood a frame ago
+ * by the view matrix it was handed then, in the world it was handed
+ * (`CameraUniforms`' reprojection, the cascades' own matrices). That holds in
+ * a world its clouds stand still in, and render space is not one: its origin
+ * is a snapped point of the system's frame, so an eye standing on Earth moves
+ * through it at Earth's own velocity, 485 m a frame at 60 Hz, and is put
+ * back some 3.6 km each time the origin is taken again, every tenth frame
+ * at that rate, while the clouds, fixed to the body, move with the eye.
+ * Read through render space, every history is fetched as if the camera had
+ * flown a frame's 485 m past standing clouds, and 3.6 km on the frame of a
+ * rebase, so no cloud converges while the clock runs. So the matrix is two:
+ * render space to the anchor's own
+ * frame (`worldToAnchor`), which a point of the body keeps its place in
+ * whatever render space does, and that frame to ECEF, a constant
+ * (`ANCHOR_TO_ECEF`). The port's world is the anchor's frame, and its camera
+ * the scene's carried into it (`cloudsCamera.ts`).
  */
 
 /** Meters: WGS84's equatorial radius, the ellipsoid the port ships. */
 export const WGS84_EQUATORIAL_RADIUS = 6_378_137
+
+/**
+ * Radians east of ECEF's +X the anchor stands at, on the equator: where the
+ * port's +X face has the cube coordinate (0.5, 0).
+ *
+ * The port finds a sample's weather by the cube-sphere coordinate of its
+ * point (`getCubeSphereUv`), whose east coordinate is the square root of a
+ * difference of two terms near 1.5. In float32 that difference is ε, and its
+ * root √ε, along the face's middle meridian: the coordinate snaps in steps of
+ * 3e-4, 1.4 km of weather at the port's repeat, on a north–south line. An
+ * anchor at the face's middle stood every eye on that line, and a cumulus
+ * over it stood with straight sides and a square corner at G1. At 0.5 the
+ * cover window round the anchor (`cloudsCover.ts`, ±0.454) stays clear of
+ * the middle meridian and of the face's edges, and the ellipsoid, the only
+ * other thing the port reads of the frame, is the same under a turn about Z.
+ */
+export const CLOUDS_ANCHOR_LONGITUDE = Math.atan2(
+  0.5 * Math.sqrt(0.5),
+  Math.sqrt(1 - 0.125),
+)
+
+const SPIN_COS = Math.cos(CLOUDS_ANCHOR_LONGITUDE)
+const SPIN_SIN = Math.sin(CLOUDS_ANCHOR_LONGITUDE)
+
+/** `v` turned about ECEF's Z by the anchor's longitude. */
+const spin = (v: Vec3): Vec3 => ({
+  x: SPIN_COS * v.x - SPIN_SIN * v.y,
+  y: SPIN_SIN * v.x + SPIN_COS * v.y,
+  z: v.z,
+})
+
+/**
+ * The anchor's frame to the port's ECEF, row-major: up +X, east +Y and north
+ * +Z about the anchor's datum point, stood on Earth's equator at the anchor's
+ * longitude. The same for every anchor and every frame, so the port's world
+ * turns into its ECEF through one matrix that never moves.
+ */
+export const ANCHOR_TO_ECEF: readonly number[] = [
+  SPIN_COS,
+  -SPIN_SIN,
+  0,
+  SPIN_COS * WGS84_EQUATORIAL_RADIUS,
+  SPIN_SIN,
+  SPIN_COS,
+  0,
+  SPIN_SIN * WGS84_EQUATORIAL_RADIUS,
+  0,
+  0,
+  1,
+  0,
+  0,
+  0,
+  0,
+  1,
+]
 
 /** Meters along the ground past which a placement asks for a new anchor. */
 export const CLOUDS_ANCHOR_REACH = 20_000
@@ -48,6 +122,12 @@ export interface CloudsAnchor {
 export interface CloudsPlacement {
   /** Render space to the port's ECEF, row-major, as `Matrix4.set` takes it. */
   readonly worldToEcef: readonly number[]
+  /**
+   * Render space to the anchor's frame, row-major: the port's world, which
+   * `ANCHOR_TO_ECEF` takes on to ECEF. Rigid, and the same for a point of the
+   * body wherever render space puts the body this frame.
+   */
+  readonly worldToAnchor: readonly number[]
   /** The eye in the port's ECEF, meters. */
   readonly eye: Vec3
   /** Unit, ECEF: the key star's direction (`cloudsSun`). */
@@ -109,47 +189,64 @@ export function cloudsPlacement(
   const east = Vec.cross(north, up)
   // The eye from the anchor, true meters, render axes.
   const offset = Q.rotate(body.orientation, Vec.sub(fixed, anchor.point))
-  const placed: Vec3 = {
-    x: WGS84_EQUATORIAL_RADIUS + Vec.dot(offset, up),
+  // The eye in the anchor's frame, and over Earth's center in it.
+  const stood: Vec3 = {
+    x: Vec.dot(offset, up),
     y: Vec.dot(offset, east),
     z: Vec.dot(offset, north),
   }
-  const row = (axis: Vec3, at: number): readonly number[] => [
-    axis.x,
-    axis.y,
-    axis.z,
-    at - Vec.dot(axis, eye),
-  ]
+  const placed: Vec3 = { ...stood, x: WGS84_EQUATORIAL_RADIUS + stood.x }
+  // The rows of the anchor's frame, about the anchor's datum point.
+  const about = [
+    [up.x, up.y, up.z, stood.x - Vec.dot(up, eye)],
+    [east.x, east.y, east.z, stood.y - Vec.dot(east, eye)],
+    [north.x, north.y, north.z, stood.z - Vec.dot(north, eye)],
+  ] as const
+  // The same about Earth's center, then turned to the anchor's longitude.
+  const turned = (k: number): Vec3 =>
+    spin({
+      x: about[0][k]! + (k === 3 ? WGS84_EQUATORIAL_RADIUS : 0),
+      y: about[1][k]!,
+      z: about[2][k]!,
+    })
+  const columns = [turned(0), turned(1), turned(2), turned(3)]
+  const row = (axis: 'x' | 'y' | 'z'): readonly number[] =>
+    columns.map((column) => column[axis])
   return {
-    worldToEcef: [
-      ...row(up, placed.x),
-      ...row(east, placed.y),
-      ...row(north, placed.z),
-      0,
-      0,
-      0,
-      1,
-    ],
-    eye: placed,
-    sun: {
+    worldToEcef: [...row('x'), ...row('y'), ...row('z'), 0, 0, 0, 1],
+    worldToAnchor: [...about[0], ...about[1], ...about[2], 0, 0, 0, 1],
+    eye: spin(placed),
+    sun: spin({
       x: Vec.dot(sun, up),
       y: Vec.dot(sun, east),
       z: Vec.dot(sun, north),
-    },
+    }),
     altitude: Vec.length(fixed) - body.trueRadius,
     drift: Math.hypot(placed.y, placed.z),
   }
 }
 
+/**
+ * What a frame composites of the body it serves: the composite's strength,
+ * and the body a deck yields to. Nothing while the air's tables are still
+ * baking, so a deck stays whole until the volume over it draws; then the
+ * whole layer when a lever names the body, and the volume's share of it
+ * otherwise (`volumeShare`, handed in), which fades a decked body out by its
+ * ceiling.
+ */
+export function cloudsComposite(
+  address: string,
+  ready: boolean,
+  forced: boolean,
+  share: number,
+): { readonly shown: number; readonly composited: string | null } {
+  if (!ready) return { shown: 0, composited: null }
+  return { shown: forced ? 1 : share, composited: address }
+}
+
 /* ------------------------------------------------------------------------- */
 /* The body and its sun                                                       */
 /* ------------------------------------------------------------------------- */
-
-/*
- * The two rules below are `cloudFrame.ts`'s own, `servedBody` and `trueSun`,
- * written again: that module is the native march's frame and reaches its
- * tables, and the clouds chunk loads none of them.
- */
 
 /**
  * The body the clouds are drawn on: the wet one whose air the eye is inside,
@@ -198,7 +295,7 @@ function trueOffset(placement: RenderPlacement, eye: Vec3): Vec3 | null {
  * positions, which carry compression's parallax.
  *
  * A scene with no star, or a body on its star, has no sun to face, and the
- * body's pole stands in, as it does for the native frame (`bodySun`). The
+ * body's pole stands in. The
  * port's sun starts as the zero vector, which its own setup inspection
  * reports as `direction.invalid`, so a direction is written on every frame.
  */

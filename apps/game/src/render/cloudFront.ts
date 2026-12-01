@@ -1,8 +1,13 @@
 import {
+  Color,
+  HalfFloatType,
   Node,
   NodeUpdateType,
+  RGBAFormat,
+  StorageTexture,
   type Texture,
   type TextureNode,
+  Vector2,
 } from 'three/webgpu'
 import {
   float,
@@ -20,22 +25,27 @@ import {
   vec3,
 } from 'three/tsl'
 import { ATMOSPHERE_GAIN } from '@inertialref/rendering'
-import { screenTexel } from './cloudGeometry.ts'
-import { cloudStorageTexture } from './cloudNodes.ts'
-import type { CloudFrontHandle } from './cloudSystem.ts'
-import type { CloudTraceTextures } from './cloudTrace.ts'
-import type { CloudUniforms } from './cloudUniforms.ts'
+import { screenTexel } from './cloudScreen.ts'
+import type {
+  CloudFrontHandle,
+  CloudFrontTextures,
+  CloudFrontUniforms,
+} from './cloudSystem.ts'
 
 /*
  * What a transparent object at `distance` along its own pixel's ray sees of
- * the clouds in front of it, from the trace's four knots: the transmittance
- * and the light of every layer nearer than it, linear inside a layer it
- * stands in (§5.12). The knots are this frame's — in the immediate regime
- * the last phase's, at the same extent — so they are read at the trace texel
- * nearest the object's pixel and never reprojected.
+ * the clouds in front of it, from four knots a texel: the transmittance and
+ * the light of every layer nearer than it, linear inside a layer it stands
+ * in. The knots are this frame's, so they are read at the texel nearest the
+ * object's pixel and never reprojected.
  *
- * Span-relative: the air in front of t₀ is the object's own material's, and
- * phase 0 leaves it out.
+ * The port records no knots, so its handle follows none and every material
+ * reads clear air (`cloudSystem.ts`). The reader stays because the ring, the
+ * plumes and the entry trace are built on the handle, and a renderer that
+ * records a transmittance by depth feeds them through it unchanged.
+ *
+ * Span-relative: the air in front of the clouds is the object's own
+ * material's.
  */
 
 /**
@@ -44,14 +54,12 @@ import type { CloudUniforms } from './cloudUniforms.ts'
  *
  * A texture node's binding reads its value when the draw's bindings update,
  * which three does after a draw's `updateBefore` nodes have run: so anything
- * that swaps an output between frames — a history's parity, a target resized
- * by reallocating — is followed with no rebuild. `onRenderUpdate` on the
+ * that swaps a texture between frames — a parity, a target resized by
+ * reallocating — is followed with no rebuild. `onRenderUpdate` on the
  * texture node itself cannot do this: `TextureNode.setup` resets its own
- * update type. Three runs `updateBefore` children first, so with the cloud
- * frame node as `child` this runs after the frame's cloud work, whose history
- * pass is what flips the parity.
+ * update type.
  */
-export class TextureFollower extends Node<'float'> {
+class TextureFollower extends Node<'float'> {
   static get type(): string {
     return 'TextureFollower'
   }
@@ -77,14 +85,46 @@ export class TextureFollower extends Node<'float'> {
 }
 
 /** Point `node` at `map`, if it is not there already. */
-export function follow(node: TextureNode, map: Texture): void {
+function follow(node: TextureNode, map: Texture): void {
   if (node.value !== map) node.value = map
 }
 
-/** The two numbers of the cloud uniforms `cloudFront` reads beside the trace. */
-export interface CloudFrontInputs {
-  readonly trace: Pick<CloudUniforms['trace'], 'size'>
-  readonly served: Pick<CloudUniforms['served'], 'dayColor'>
+/** What a padding knot holds: no cloud, behind everything. km, and (L.rgb, T). */
+export const KNOT_PADDING = {
+  depth: 60_000,
+  light: [0, 0, 0, 1],
+} as const
+
+/**
+ * A front handle that follows whatever knots it is pointed at: what a writer
+ * of knots hands the engine, and what the materials' tests feed by hand.
+ */
+export function createCloudFrontHandle(): CloudFrontHandle {
+  let source: (() => CloudFrontTextures) | null = null
+  return {
+    textures: () => source?.() ?? null,
+    screen: {
+      traceSize: uniform(new Vector2(1, 1)),
+      dayColor: uniform(new Color(1, 1, 1)),
+    },
+    follow(knots) {
+      source = knots
+    },
+  }
+}
+
+/** A storage texture of one RGBA16F texel format, unfiltered: a knot table, or its stand-in. */
+export function knotTexture(
+  width: number,
+  height: number,
+  name: string,
+): StorageTexture {
+  const storage = new StorageTexture(width, height)
+  storage.format = RGBAFormat
+  storage.type = HalfFloatType
+  storage.generateMipmaps = false
+  storage.name = name
+  return storage
 }
 
 /** What the clouds put in front of a point: what an object drawn there is seen through. */
@@ -94,20 +134,17 @@ export interface CloudFrontSeen {
 }
 
 /*
- * A knot the trace did not record is padding with T = 1. A recorded one is a
- * crossing whose own transmittance was under `KNOT_TRANSMITTANCE`, 0.999
- * (`cloudKnots.ts`), so its T is under that and under 1: halfway between the
- * two tells them apart through a half float, whose step under 1 is 2⁻¹¹.
- * A literal and not an import: this module is in a page's first chunk, and
- * the knots' writer is the cloud chunk's. `cloudFront.gpu.test.ts` holds the
- * two together.
+ * A knot nothing recorded is padding with T = 1. A recorded one is a
+ * crossing whose own transmittance is under 0.999, so its T is under that
+ * and under 1: halfway between the two tells them apart through a half
+ * float, whose step under 1 is 2⁻¹¹.
  */
 const RECORDED = 0.9995
 /** km: a knot of no length is a step at its depth, not a division by zero. */
 const NO_LENGTH = 1e-9
 
 /**
- * The trace's knots at the object's pixel, and what they put in front of a
+ * The knots at the object's pixel, and what they put in front of a
  * point `distance` true meters along its ray: the transmittance, and the
  * light in the composite's units — per unit sun irradiance times the day's
  * color and π, before the scene's gain, which the object's own
@@ -119,8 +156,8 @@ const NO_LENGTH = 1e-9
  * lights the object under the cloud in front of it without darkening it.
  */
 export function cloudFront(
-  trace: () => CloudTraceTextures,
-  uniforms: CloudFrontInputs,
+  trace: () => CloudFrontTextures,
+  uniforms: CloudFrontUniforms,
   screen: Node<'vec2'>,
   distance: Node<'float'>,
 ): CloudFrontSeen {
@@ -132,7 +169,7 @@ export function cloudFront(
     follow(knotDepth, depths)
     follow(knotLight, lights)
   })
-  const texel = screenTexel(screen, uniforms.trace.size)
+  const texel = screenTexel(screen, uniforms.traceSize)
   // Integer arithmetic throughout: a bare number is a float constant in TSL.
   const column = texel.x.mul(int(2))
   const row = texel.y.mul(int(2))
@@ -161,7 +198,7 @@ export function cloudFront(
     const recorded = knot.w.lessThan(RECORDED)
     /*
      * The previous knot's (T, L) is read once a step: a padding knot mixes
-     * by 0, which returns it exactly, since the trace writes every knot
+     * by 0, which returns it exactly, since a writer writes every knot
      * finite. A select between the mix and the previous value would read it
      * twice, and TSL inlines an expression wherever it is read, so four
      * knots would unroll sixteen-fold into every program that reads them,
@@ -174,7 +211,7 @@ export function cloudFront(
   }
   return {
     transmittance: transmittance.add(nodeObject(follower)),
-    light: light.mul(uniforms.served.dayColor).mul(ATMOSPHERE_GAIN),
+    light: light.mul(uniforms.dayColor).mul(ATMOSPHERE_GAIN),
   }
 }
 
@@ -183,14 +220,14 @@ export function cloudFront(
  * through, built once and fed for the page's life by whatever system draws
  * the frame.
  *
- * **A frame with no trace reads clear.** The handle answers null before the
+ * **A frame with no knots reads clear.** The handle answers null before the
  * first cloud frame, after `failed`, and on a frame the clouds do not draw.
  * The texture nodes still need a texture to compile against and to bind, so
- * they wait on a stand-in of the trace's own kind (a value swap does not
+ * they wait on a stand-in of the knots' own kind (a value swap does not
  * rebuild the program, `.claude/rules/rendering.md`), and a uniform the
  * follower writes beside the swap selects T = 1 and no light. The stand-in's
  * contents are never read for an answer: the extent `cloudFront` addresses it
- * with is the last trace's, and a load past a texture's edge returns zero or
+ * with is the last frame's, and a load past a texture's edge returns zero or
  * any texel in it, either of which would read as a recorded knot.
  *
  * Two stand-ins a call, never one shared by two nodes: a texture node's
@@ -201,7 +238,7 @@ export function cloudFront(
 /**
  * What the clouds put in front of a fragment `distance` true meters along its
  * own pixel's ray, read through the engine's front handle: this frame's knots
- * at the fragment's screen point, or clear air on a frame with no trace.
+ * at the fragment's screen point, or clear air on a frame with none.
  *
  * `distance` is true meters because the knots are: a compressed object
  * divides its view distance by its own placement's compression.
@@ -210,30 +247,19 @@ export function cloudFrontThrough(
   handle: CloudFrontHandle,
   distance: Node<'float'>,
 ): CloudFrontSeen {
-  const standIn: CloudTraceTextures = {
-    light: cloudStorageTexture(1, 1, 'rgba16float', 'front stand-in light'),
-    aux: cloudStorageTexture(2, 1, 'rgba16float', 'front stand-in aux'),
-    knotDepth: cloudStorageTexture(2, 1, 'rgba16float', 'front stand-in depth'),
-    knotLight: cloudStorageTexture(2, 2, 'rgba16float', 'front stand-in knots'),
-    extent: { width: 1, height: 1 },
+  const standIn: CloudFrontTextures = {
+    knotDepth: knotTexture(2, 1, 'front stand-in depth'),
+    knotLight: knotTexture(2, 2, 'front stand-in knots'),
   }
   const live = uniform(0)
-  const trace = (): CloudTraceTextures => {
+  const trace = (): CloudFrontTextures => {
     const now = handle.textures()
     live.value = now === null ? 0 : 1
     return now ?? standIn
   }
-  // The fragment's image point, y up, as the trace addresses its texels.
+  // The fragment's image point, y up, as the knots' texels are addressed.
   const screen = vec2(screenUV.x.mul(2).sub(1), float(1).sub(screenUV.y.mul(2)))
-  const seen = cloudFront(
-    trace,
-    {
-      trace: { size: handle.screen.traceSize },
-      served: { dayColor: handle.screen.dayColor },
-    },
-    screen,
-    distance,
-  )
+  const seen = cloudFront(trace, handle.screen, screen, distance)
   const drawn = live.greaterThan(0.5)
   return {
     transmittance: select(drawn, seen.transmittance, float(1)),

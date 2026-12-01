@@ -11,7 +11,10 @@ import { useStore } from 'zustand'
 import { AnimatePresence, motion } from 'motion/react'
 import { useLocation, useNavigate } from 'react-router'
 import type { StarCatalog } from '@inertialref/universe'
-import { cloudsServed } from '@inertialref/rendering'
+import { AEROSOL_ASYMMETRY, cloudsServed } from '@inertialref/rendering'
+import { cloudsAirParameters } from './render/cloudsAir.ts'
+import { cloudsWeatherOf } from './render/cloudsClimate.ts'
+import { volumeShare } from './render/cloudLevers.ts'
 import { BUILD_ID, SERVED_TREE } from './build.ts'
 import { DEFAULT_FOV_DEG, GameEngine } from './engine/GameEngine.ts'
 import type { HudCommands, HudRenderState } from './hud/controls.ts'
@@ -113,16 +116,26 @@ import {
 let singleton: GameEngine | null = null
 
 /**
- * The two cloud chunks, each its own `import()` so the page loads neither
- * until a canvas asks. `cloudsServed` is handed in rather than imported by
- * the takram chunk, which would re-partition the page's chunks.
+ * The cloud chunk, its own `import()` so the page loads none of it until a
+ * canvas asks. The volume's share of a body (`cloudsServed`, then
+ * `volumeShare` under the deck's ceiling), the air's mapping and the weather's
+ * are handed
+ * in rather than imported by the takram chunk, which would re-partition the
+ * page's chunks.
  */
 const CLOUD_LOADERS: CloudsLoaders = {
-  native: () =>
-    import('./render/cloudSystem.ts').then((chunk) => chunk.createCloudSystem),
   port: (preset) =>
     import('./render/clouds.ts').then((chunk) =>
-      chunk.loadClouds(cloudsServed, preset),
+      chunk.loadClouds(
+        (body, height) =>
+          cloudsServed(body)
+            ? volumeShare(body.appearance.clouds !== null, height)
+            : 0,
+        (recipe, radius) =>
+          cloudsAirParameters(recipe, radius, AEROSOL_ASYMMETRY),
+        cloudsWeatherOf,
+        preset,
+      ),
     ),
   webgpu: () => 'gpu' in navigator,
 }

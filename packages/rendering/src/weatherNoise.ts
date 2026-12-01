@@ -5,8 +5,7 @@ import type { Vec3 } from '@inertialref/spatial'
  * The CPU reference of the noises the clouds bake once and read every step:
  * the Perlin–Worley base shape, the Worley detail and the 2D curl. Each tiles
  * at its period because every lattice hashes its integer cell modulo the
- * period with `pcg4d`, so the GPU's textures can be held to it texel by
- * texel (`cloudNoise.ts` ports each function line for line).
+ * period with `pcg4d`.
  *
  * Every number a lattice draws is the hash's top 24 bits over 2²⁴, which a
  * float32 holds exactly, so the CPU and the GPU place every feature point and

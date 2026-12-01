@@ -17,9 +17,7 @@ import {
 } from './weatherNoise.ts'
 
 /*
- * The noises the GPU bakes are held to these functions texel by texel
- * (`cloudNoise.gpu.test.ts`), so what is held here is what the bake cannot
- * show: that each closes on its period, that every lattice draw is pcg4d's
+ * What is held here of the noises: that each closes on its period, that every lattice draw is pcg4d's
  * own and survives float32 untouched, and that nothing is decided by a float
  * — a field continuous across every cell face, so a texel that rounds the
  * other way on the GPU reads a neighbor's value and not another feature's.

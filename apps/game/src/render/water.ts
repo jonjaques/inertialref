@@ -43,6 +43,7 @@ import {
   vec3,
   vec4,
   vertexIndex,
+  positionWorld,
 } from 'three/tsl'
 import type { LinearRgb } from '@inertialref/universe'
 import { OPEN_OCEAN, type TerrainPalette } from '@inertialref/rendering'
@@ -72,6 +73,7 @@ import {
   createAirUniforms,
   sunThrough,
 } from './air.ts'
+import { cloudSunlight } from './cloudsSunlight.ts'
 import { ATMOSPHERE_GAIN } from '@inertialref/rendering'
 import { skylightLeft } from './twilight.ts'
 import { landReflection, seaFrame, type SeaFrameNode } from './seaReflection.ts'
@@ -460,7 +462,10 @@ export function createWaterMaterial(): WaterMaterial {
       // The star's light above the air, which the skylight and the in-scatter
       // are made of; the beam alone crosses the column.
       const dayColor = sunColor.mul(sunIntensity)
-      const sunlight = dayColor.mul(sunThrough(air, pointUnits, sun))
+      // Less what the clouds stand in front of the sun, as on the ground.
+      const sunlight = dayColor
+        .mul(sunThrough(air, pointUnits, sun))
+        .mul(cloudSunlight(positionWorld))
       // Capped at one, as the ground caps it; under a deep air the sky is
       // the marched zenith and leaves the beam whole, as the ground's does
       // (`deepSky`).

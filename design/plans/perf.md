@@ -243,7 +243,7 @@ not, nothing moves.
 
 ## Boot
 
-### Boot is the texture warm, and that is the only line worth working
+### Boot is the download on a slow connection, and the texture warm on a fast one
 
 The Boot track on a cold dev boot, measured clean — one census, no watchdog
 remount: `navigation to first light` **4,302 ms**, `catalog.fetch` 6 ms,
@@ -252,10 +252,18 @@ remount: `navigation to first light` **4,302 ms**, `catalog.fetch` 6 ms,
 and decode-and-upload rather than fetch.
 
 The ≤4 s cold-load budget in
-[`docs/design/technical.md`](../../docs/design/technical.md) is still unmeasured
-on a 20 Mbit connection. If it needs shortening, this is the only line worth an
-hour: upload the loaded system's maps first and let the rest trail the reveal,
-or move the set to a GPU-compressed container so the decode disappears. No
+[`docs/design/technical.md`](../../docs/design/technical.md) does not hold on a
+20 Mbit connection. Cold over 20 Mbit with 40 ms of latency
+(`scripts/drive.mjs --network 20`), the production build served by `cf dev`
+boots G1 with the clouds off in 26.57 to 26.67 s across three runs, having
+transferred 59.4 MiB by the resources' own `transferSize`: the two hull
+models are 27.6 MiB of it (`rocinante.glb` 14.3 MiB, `enterprise-d.glb`
+13.3 MiB) and the surface maps 24.9 MiB. On that
+connection the download is the long pole, and the first cut is to let the
+hull nobody is flying and the maps of bodies out of view trail the reveal.
+On a fast one the texture warm is: upload the loaded system's maps first and
+let the rest trail the reveal, or move the set to a GPU-compressed container
+so the decode disappears. No
 one block format covers the machines that run this: BC is on nearly every
 Windows device and ASTC on nearly none, and on Macs the other way round, so
 the container is one transcoded at load or two encodings

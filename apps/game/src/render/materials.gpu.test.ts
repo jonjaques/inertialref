@@ -75,7 +75,7 @@ import {
   wearSea,
 } from './groundWear.ts'
 import { createThrusterPlumes } from './plumes.ts'
-import { createCloudFrontHandle } from './cloudSystem.ts'
+import { createCloudFrontHandle } from './cloudFront.ts'
 import { createEntryTraceMaterials } from './entryTrace.ts'
 import { thrusterLayoutFor } from './thrusterLayouts.ts'
 import { createWarpEffects } from './warpEffects.ts'
@@ -994,8 +994,8 @@ describe('the disk, seen through its own air', () => {
 
 describe('the materials drawn over the clouds, read through a front handle', () => {
   /*
-   * Under `?clouds=march` the ring, the plumes and the entry trace's inks read
-   * the clouds in front of them (design §4.9), and without a handle each
+   * Through a handle the ring, the plumes and the entry trace's inks read
+   * the clouds in front of them, and without a handle each
    * builds the program it always has. The handle's cost is the two knot
    * textures and the two samplers three declares beside them, though the
    * reads are `textureLoad` and use neither sampler: `cloudFront`'s nodes

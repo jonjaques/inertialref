@@ -424,8 +424,8 @@ export function GraphicsPanel({
           label="Volumetric clouds"
           detail={
             webgl
-              ? 'Needs WebGPU. This renderer is WebGL, so no clouds draw.'
-              : 'Weather over worlds with seas. Earth keeps its textured deck.'
+              ? 'Needs WebGPU. This renderer is WebGL, so worlds keep their cloud maps.'
+              : 'Weather over worlds with seas, Earth included. From high orbit Earth shows its cloud map.'
           }
           changed={changed.clouds}
           on={!webgl && (render.cloudsEnabled ?? clouds)}

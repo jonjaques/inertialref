@@ -204,22 +204,15 @@ describe('the wet predicate', () => {
     expect(wetWorld(decked)).toBe(false)
   })
 
-  it('serves far-shore V unasked and leaves Earth, whose deck is authored, to a picture that names it', () => {
+  it('serves every wet world unasked, Earth and its authored deck among them', () => {
     const earth = body(sol, 'g:milky-way/s:SOL/b:2')
     expect(earth.appearance.clouds).not.toBeNull()
-    expect(cloudsServed(earth)).toBe(false)
+    expect(cloudsServed(earth)).toBe(true)
     expect(cloudsServed(shore)).toBe(true)
-    // A wet world served is a wet world; a dry one never is.
+    // The set is the wet worlds, exactly: a deck neither admits nor refuses.
     for (const one of [...sol, ...farShore])
-      if (cloudsServed(one)) expect(wetWorld(one)).toBe(true)
+      expect(cloudsServed(one)).toBe(wetWorld(one))
     expect(cloudsServed(body(sol, 'g:milky-way/s:SOL/b:1'))).toBe(false)
-    // Earth joins the set by losing its deck, with no change to the predicate.
-    expect(
-      cloudsServed({
-        ...earth,
-        appearance: { ...earth.appearance, clouds: null },
-      }),
-    ).toBe(true)
   })
 
   it('reads an unauthored haze by the air’s own recipe: thickness 10 is τ 1.2, a deck', () => {

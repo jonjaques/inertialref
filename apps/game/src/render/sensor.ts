@@ -3,6 +3,7 @@ import {
   type PictureDebug,
   type UpscaleDiagnostics,
 } from './upscale.ts'
+import type { DeckYield } from './cloudLevers.ts'
 import { pictureRatio, pictureSharpness, pictureUpscales } from './picture.ts'
 import {
   attachment,
@@ -92,7 +93,7 @@ export interface SensorDiagnostics {
 }
 
 export interface SensorOptions {
-  /** `?clouds=march`'s chunk, or the port's: the chain builds the cloud system on WebGPU. */
+  /** The port's chunk: the chain builds the cloud system on WebGPU. */
   readonly clouds?: CloudChainFactory
 }
 
@@ -147,6 +148,13 @@ export interface SensorFrame {
   readonly noiseTick?: number
   /** The engine's inputs when a cloud system is available. */
   readonly clouds?: CloudEngineInputs | null
+  /**
+   * Told the body whose clouds this frame composites, or null, how strongly,
+   * and the levers it drew them under, once the clouds' frame has begun and
+   * before the scene draws: what a deck yields to in the same frame
+   * (`engine.deckYield`).
+   */
+  readonly composited?: DeckYield | null
 }
 
 /**
@@ -563,6 +571,11 @@ export function createSensor(
           processing: reading?.processing ?? '',
           delta,
         })
+        state?.composited?.(
+          clouds?.served ?? null,
+          clouds?.shown ?? 0,
+          state.clouds?.levers ?? null,
+        )
         // Enhanced is already a composed visibility domain. Its sky has a
         // separate gain, so no scalar physical pre-exposure describes it.
         // Photographic radiance has one pre-exposure, tracked by FSR to keep
@@ -574,6 +587,9 @@ export function createSensor(
           state?.pictureDebug ?? 'none',
         )
         if (upscale !== null) radiance.value = upscale.outputTexture.value
+        // After the jitter, which the clouds' march will see, and before
+        // the scene pass that reads their shadow.
+        clouds?.beforeScene?.()
         post.render()
         if (state !== undefined) {
           const pre = exposure.reading!.pre
