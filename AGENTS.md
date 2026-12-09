@@ -31,7 +31,9 @@ adapters. [Codex setup](.codex/README.md) explains its native configuration.
 - Codex reads this file automatically. It reads relevant `.claude/rules/*.md`
   explicitly; Claude's path loading is not a Codex feature.
 - `.agents/skills/` links to `.claude/skills/`. Edit the shared target, never a
-  copied skill. Resolve its relative links from the target's directory.
+  copied skill. Resolve its relative links from the target's directory. The
+  third-party skills in `apm.yml` are the exception: APM writes a copy to both
+  folders, so change them upstream and run `apm install`, never by hand.
 - `.codex/agents/` loads the shared Claude briefs with Codex-specific tool,
   memory, and worktree instructions. Do not translate `.claude` into `.Codex`.
 - `parallel`, `invariant-auditor`, and `docs-curator` are opt-in. `ship` is

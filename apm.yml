@@ -1,0 +1,14 @@
+# Third-party agent packages, installed by APM (https://github.com/microsoft/apm).
+# After changing this file, or to move a package to its source's latest commit
+# (`apm install --update`), run `apm install` and commit this file, apm.lock.yaml
+# and what it writes. The skills land in .claude/skills/ for Claude Code and in
+# .agents/skills/ for Codex, OpenCode and Cursor, as copies: edit them upstream,
+# never here. The project's own skills, agents, rules and hooks are not packages;
+# they stay in .claude/ with native adapters (AGENTS.md).
+name: inertialref
+version: 0.0.0
+targets: [claude, codex, opencode, cursor]
+
+dependencies:
+  apm:
+    - dgreenheck/webgpu-claude-skill/skills/webgpu-threejs-tsl
