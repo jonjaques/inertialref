@@ -104,3 +104,7 @@ apps/game/.astro/
 
 # Blender's numbered backups are local; the editable master is versioned.
 *.blend[0-9]*
+
+# APM's download cache. The skills it writes from apm.yml into .claude/skills/
+# and .agents/skills/ are committed, so a fresh worktree needs no install.
+apm_modules/
