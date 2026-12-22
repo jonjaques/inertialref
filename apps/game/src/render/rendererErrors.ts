@@ -126,18 +126,30 @@ function watchWebGPU(
   const pop: typeof previousPop = () => {
     const pending = previousPop.call(device)
     const scope = scopes.pop()
-    // The terrain producer handles compute validation by selecting its CPU
-    // fallback. Only a scope containing a render pipeline is fatal here.
-    if (!scope?.render) return pending
+    // A pop this watcher saw no push for is the caller's to answer for,
+    // a rejection for an empty stack included.
+    if (scope === undefined) return pending
     return pending.then(
       (error) => {
-        if (error !== null) report(error)
+        // The terrain producer handles compute validation by selecting its CPU
+        // fallback. Only a scope containing a render pipeline is fatal here.
+        if (scope.render && error !== null) report(error)
         return error
       },
-      (cause: unknown) => {
-        report(cause)
-        throw cause
-      },
+      /*
+       * A balanced pop rejects for one reason: the device is gone. Chrome
+       * says so in the message, "Device lost during popErrorScope (do not
+       * use this error for recovery…)", and it is no verdict on the pipeline
+       * the scope bracketed. The loss has its own report with its own
+       * reason, `renderer.onDeviceLost`, and a release of ours has none to
+       * make. three chains `.then` on this promise with no rejection
+       * handler wherever it builds a pipeline synchronously, so a rejection
+       * passed along is one unhandled rejection per pipeline in flight, each
+       * captured as an exception of its own outside the page's cap
+       * (`telemetry/failures.ts`). It ends here as a scope that caught
+       * nothing.
+       */
+      () => null,
     )
   }
   const create: typeof previousCreate = (descriptor) => {

@@ -843,9 +843,11 @@ the depth and reconstruction contract.
 matters here is the shape.
 
 **WebGL is a backend, not a second renderer.** `WebGPURenderer` carries its own
-WebGL 2 backend and swaps to it when the device request fails. So the fallback
-runs the same node graphs, and there is no second set of materials to keep in
-sync. The fallback loses extended-range output because WebGL 2 has no
+WebGL 2 backend and swaps to it when the device request fails. A browser with
+no core adapter is told to take it: three asks for its adapter at the
+compatibility feature level, and on a compatibility device the scene pass's
+per-attachment blends do not exist. So the fallback runs the same node graphs,
+and there is no second set of materials to keep in sync. The fallback loses extended-range output because WebGL 2 has no
 `rgba16float` canvas equivalent. It also lacks the supported histogram readback
 path. Enhanced works in SDR; Automatic visibly falls back to lens-controlled
 Manual while preserving the selected preference.

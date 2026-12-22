@@ -46,6 +46,12 @@ export type OutputMode = 'extended' | 'standard'
 export interface OutputCapability {
   /** `navigator.gpu` exists. Necessary, nowhere near sufficient. */
   readonly webgpu: boolean
+  /**
+   * A core adapter answered. Where `navigator.gpu` exists and this is false,
+   * the browser has at most a compatibility adapter, and the renderer takes
+   * the WebGL backend (`createRenderer.ts`).
+   */
+  readonly core: boolean
   /** `(dynamic-range: high)` matches. Live — it changes when a window moves. */
   readonly dynamicRangeHigh: boolean
   /** An `rgba16float` canvas with `toneMapping: 'extended'` configured without throwing. */

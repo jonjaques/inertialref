@@ -126,6 +126,20 @@ describe('how many failures a page sends', () => {
     expect(sent.map((r) => r.error.name)).toEqual(['GPUDeviceLost'])
   })
 
+  it('keeps the loss when a cascade inside the hold fills the cap', () => {
+    const { reporter, sent, elapse } = rig()
+    reporter.report('graphics', named('GPUValidationError', 'pipeline invalid'))
+    for (let i = 0; i < PAGE_CAP + 3; i += 1)
+      reporter.report('graphics', new Error(`frame ${i}`))
+    reporter.report(
+      'graphics',
+      named('GPUDeviceLost', '', { reason: 'unknown' }),
+    )
+    elapse()
+    expect(sent).toHaveLength(PAGE_CAP)
+    expect(sent.at(-1)!.error.name).toBe('GPUDeviceLost')
+  })
+
   it('sends the held validation error when no loss follows', () => {
     const { reporter, sent, elapse } = rig()
     reporter.report('graphics', named('GPUValidationError', 'pipeline invalid'))

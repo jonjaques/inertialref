@@ -17,7 +17,8 @@
  * **The first graphics failure is held for a moment.** A validation error can
  * arrive before `device.lost` resolves, and the loss is the cause: the
  * validation error is what the dying device said on its way out. A loss that
- * arrives inside the hold replaces it.
+ * arrives inside the hold replaces it, and the held report keeps its place
+ * under the page's cap whatever else arrives meanwhile.
  *
  * Nothing here reads a message for meaning beyond normalizing it into a
  * fingerprint, and the guide's failures carry the provider's code and never
@@ -162,11 +163,16 @@ export class FailureReporter {
       return
     }
     if (source === 'graphics' && !lost) {
+      if (this.#sent >= PAGE_CAP) return
+      // The held report's place under the cap is taken now. Counted at the
+      // send instead, the failures that land inside the hold spend the cap
+      // first, and the loss that replaced the held report is the one dropped.
+      this.#sent += 1
       this.#held = report
       this.#after(() => {
         const held = this.#held
         this.#held = null
-        if (held !== null) this.#emit(held)
+        if (held !== null) this.#send(held)
       }, GRAPHICS_HOLD_MS)
       return
     }
