@@ -101,9 +101,8 @@ carry their source where they are used.
   (`packages/physics/src/rigidBody.ts`; the roadmap's "no layers, no weather,
   no wind"), so nothing knows a freezing level, a tropopause or which way a
   cloud should move.
-- **The sun is occluded only by spheres.** The flare's occluders are analytic
-  (`render/flareMath.ts`), and the hull's key light is the star's staged
-  sunlight (`scene/CameraRig.tsx`). A cloud dims neither.
+- **The flare is occluded only by spheres.** Its occluders are analytic
+  (`render/flareMath.ts`), and no cloud dims it.
 - **One march with history exists.** `GalaxyTemporalVolume`
   (`render/galaxyTemporal.ts`) marches interleaved rays at a stride of four —
   a sixteenth of its history's pixels a frame — reprojects them through an
@@ -575,9 +574,9 @@ card with about twice this M5's bandwidth.
 
 ### 6.4 The sun, the hull and the flare
 
-The flare's visibility and the hull's key light each take `cloudSunlight` at
-their own point, on the GPU, so a sun behind a cloud dims both in the frame
-it dims, with no readback. The disk itself is behind the clouds in the
+The hull's key light takes `cloudSunlight` at each fragment
+(`render/hullSun.ts`). The flare's visibility takes it at the eye, on the GPU,
+so a sun behind a cloud dims both in the frame it dims, with no readback. The disk itself is behind the clouds in the
 composite.
 
 ### 6.5 What the sea reflects

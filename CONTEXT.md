@@ -14228,6 +14228,52 @@ hand, and CoreSimulator did not answer on the Air.
   `gpu-device-lost` issue, not read from the session. The held report takes
   its place under the cap when it is held.
 
+## The sun's reach is one product, and a surface was lit from where its star is drawn (22 Dec 2026)
+
+Phases 1 and 2 of the shadows, ADR-0084: one product for how much of a star
+reaches a point, a view that draws it, an eclipse, the rings on every surface,
+and a share for each hull. The pre-pass experiment ran beside them.
+
+- **A drawn position is good for one direction, the eye's.** Every body is
+  compressed by a factor of its own, and the sun a surface was lit by was the
+  difference of two of them: 4.7° out over a red dwarf's planet. An eclipse is
+  decided inside half a degree at Earth and a twentieth of one at Saturn.
+  `starDirection` undoes the compression in float64 first. That alone moved
+  five of the thirteen plates, `the-rings` by 15,201 px.
+- **`presets:compare`'s 200 px is under the clouds' own noise.** Two takes of
+  one build of `far-shore` differ by 858 px. `--twice` says so, and a cloudy
+  plate's move is read against it.
+- **CosmoScout's overlap squares distances in the star's radii,** and in
+  float32 the difference of two such squares has lost the star's width where
+  the limb is a radian across. The gap between the star's center and the limb,
+  taken first, holds the graph within 1.7 × 10⁻⁵ of the float64 twin.
+- **A TSL `select` is an `if`, and a node first met inside one is built there
+  and again outside.** It cost twice. The eclipse stood in every program three
+  times by the view's branches. Then the view's last select took a whole
+  surface's color inside, and the ground's albedo was formed again for the
+  bake: 0.30 ms of a 2880 × 1800 ground, for a view that was off. A variable
+  before the branch is the cure, and `cloudsShadow.gpu.test.ts` counts both.
+- **Four written-out copies of a branch nothing takes cost 0.14 ms there.** A
+  loop over a uniform array is under what a read resolves. The whole reach is
+  0.20 ms on a ground with nothing in its sun, 0.79 over Saturn's rings and
+  0.41 under Io's shadow.
+- **A share is not a place.** The flare took the overlap at the star's center,
+  and `solar-crescent`, an annular eclipse in a long lens, grew a lamp in the
+  middle of the Moon's dark face. Only the full plate run found it: the unit
+  test asserted the share. The glare stands on the crescent, and a ring of the
+  star has none.
+- **R3F sets `renderer.shadowMap.enabled` from `<Canvas shadows>` at
+  configure,** so the factory's own switch is turned off again, and the switch
+  is in every pipeline's cache key. Both set it. No map is drawn: a light with
+  its own `shadowNode` brings none, and a real one composes in the same node.
+- **The station's sun sets in nine seconds.** The plan had under three. The
+  penumbra is 21 km wide at that height and the orbit crosses it at a slant.
+- **A depth pre-pass takes 15% off a Retina ground,** 13.07 to 11.05 ms at
+  `tau-ceti-dusk`, and slows none of five views. The expectation was that a
+  tile-based GPU hides the ground behind the ground for nothing; it does not
+  here, and why is not known. Not taken in this change ([the
+  shadows](design/plans/the-shadows.md) §5.5).
+
 ## Known gaps
 
 - **The cloud guide still needs a human on headphones.** Spoken delivery across

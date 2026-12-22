@@ -341,7 +341,8 @@ has, and every later file, a scan or [a generated one](generated-assets.md),
 lands through it. Phase 3 edits `render/terrain.ts` where the grain is read.
 The cloud's shadow multiplies the beam some hundreds of lines away
 ([ADR-0078](../../docs/adr/0078-a-clouds-shadow-is-one-term-in-the-ground-the-sea-and-the-sphere.md)),
-and [the shadows](the-shadows.md) phase 1 edits that line and no other.
+as one factor of `sunReach`
+([ADR-0084](../../docs/adr/0084-how-much-of-the-sun-reaches-a-point-is-one-product.md)).
 
 Phase 6 trades one boot line for another. A block-compressed container ends
 the decode, which is the fast connection's cost. The 25 maps are 172

@@ -243,6 +243,10 @@ function buildNotices(notice) {
     read(join(root, 'vendor/third-party/EPL-1.0.LICENSE')),
   )
   add(
+    'CosmoScout VR eclipse shadows (MIT)',
+    read(join(root, 'vendor/third-party/cosmoscout-vr.LICENSE')),
+  )
+  add(
     'shadcn/ui (MIT)',
     read(join(root, 'vendor/third-party/shadcn-ui.LICENSE')),
   )

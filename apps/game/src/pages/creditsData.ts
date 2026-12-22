@@ -121,6 +121,13 @@ export const SOFTWARE_CREDITS: readonly SoftwareCredit[] = [
     use: 'History texture sampling in the cloud port’s temporal resolve.',
   },
   {
+    name: 'CosmoScout VR eclipse shadows',
+    authors: 'German Aerospace Center (DLR)',
+    url: 'https://github.com/cosmoscout/cosmoscout-vr/blob/369aad3c5361f52d353dfb1fa8b05b254d89e86b/resources/shaders/eclipseShadows.glsl',
+    license: 'MIT',
+    use: 'The overlap of two circles that dims a star behind a body, rearranged for single precision.',
+  },
+  {
     name: 'Postprocessing',
     authors: 'Raoul van Rüschen',
     url: 'https://github.com/pmndrs/postprocessing',

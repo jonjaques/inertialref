@@ -117,7 +117,7 @@ One is left for ships:
 
 The record, the picture and the planetarium — phases one to three — landed with
 [ADR-0060](../../docs/adr/0060-a-station-is-an-orbital-placement-with-frames-named-by-its-identity.md).
-What is left is phase four, each part its own plan: the hull eclipse; the
+What is left is phase four, each part its own plan: the
 proximity frame, pads and latching, with flight; built stations and their
 replication; ships as planetarium subjects.
 
@@ -125,9 +125,6 @@ replication; ships as planetarium subjects.
 
 ## Not in this plan
 
-- **Eclipse.** Hull lighting ignores the parent's shadow, for every hull. The
-  station spends about 36 of its 93 minutes in Earth's shadow and is drawn lit
-  through it.
 - **A point source.** Below the point tier the station is not drawn; from the
   ground the real one is a magnitude −4 glint.
 - **Precession.** Earth's oblateness turns the real node about 5° a day; a

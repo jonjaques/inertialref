@@ -388,6 +388,10 @@ The 37.13 ms Retina ground batch, the 21.52 ms aperture probe and this 26.20 ms
 one have different scene and session details, so their differences do not
 isolate the 1.338 ms optical saving.
 
+**A depth pre-pass takes 15% off a Retina ground** and is not in the frame:
+13.07 to 11.05 ms at `tau-ceti-dusk` on the mini, and no view of five is
+slower for it ([the shadows](the-shadows.md) §5.5).
+
 The two journeys travel for 36 seconds and then hold the endpoint. The 1080p
 batch includes the 2,400-frame compositor recordings, with independent rAF
 samples covering the first 40 seconds; the Retina batch records the same path
