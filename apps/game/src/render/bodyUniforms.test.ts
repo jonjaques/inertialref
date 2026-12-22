@@ -3,8 +3,10 @@ import {
   SURFACE_LUMINANCE,
   type RenderBody,
   LIMB_CEILING_FALLOFFS,
+  compressDistance,
+  NEAR_LIMIT,
 } from '@inertialref/rendering'
-import { Quaternion, vec3 } from '@inertialref/spatial'
+import { Quaternion, Vec, vec3 } from '@inertialref/spatial'
 import {
   type BodyFrame,
   type BodyMaps,
@@ -21,7 +23,7 @@ import {
  */
 
 const FRAME: BodyFrame = {
-  keyLight: vec3(1e9, 0, 0),
+  key: { position: vec3(1e9, 0, 0), distance: Math.hypot(1e9, 5e7) },
   keyColor: { r: 1, g: 0.9, b: 0.8 },
   visibility: false,
   renderTime: 3600,
@@ -92,6 +94,50 @@ const FIGURE: RenderBody['figure'] = {
   irregularity: 0.2,
   semiAxes: [6.4e6, 6.0e6, 5.6e6],
 }
+
+describe('the direction a body is lit from', () => {
+  /*
+   * A red dwarf's planet from five thousand kilometers over it. The star is a
+   * twentieth of an AU off and drawn at 2.4e7 m, the planet is drawn nearly
+   * where it is, and the line between the two drawn places leaves the true one
+   * by the angle this asks for.
+   */
+  it('is the star’s true one, not the line between two drawn places', () => {
+    const eye = vec3(0, 0, 0)
+    const radius = 6e6
+    const planet = { center: vec3(0, 0, -1.1e7), distance: 1.1e7 }
+    const star = { center: vec3(7e9, 0, -1.1e7), distance: 7e9 }
+    const drawnAt = (center: typeof eye, size: number) => {
+      const distance = Vec.length(center)
+      const surface = distance - size
+      const compressed =
+        surface <= NEAR_LIMIT
+          ? 1
+          : (compressDistance(surface) + size) / distance
+      return {
+        position: Vec.scale(center, compressed),
+        scale: size * compressed,
+        compression: compressed,
+        distance,
+        angularRadius: Math.asin(size / distance),
+        compressed: compressed !== 1,
+        tier: 'sphere' as const,
+      }
+    }
+    const placement = drawnAt(planet.center, radius)
+    const key = drawnAt(star.center, 1e8)
+    const uniforms = bodyUniforms(
+      body({ placement }),
+      { ...FRAME, eye, key },
+      NO_MAPS,
+      null,
+    )
+    const drawnLine = Vec.normalize(Vec.sub(key.position, placement.position))
+    // The two lines leave each other by 4.7 degrees, a terminator's width.
+    expect(Math.acos(drawnLine.x)).toBeGreaterThan(0.08)
+    expect(Vec.distance(uniforms.sun!, vec3(1, 0, 0))).toBeLessThan(1e-9)
+  })
+})
 
 describe('the figure branch', () => {
   it('flattens a spheroid and every shell around it by the same ratio', () => {
@@ -372,6 +418,7 @@ describe('the star as a body', () => {
       position: vec3(1e9, 0, 0),
       scale: 7e8,
       compression: 1,
+      distance: Math.hypot(1e9, 5e7),
       angularRadius: 0.06,
       tier: 'sphere',
     },
@@ -390,7 +437,7 @@ describe('the star as a body', () => {
     expect(uniforms.star!.color).toBe(star.color)
     expect(uniforms.star!.exposure).toBe(40)
     // Sitting on its own key light: no direction, and no NaN.
-    expect(uniforms.sun).toEqual({ x: 0, y: 0, z: 0 })
+    expect(uniforms.sun).toBeNull()
   })
 
   it('stops down as it fills the frame under Enhanced staging', () => {

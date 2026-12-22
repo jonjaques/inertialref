@@ -418,7 +418,7 @@ export function Bodies({
       // Render-space position of the key light. `stars[0]` is documented as
       // brightest-apparent-first, which is the same star `CameraRig` lights
       // the scene with — they must not disagree.
-      keyLight: scene.stars[0]?.placement.position ?? null,
+      key: scene.stars[0]?.placement ?? null,
       keyColor: scene.stars[0]?.color ?? { r: 1, g: 1, b: 1 },
       visibility,
       renderTime: engine.snapshot?.renderTime ?? 0,

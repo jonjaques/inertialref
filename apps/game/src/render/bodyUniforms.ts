@@ -6,8 +6,10 @@ import {
   surfaceColor,
   surfaceVisibilityGain,
   type RenderBody,
+  type RenderPlacement,
   type RenderStar,
   limbReach,
+  starDirection,
 } from '@inertialref/rendering'
 import { Quaternion, Vec, type Vec3 } from '@inertialref/spatial'
 
@@ -38,8 +40,8 @@ export interface Rgb {
 
 /** What every body in one frame is lit and seen by. */
 export interface BodyFrame {
-  /** Render-space position of the key light, `stars[0]`, or null. */
-  readonly keyLight: Vec3 | null
+  /** Where the key light, `stars[0]`, is placed, or null with no star. */
+  readonly key: Pick<RenderPlacement, 'position' | 'distance'> | null
   readonly keyColor: Rgb
   /** `engine.visibilityProcessing`: Enhanced staging rather than calibrated. */
   readonly visibility: boolean
@@ -354,12 +356,10 @@ export function bodyUniforms(
     g: frame.keyColor.g * light,
     b: frame.keyColor.b * light,
   }
-  // A body sitting exactly on its star — a star's own entry — leaves the
-  // difference zero, and `normalize` returns zero for it rather than NaN.
+  // The true direction, never the difference of the two drawn places. Null
+  // for a body sitting exactly on its star, as a star's own entry does.
   const sun =
-    frame.keyLight === null
-      ? null
-      : Vec.normalize(Vec.sub(frame.keyLight, position))
+    frame.key === null ? null : starDirection(placement, frame.key, frame.eye)
   const spinAxis = Vec.normalize(Quaternion.rotate(orientation, UP))
   const oblate = (radius: number): Vec3 => ({
     x: radius,

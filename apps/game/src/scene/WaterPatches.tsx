@@ -2,9 +2,9 @@ import { useThree } from '@react-three/fiber'
 import { scatteringOf } from '../render/atmosphereLuts.ts'
 import { useEffect, useMemo, useRef } from 'react'
 import { BufferAttribute, type Group, Mesh, type Scene } from 'three/webgpu'
-import { Quaternion as Q, Vec } from '@inertialref/spatial'
+import { Quaternion as Q } from '@inertialref/spatial'
 import { HEIGHTFIELD_RESOLUTION } from '@inertialref/universe'
-import { patchIndices, pixelAngle } from '@inertialref/rendering'
+import { patchIndices, pixelAngle, starDirection } from '@inertialref/rendering'
 import type { GameEngine } from '../engine/GameEngine.ts'
 import { GEOMETRY_CACHE } from '../engine/terrainStreamer.ts'
 import { seaQualityFor } from '../render/quality.ts'
@@ -95,13 +95,17 @@ export function WaterPatches({
       const body = frame?.bodies.find(
         (candidate) => candidate.address === state.bodyAddress,
       )
-      if (key !== undefined && state.center !== null) {
-        const toStar = Vec.sub(key.placement.position, state.center)
-        if (Vec.length(toStar) > 0) {
-          const local = Q.rotate(
-            Q.conjugate(state.orientation),
-            Vec.normalize(toStar),
-          )
+      if (frame !== null && key !== undefined) {
+        const toStar =
+          body === undefined
+            ? null
+            : starDirection(
+                body.placement,
+                key.placement,
+                frame.camera.position,
+              )
+        if (toStar !== null) {
+          const local = Q.rotate(Q.conjugate(state.orientation), toStar)
           water.sunDirection.value.set(local.x, local.y, local.z)
         }
         water.sunColor.value.setRGB(key.color.r, key.color.g, key.color.b)
