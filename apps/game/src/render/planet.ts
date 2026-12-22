@@ -6,6 +6,7 @@ import {
 } from './air.ts'
 import { cloudSunlight } from './cloudsSunlight.ts'
 import { sensorRadiance } from './radiance.ts'
+import { pictured, sunReach } from './sunReach.ts'
 import { cloudFrontThrough } from './cloudFront.ts'
 import type { CloudFrontHandle } from './cloudSystem.ts'
 import { ATMOSPHERE_GAIN } from '@inertialref/rendering'
@@ -459,15 +460,15 @@ export function createPlanetMaterial(): PlanetMaterial {
    * latitude, because a meter of longitude is worth more near the poles.
    */
   const upwards = max(dot(geometric, light), float(0.12))
-  const reach = cloudHeight.div(upwards)
+  const across = cloudHeight.div(upwards)
   const cosLatitude = max(sin(surfaceUv.y.mul(Math.PI)), float(0.15))
   const shadowUv = vec2(
     surfaceUv.x.sub(
       dot(light, east)
-        .mul(reach)
+        .mul(across)
         .div(cosLatitude.mul(2 * Math.PI)),
     ),
-    surfaceUv.y.add(dot(light, north).mul(reach).div(Math.PI)),
+    surfaceUv.y.add(dot(light, north).mul(across).div(Math.PI)),
   )
   const cloudCover = cloudMap.sample(shadowUv).a
   const cloudShade = oneMinus(cloudCover.mul(cloudShadow))
@@ -510,17 +511,22 @@ export function createPlanetMaterial(): PlanetMaterial {
   const eyeUnits = unstretch(cameraPosition.sub(center)).div(seaLevel)
   const dayColor = sunColor.mul(sunIntensity)
   /*
-   * Less what the clouds stand in front of the sun, as the ground under the
-   * gate takes it. The shadow is in true meters about the eye, and the disk
-   * is the body scaled about the eye by its compression.
+   * Less what stands in front of the sun, as the ground under the gate takes
+   * it. The clouds' shadow is in true meters about the eye, and the disk is
+   * the body scaled about the eye by its compression.
    */
   const trueWorld = cameraPosition.add(
     positionWorld.sub(cameraPosition).div(compression),
   )
+  const reach = sunReach({
+    horizon: daylight,
+    rings: ringShade,
+    deck: cloudShade,
+    clouds: cloudSunlight(trueWorld),
+  })
   const sunlight = dayColor
     .mul(sunThrough(air, pointUnits, light))
-    .mul(cloudSunlight(trueWorld))
-  const lit = daylight.mul(ringShade).mul(cloudShade)
+    .mul(reach.beam)
 
   /*
    * Water and land are different materials, not different colors.
@@ -550,7 +556,11 @@ export function createPlanetMaterial(): PlanetMaterial {
   const facingView = max(dot(geometric, view), float(0.02))
   const limbShade = mix(float(1), pow(facingView, 0.55), limbDarkening)
 
-  const diffuse = albedo.mul(photometric).mul(sunlight).mul(lit).mul(limbShade)
+  const diffuse = albedo
+    .mul(photometric)
+    .mul(sunlight)
+    .mul(daylight)
+    .mul(limbShade)
 
   /*
    * Sun-glint, on water only: the star mirrored in the wave field.
@@ -579,7 +589,7 @@ export function createPlanetMaterial(): PlanetMaterial {
     .mul(float(60))
     .mul(ocean)
     .mul(specularStrength)
-    .mul(lit)
+    .mul(daylight)
 
   /*
    * Aerial perspective: the disk seen through its own air.
@@ -609,7 +619,7 @@ export function createPlanetMaterial(): PlanetMaterial {
     const veilLight = marched.inscatter
       .mul(dayColor)
       .mul(ATMOSPHERE_GAIN)
-      .mul(ringShade)
+      .mul(reach.above)
 
     /*
      * A magma sea is its own light, emitted where the mask says sea: the
@@ -643,7 +653,7 @@ export function createPlanetMaterial(): PlanetMaterial {
       // where the limb's cities shine through the slant at their own light.
       .mul(marched.transmittance)
 
-    return shadedSurface.add(night)
+    return reach.shown(shadedSurface.add(night), sunIntensity)
   })()
 
   const handle: PlanetMaterial = {
@@ -787,7 +797,12 @@ export function createCloudMaterial(): CloudMaterial {
   // coverage when the eye crosses it. The CPU supplies one shell-relative
   // altitude so grazing fragments clear with the nadir, without float32 cancellation.
   const entry = smoothstep(float(0), entryDistance, eyeAltitude)
-  material.opacityNode = cover.a.mul(opacity).mul(daylight).mul(entry)
+  // The instrument looks at the ground the deck shades, and not at the deck.
+  material.opacityNode = cover.a
+    .mul(opacity)
+    .mul(daylight)
+    .mul(entry)
+    .mul(pictured)
   material.transparent = true
   material.depthWrite = false
 
@@ -977,11 +992,15 @@ export function createRingMaterial(front?: CloudFrontHandle): RingMaterial {
     false,
     'alpha',
   )
-  const color = mix(transmitted, backscatter, sameSide)
-    .mul(baseColor)
-    .mul(sunColor)
-    .mul(sunIntensity)
-    .mul(sunlit)
+  const reach = sunReach({ horizon: float(1), eclipse: sunlit })
+  const color = reach.shown(
+    mix(transmitted, backscatter, sameSide)
+      .mul(baseColor)
+      .mul(sunColor)
+      .mul(sunIntensity)
+      .mul(reach.beam),
+    sunIntensity,
+  )
   if (front === undefined) material.colorNode = color
   else {
     const seen = cloudFrontThrough(

@@ -7,6 +7,7 @@ import {
 import { cloudSunlight } from './cloudsSunlight.ts'
 import { sensorRadiance, skyOverhead, visibilityAmbient } from './radiance.ts'
 import { ATMOSPHERE_GAIN } from '@inertialref/rendering'
+import { sunReach } from './sunReach.ts'
 import { skylightLeft } from './twilight.ts'
 import {
   Color,
@@ -1337,10 +1338,14 @@ export function createTerrainMaterial(): TerrainMaterial {
     // The star's light as it is above the air, which the skylight and the
     // in-scatter are made of; the beam alone crosses the column.
     const dayColor = sunColor.mul(sunIntensity)
-    // Less what the clouds stand in front of the sun: the sphere's term.
+    // Less what stands in front of the sun: the sphere's product.
+    const reach = sunReach({
+      horizon: daylight,
+      clouds: cloudSunlight(positionWorld),
+    })
     const sunlight = dayColor
       .mul(sunThrough(air, pointUnits, sun))
-      .mul(cloudSunlight(positionWorld))
+      .mul(reach.beam)
 
     /*
      * Skylight, which on a body with air is most of what lights a shadow — and
@@ -1471,7 +1476,7 @@ export function createTerrainMaterial(): TerrainMaterial {
       vec3(bakeSlope.mul(0.5).add(0.5), seaMask),
       saturate(bakeMode.sub(1)),
     )
-    return mix(lit, baked, saturate(bakeMode))
+    return mix(reach.shown(lit, sunIntensity), baked, saturate(bakeMode))
   })()
 
   return {

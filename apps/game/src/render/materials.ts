@@ -14,6 +14,7 @@ import {
 } from './air.ts'
 import { integratedSkyGain, sensorRadiance } from './radiance.ts'
 import type { StarProjection } from './starProjection.ts'
+import { pictured } from './sunReach.ts'
 import {
   AddEquation,
   BackSide,
@@ -420,8 +421,9 @@ export function createAtmosphereMaterial(): AtmosphereMaterial {
     false,
     'alpha',
   )
-  material.colorNode = sky.rgb
-  material.opacityNode = sky.a
+  // Dark while the sun's reach is on view: the instrument looks at surfaces.
+  material.colorNode = sky.rgb.mul(pictured)
+  material.opacityNode = sky.a.mul(pictured)
   material.transparent = true
   material.depthWrite = false
   material.side = BackSide

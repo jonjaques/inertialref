@@ -252,6 +252,11 @@ export interface RenderHost {
   declareCut(): void
   /** Inspect reconstruction or select a diagnostic view without persisting it. */
   picture(debugView?: string): PictureReport | null
+  /**
+   * Which factor of the sun's reach the surfaces draw a white world by, and,
+   * given one, the switch to it. `off` is the picture; null with no renderer.
+   */
+  reach(view?: string): string | null
   terrainCache(): Promise<TerrainCacheReport>
   clearTerrainCache(): Promise<void>
   /** The active mode supplies this lazy adapter; a headless host need not. */
@@ -416,6 +421,7 @@ export function renderHost(overrides: Partial<RenderHost> = {}): RenderHost {
   return {
     declareCut: overrides.declareCut ?? (() => {}),
     picture: overrides.picture ?? (() => null),
+    reach: overrides.reach ?? (() => null),
     terrainCache:
       overrides.terrainCache ??
       (async () => ({ available: false, activity: null, storage: null })),

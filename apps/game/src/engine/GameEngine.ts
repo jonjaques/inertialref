@@ -13,6 +13,12 @@ import type {
 import type { SensorDiagnostics } from '../render/sensor.ts'
 import { DEFAULT_PICTURE, type Picture } from '../render/picture.ts'
 import {
+  isReachView,
+  REACH_VIEWS,
+  reachView,
+  setReachView,
+} from '../render/sunReach.ts'
+import {
   sceneBackend,
   sceneLayout,
   type SceneLayout,
@@ -1142,6 +1148,16 @@ export class GameEngine {
             this.pictureDebug = debug
           }
           return this.sensorDiagnostics?.picture ?? null
+        },
+        reach: (view) => {
+          if (view !== undefined) {
+            if (!isReachView(view))
+              throw new Error(
+                `Unknown view of the sun's reach. Choose ${REACH_VIEWS.join(', ')}.`,
+              )
+            setReachView(view)
+          }
+          return reachView()
         },
         guide: () => this.guide,
         soundtrack: () => this.soundtrack,
