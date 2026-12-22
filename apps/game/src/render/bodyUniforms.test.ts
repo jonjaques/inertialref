@@ -197,9 +197,9 @@ describe('the sphere behind the streamed ground', () => {
     const near = body()
     const placement = { ...near.placement, tier: 'surface' as const }
     expect(
-      bodyUniforms({ ...near, placement }, FRAME, NO_MAPS).renderOrder,
+      bodyUniforms({ ...near, placement }, FRAME, NO_MAPS, null).renderOrder,
     ).toBeGreaterThan(0)
-    expect(bodyUniforms(near, FRAME, NO_MAPS).renderOrder).toBe(0)
+    expect(bodyUniforms(near, FRAME, NO_MAPS, null).renderOrder).toBe(0)
   })
 })
 
