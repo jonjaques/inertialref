@@ -1,4 +1,3 @@
-import { SUN_ECLIPSERS } from '@inertialref/rendering'
 import { expect, it } from 'vitest'
 import { context, vec3, vec4 } from 'three/tsl'
 import {
@@ -194,10 +193,14 @@ it('leaves every surface room among the bindings a stage has', async () => {
       const buffers = count(/var<uniform>/g)
       expect(textures, name).toBeLessThanOrEqual(16)
       expect(buffers, name).toBeLessThanOrEqual(12)
-      // The overlap once a slot, told by its series' last coefficient, 5/72.
-      // The instrument's view is a branch, and a term first met inside one is
-      // built again in the next.
-      expect(count(/0\.0694444/g), name).toBe(SUN_ECLIPSERS)
+      // The overlap once, in a loop over the slots, told by its series' last
+      // coefficient, 5/72. The instrument's view is a branch, and a term first
+      // met inside one is built again in the next.
+      expect(count(/0\.0694444/g), name).toBe(1)
+      // So is what a surface shares with its bake: the horizon's fade, and the
+      // ceiling on the ground's albedo.
+      expect(count(/-0\.025, 0\.025/g), name).toBeLessThanOrEqual(1)
+      expect(count(/\b0\.88 \//g), name).toBeLessThanOrEqual(1)
     }
   } finally {
     pass.dispose()

@@ -30,6 +30,7 @@ import {
   int,
   length,
   log2,
+  Loop,
   max,
   min,
   oneMinus,
@@ -38,6 +39,7 @@ import {
   texture,
   textureSize,
   uniform,
+  uniformArray,
   vec2,
   vec3,
 } from 'three/tsl'
@@ -150,7 +152,11 @@ export function sunReach(factors: ReachFactors): SunReach {
           view = drawn
             .equal(REACH_VIEWS.indexOf(name))
             .select(views[name], view)
-      return drawn.equal(0).select(color, vec3(view.mul(light)))
+      // Formed before the branch: met inside it, a whole surface is built in
+      // there and what its bake shares is built again outside, 0.30 ms of a
+      // 2880×1800 ground for a view that is off.
+      const picture = color.toVar()
+      return drawn.equal(0).select(picture, vec3(view.mul(light)))
     },
   }
 }
@@ -178,6 +184,11 @@ function whiteStrip(): DataTexture {
 }
 const STRIP_WHITE = /*@__PURE__*/ whiteStrip()
 
+/** A uniform array as a graph reads it. */
+interface SlotArray {
+  element(index: Node<'int'>): Node<'vec4'>
+}
+
 /**
  * One body's sun and what stands in it, as the uniforms its materials read.
  *
@@ -188,20 +199,20 @@ const STRIP_WHITE = /*@__PURE__*/ whiteStrip()
  * material's: render space for the sphere, its rings, its deck and its air,
  * body-fixed for the ground and the sea, whose points are.
  *
- * The slots are uniforms of their own and not an array. An array is a buffer
- * and a buffer is a binding, of which a stage has twelve, and the count is
- * four for the life of the page.
+ * The slots are an array, which is one more buffer of the twelve a stage has,
+ * and it is what lets the eclipse be a loop. Written out once a slot it is
+ * four copies of a branch nothing takes, and the ground pays 0.14 ms at
+ * 2880×1800 to step over them where the loop is under what a read resolves.
  */
 export function createReachUniforms() {
   /** The star's center, and its radius in `w`. */
   const star = uniform(new Vector4(0, 1, 0, 0))
   const count = uniform(0, 'int')
-  const slots = Array.from({ length: SUN_ECLIPSERS }, () => ({
-    /** Its center, and its equatorial radius in `w`. */
-    at: uniform(new Vector4()),
-    /** Its pole, and `SunEclipser.stretch` in `w`. */
-    pole: uniform(new Vector4(0, 1, 0, 0)),
-  }))
+  /**
+   * Two a body: its center, with its equatorial radius in `w`, then its pole,
+   * with `SunEclipser.stretch` in `w`.
+   */
+  const slots = Array.from({ length: 2 * SUN_ECLIPSERS }, () => new Vector4())
   const ringAxis = uniform(new Vector3(0, 1, 0))
   /** Inner and outer radius and optical depth; a depth of zero is no ring. */
   const ring = uniform(new Vector3(0, 1, 0))
@@ -222,7 +233,7 @@ export function createReachUniforms() {
   return {
     star,
     count,
-    slots,
+    slots: uniformArray(slots, 'vec4') as unknown as SlotArray,
     ringAxis,
     ring,
     strip,
@@ -245,11 +256,12 @@ export function createReachUniforms() {
       put(star.value, reach.star.offset, scale, turn)
       star.value.w = reach.star.radius * scale
       eclipsers.forEach((body: SunEclipser, i) => {
-        const slot = slots[i]!
-        put(slot.at.value, body.offset, scale, turn)
-        slot.at.value.w = body.radius * scale
-        put(slot.pole.value, body.axis, 1, turn)
-        slot.pole.value.w = body.stretch
+        const at = slots[2 * i]!
+        const pole = slots[2 * i + 1]!
+        put(at, body.offset, scale, turn)
+        at.w = body.radius * scale
+        put(pole, body.axis, 1, turn)
+        pole.w = body.stretch
       })
       if (reach.ring === null) return
       put(ringAxis.value, reach.ring.axis, 1, turn)
@@ -317,16 +329,17 @@ const overlapShare = (
 
 /** `eclipseAt` of `packages/rendering`, for one slot. */
 const eclipseBy = (
-  slot: ReachUniforms['slots'][number],
+  at: Node<'vec4'>,
+  axis: Node<'vec4'>,
   point: Node<'vec3'>,
   sun: Node<'vec3'>,
   starAway: Node<'float'>,
   angular: Node<'float'>,
 ): Node<'float'> => {
-  const pole = slot.pole.xyz
+  const pole = axis.xyz
   const stretched = (v: Node<'vec3'>): Node<'vec3'> =>
-    v.add(pole.mul(dot(v, pole).mul(slot.pole.w)))
-  const toBody = stretched(slot.at.xyz.sub(point)).toVar()
+    v.add(pole.mul(dot(v, pole).mul(axis.w)))
+  const toBody = stretched(at.xyz.sub(point)).toVar()
   const bodyAway = length(toBody).toVar()
   const across = stretched(sun).toVar()
   const grown = length(across).toVar()
@@ -339,10 +352,8 @@ const eclipseBy = (
   const width = off
     .lessThan(1e-6)
     .select(float(1), length(back.sub(sun.mul(dot(sun, back)))).div(grown))
-  const sine = min(slot.at.w.div(bodyAway), 1).toVar()
-  const cosine = sqrt(
-    max(bodyAway.sub(slot.at.w).mul(bodyAway.add(slot.at.w)), 0),
-  )
+  const sine = min(at.w.div(bodyAway), 1).toVar()
+  const cosine = sqrt(max(bodyAway.sub(at.w).mul(bodyAway.add(at.w)), 0))
     .div(bodyAway)
     .toVar()
   const gap = atan(
@@ -375,10 +386,11 @@ export const eclipseReach = (
       const sun = toStar.div(starAway).toVar()
       const sine = min(reach.star.w.div(starAway), 1).toVar()
       const angular = atan(sine, sqrt(oneMinus(sine.mul(sine)))).toVar()
-      reach.slots.forEach((slot, i) => {
-        If(reach.count.greaterThan(i), () => {
-          share.mulAssign(eclipseBy(slot, point, sun, starAway, angular))
-        })
+      Loop(reach.count, ({ i }) => {
+        const slot = (i as unknown as Node<'int'>).mul(2).toVar()
+        const at = reach.slots.element(slot).toVar()
+        const axis = reach.slots.element(slot.add(1)).toVar()
+        share.mulAssign(eclipseBy(at, axis, point, sun, starAway, angular))
       })
     })
     return share
