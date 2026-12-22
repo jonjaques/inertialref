@@ -94,9 +94,10 @@ compile-ahead through `warmCompile`).
   `*.ts *.tsx *.js *.jsx *.mjs *.cjs *.json *.jsonc *.css *.md *.html *.yml *.yaml`
   (`format-edited.sh:32-38`), with prettier resolved from the session checkout.
 - `.prettierrc.json`: `semi: false`, `singleQuote: true` (prettier 3 defaults
-  otherwise: 80 columns, trailing commas). `.prettierignore` skips
-  `.claude/skills/webgpu-threejs-tsl/`, `.scratch/`, `data/reference/`,
-  `apps/server/.cloudflare/`, `apps/server/.wrangler/`.
+  otherwise: 80 columns, trailing commas). `.prettierignore` skips both
+  copies of `webgpu-threejs-tsl` (in `.claude/skills/` and `.agents/skills/`),
+  `apm.lock.yaml`, `.scratch/`, `data/reference/`, `apps/server/.cloudflare/`,
+  `apps/server/.wrangler/`.
 - Do not run `pnpm format` or `pnpm lint` after tool edits. Do run
   `node_modules/.bin/prettier --write <paths>` on anything written by a shell
   command, a generator or a script (`CLAUDE.md` § "Edits are formatted for you").
@@ -811,8 +812,9 @@ above), and the boot warm group compiles a deck (`preload.ts:16` imports
 
 ## 6. The `.claude/skills/webgpu-threejs-tsl` skill
 
-Third-party (`skills-lock.json`: `dgreenheck/webgpu-claude-skill`), kept in
-upstream formatting (`.prettierignore`), linked from `.agents/skills/`.
+Third-party (`apm.yml`: `dgreenheck/webgpu-claude-skill`), kept in upstream
+formatting (`.prettierignore`). APM writes it to `.claude/skills/` and copies it
+to `.agents/skills/`; update it with `apm install --update`, never by hand.
 `SKILL.md` (93 lines) indexes `docs/core-concepts.md` (types, operators,
 uniforms, control flow), `docs/materials.md`, `docs/compute-shaders.md`
 (instanced arrays, workgroups, barriers, atomics, readback, and the "property

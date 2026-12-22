@@ -6,7 +6,7 @@ shared sources stay in `.claude/`; this directory contains the native adapters.
 | Configuration        | Source                                                                                     |
 | -------------------- | ------------------------------------------------------------------------------------------ |
 | Startup instructions | `AGENTS.md`, then its linked handbook and relevant rule details                            |
-| Skills               | `.agents/skills/*` symlinks to `.claude/skills/*`                                          |
+| Skills               | `.agents/skills/*` symlinks to `.claude/skills/*`, except APM's copies from `apm.yml`      |
 | Subagents            | `.codex/agents/*.toml` reads `.claude/agents/*.md`                                         |
 | Lifecycle            | `.codex/hooks.json` calls `scripts/agents/codex-hook.mjs`, which invokes `.claude/hooks/*` |
 | Repository settings  | `.codex/config.toml` enables hooks and subagents and sets a 64 KiB instruction budget      |
