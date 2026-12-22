@@ -42,6 +42,7 @@ export * from './nearFieldLighting.ts'
 export * from './orbitCurve.ts'
 export * from './occlusion.ts'
 export * from './sunReach.ts'
+export * from './sunOracle.ts'
 
 export * from './weatherScenario.ts'
 export * from './weatherShells.ts'

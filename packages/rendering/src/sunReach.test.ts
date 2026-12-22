@@ -9,7 +9,17 @@ import {
   type Vec3,
 } from '@inertialref/spatial'
 import { placeAt } from './placement.ts'
-import { starDirection, trueOffset } from './sunReach.ts'
+import { oracleReach } from './sunOracle.ts'
+import {
+  diskShare,
+  eclipseAt,
+  eclipseBound,
+  ringReachAt,
+  starDirection,
+  type SunDisk,
+  type SunEclipser,
+  trueOffset,
+} from './sunReach.ts'
 
 /** A direction, uniform enough: the cube's corners are a third denser. */
 const unit = fc
@@ -67,5 +77,304 @@ describe('starDirection', () => {
     const there = { position: { x: 1, y: 2, z: 3 }, distance: 5 }
     expect(starDirection(there, there, Vec.ZERO)).toBeNull()
     expect(trueOffset(there, there.position)).toBeNull()
+  })
+})
+
+/** The lens of two flat disks by strips across it: slow, and nothing like the closed form. */
+function shareByStrips(body: number, apart: number, strips = 20_000): number {
+  let hidden = 0
+  for (let i = 0; i < strips; i += 1) {
+    const x = -1 + (2 * (i + 0.5)) / strips
+    const half = Math.sqrt(1 - x * x)
+    const under = body * body - (x - apart) * (x - apart)
+    if (under > 0) hidden += 2 * Math.min(half, Math.sqrt(under))
+  }
+  return 1 - (hidden * 2) / strips / Math.PI
+}
+
+describe('diskShare', () => {
+  it('is the overlap of two circles', () => {
+    fc.assert(
+      fc.property(
+        decades(1e-4, 0.1),
+        decades(0.05, 200),
+        fc.double({ min: -1.2, max: 1.2, noNaN: true }),
+        (sun, ratio, across) => {
+          // Contact at 1, through to the far side at −1 of the smaller.
+          const apart = Math.max(ratio + across, 0)
+          expect(diskShare(sun, sun * ratio, sun * apart)).toBeCloseTo(
+            shareByStrips(ratio, apart),
+            4,
+          )
+        },
+      ),
+      { numRuns: 200 },
+    )
+  })
+
+  it('reads 1 − (body / sun)² for an annular eclipse, 0 for a total one and 1 in the clear', () => {
+    fc.assert(
+      fc.property(
+        decades(1e-5, 0.2),
+        fc.double({ min: 0.01, max: 0.99, noNaN: true }),
+        fc.double({ min: 0, max: 1, noNaN: true }),
+        (sun, ratio, within) => {
+          const inside = (1 - ratio) * within * 0.999
+          expect(diskShare(sun, sun * ratio, sun * inside)).toBeCloseTo(
+            1 - ratio * ratio,
+            9,
+          )
+          expect(
+            diskShare(sun, sun / ratio, sun * (1 / ratio - 1) * within),
+          ).toBeCloseTo(0, 9)
+          expect(
+            diskShare(sun, sun * ratio, sun * (1 + ratio) * 1.0001 + within),
+          ).toBe(1)
+        },
+      ),
+    )
+  })
+
+  it('never brightens as the disks close', () => {
+    fc.assert(
+      fc.property(
+        decades(0.02, 300),
+        fc.double({ min: 0, max: 1, noNaN: true }),
+        fc.double({ min: 0, max: 0.2, noNaN: true }),
+        (ratio, at, nearer) => {
+          const apart = (ratio + 1) * at
+          const closed = Math.max(0, apart - nearer)
+          expect(diskShare(1, ratio, closed)).toBeLessThanOrEqual(
+            diskShare(1, ratio, apart) + 1e-9,
+          )
+        },
+      ),
+    )
+  })
+
+  it('has nothing to hide behind a body of no size', () => {
+    expect(diskShare(0.005, 0, 0)).toBe(1)
+  })
+})
+
+/** A star and a body in front of it, near enough to touching to be worth asking. */
+const eclipse = fc
+  .record({
+    toStar: unit,
+    toward: unit,
+    axis: unit,
+    /** The star's own angular radius. */
+    sun: decades(2e-4, 0.03),
+    /** The body's, seen from the point. */
+    body: decades(1e-4, 1.2),
+    /** Where across the two disks' contact the point stands, −1 to 1. */
+    across: fc.double({ min: -1.1, max: 1.1, noNaN: true }),
+    polar: fc.double({ min: 0.85, max: 1, noNaN: true }),
+  })
+  // A body has to stand to some side of the star.
+  .filter(({ toStar, toward }) => Vec.length(Vec.cross(toStar, toward)) > 0.05)
+  .map(({ toStar, toward, axis, sun, body, across, polar }) => {
+    const away = 1e4
+    const star: SunDisk = {
+      offset: Vec.scale(toStar, away),
+      radius: away * Math.sin(sun),
+    }
+    const apart = Math.max(body + sun * across, 0)
+    const aside = Vec.normalize(
+      Vec.sub(toward, Vec.scale(toStar, Vec.dot(toward, toStar))),
+    )
+    const facing = Vec.add(
+      Vec.scale(toStar, Math.cos(apart)),
+      Vec.scale(aside, Math.sin(apart)),
+    )
+    const eclipser: SunEclipser = {
+      address: 'b:1',
+      offset: Vec.scale(facing, 10),
+      radius: 10 * Math.sin(body),
+      axis,
+      stretch: 1 / polar - 1,
+    }
+    return { star, eclipser, sun, body }
+  })
+
+describe('eclipseAt', () => {
+  /*
+   * Measured over 4,000 configurations a row, the worst is 0.0021 past a
+   * sphere and 0.0031 past a body a tenth flatter than round, and the
+   * oracle's own 4,096 rays are 0.0017 from its 65,536. So the bound is the
+   * oracle's noise twice over, and no error of the overlap's shows in it.
+   *
+   * The oblate case is asked of a body eight times the star's width and more.
+   * Against one of the star's own size the ellipse is taken for a circle and
+   * the answer is out by up to 0.16 at a tenth of flattening; a giant is
+   * never that small from anything it shadows, and what is that small is
+   * a moon, and round.
+   */
+  it('is what rays past a sphere say', () => {
+    fc.assert(
+      fc.property(eclipse, ({ star, eclipser }) => {
+        const round = { ...eclipser, stretch: 0 }
+        expect(
+          Math.abs(
+            eclipseAt(Vec.ZERO, star, round) -
+              oracleReach(Vec.ZERO, { star, eclipsers: [round] }),
+          ),
+        ).toBeLessThan(0.004)
+      }),
+      { numRuns: 300 },
+    )
+  })
+
+  it('is what rays past an oblate body say', () => {
+    fc.assert(
+      fc.property(
+        eclipse.filter(({ body, sun }) => body > 8 * sun),
+        ({ star, eclipser }) => {
+          expect(
+            Math.abs(
+              eclipseAt(Vec.ZERO, star, eclipser) -
+                oracleReach(Vec.ZERO, { star, eclipsers: [eclipser] }),
+            ),
+          ).toBeLessThan(0.004)
+        },
+      ),
+      { numRuns: 300 },
+    )
+  })
+
+  it('takes nothing for a body behind the point or beyond the star', () => {
+    const star: SunDisk = { offset: { x: 1000, y: 0, z: 0 }, radius: 5 }
+    const body = {
+      address: 'b:1',
+      radius: 1,
+      axis: Vec.UNIT_Y,
+      stretch: 0,
+    }
+    expect(
+      eclipseAt(Vec.ZERO, star, { ...body, offset: { x: -10, y: 0, z: 0 } }),
+    ).toBe(1)
+    expect(
+      eclipseAt(Vec.ZERO, star, { ...body, offset: { x: 2000, y: 0, z: 0 } }),
+    ).toBe(1)
+  })
+})
+
+describe('eclipseBound', () => {
+  it('never drops a body that hides anything from anywhere on the receiver', () => {
+    fc.assert(
+      fc.property(eclipse, unit, decades(1e-3, 5), (made, at, reach) => {
+        // The receiver's center is put so the asking point is on its ball.
+        const center = Vec.scale(at, -reach)
+        const from = (v: Vec3) => Vec.sub(v, center)
+        const star = { ...made.star, offset: from(made.star.offset) }
+        const eclipser = {
+          ...made.eclipser,
+          stretch: 0,
+          offset: from(made.eclipser.offset),
+        }
+        const hidden = 1 - eclipseAt(from(Vec.ZERO), star, eclipser)
+        const bound = eclipseBound(star, eclipser, reach)
+        if (hidden > 1 / 256) expect(bound).toBeGreaterThan(0)
+        if (bound > 0) expect(hidden).toBeLessThanOrEqual(bound + 1e-6)
+      }),
+      { numRuns: 1000 },
+    )
+  })
+
+  it('leaves a body to the side of the light alone', () => {
+    const star: SunDisk = { offset: { x: 23_500, y: 0, z: 0 }, radius: 109 }
+    // The Moon at a quarter, in Earth radii.
+    expect(
+      eclipseBound(star, { offset: { x: 0, y: 0, z: 60 }, radius: 0.27 }, 1),
+    ).toBe(0)
+    // And new, on the line.
+    expect(
+      eclipseBound(star, { offset: { x: 60, y: 0, z: 0.5 }, radius: 0.27 }, 1),
+    ).toBeGreaterThan(0.9)
+  })
+})
+
+describe('ringReachAt', () => {
+  /** Two bands and a gap, with edges a mip would soften and a ray does not. */
+  const strip = (across: number): number =>
+    across < 0.45 ? 0.5 : across < 0.55 ? 0 : 1
+  const softened = (across: number, span: number): number => {
+    let sum = 0
+    for (let i = 0; i < 9; i += 1)
+      sum += strip(Math.min(1, Math.max(0, across + (span * (i - 4)) / 8)))
+    return sum / 9
+  }
+
+  /*
+   * The worst of 2,500 places each: 0.037 under a star as wide as the Sun is
+   * from Jupiter to Saturn, 0.103 up to a hundredth of a radian. What is
+   * left is the smoothing: a read averages the depth across a hard edge and
+   * rays average the light.
+   */
+  it.each([
+    ['from a giant of the Sun’s', 4e-4, 1e-3, 0.05],
+    ['from ten times nearer', 1e-3, 1e-2, 0.13],
+  ])('is what rays through the slab say, %s', (_, least, most, bound) => {
+    fc.assert(
+      fc.property(
+        fc.double({ min: 0.06, max: 1.3, noNaN: true }),
+        fc.double({ min: -1.4, max: 1.4, noNaN: true }),
+        fc.double({ min: 0, max: 1, noNaN: true }),
+        decades(least, most),
+        fc.double({ min: 0.1, max: 2, noNaN: true }),
+        (season, latitude, turn, sun, opticalDepth) => {
+          const star: SunDisk = {
+            offset: {
+              x: 1e4 * Math.cos(season),
+              y: 1e4 * Math.sin(season),
+              z: 0,
+            },
+            radius: 1e4 * Math.sin(sun),
+          }
+          const longitude = (turn - 0.5) * Math.PI
+          const point = {
+            x: Math.cos(latitude) * Math.cos(longitude),
+            y: Math.sin(latitude),
+            z: Math.cos(latitude) * Math.sin(longitude),
+          }
+          const ring = {
+            axis: Vec.UNIT_Y,
+            inner: 1.3,
+            outer: 2.2,
+            opticalDepth,
+          }
+          const truly = oracleReach(
+            point,
+            { star, ring: { ...ring, alphaAt: strip } },
+            1_024,
+          )
+          expect(
+            Math.abs(ringReachAt(point, star, ring, softened) - truly),
+          ).toBeLessThan(bound)
+        },
+      ),
+      { numRuns: 300 },
+    )
+  })
+
+  it('deepens as the light comes in along the plane', () => {
+    const ring = { axis: Vec.UNIT_Y, inner: 0, outer: 100, opticalDepth: 0.5 }
+    const through = (elevation: number) =>
+      ringReachAt(
+        { x: 50, y: -1, z: 0 },
+        {
+          offset: {
+            x: 1e5 * Math.cos(elevation),
+            y: 1e5 * Math.sin(elevation),
+            z: 0,
+          },
+          radius: 10,
+        },
+        ring,
+        () => 1,
+      )
+    // The point stands 50 off the axis of a star 1e5 away: 5e-4 of slant.
+    expect(through(Math.PI / 2)).toBeCloseTo(Math.exp(-0.5), 3)
+    expect(through(Math.PI / 6)).toBeCloseTo(Math.exp(-1), 3)
   })
 })
