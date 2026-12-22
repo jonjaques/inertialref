@@ -3,6 +3,7 @@ import { useThree } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
 import { Group, type Scene } from 'three/webgpu'
 import type { GameEngine } from '../engine/GameEngine.ts'
+import { lightHull, wearSun } from '../render/hullSun.ts'
 import {
   type StationRig,
   stationRig,
@@ -77,6 +78,7 @@ export function Stations({ engine }: { engine: GameEngine }) {
             // Geometry and materials belong to the cached template; each
             // station owns only its transform and its joints' turns.
             const group = template.clone(true)
+            wearSun(group)
             group.visible = false
             await warmCompile(warmRenderer(gl, engine.sceneLayout(gl)), {
               object: group,
@@ -120,6 +122,7 @@ export function Stations({ engine }: { engine: GameEngine }) {
         station.orientation.z,
         station.orientation.w,
       )
+      lightHull(group, view, position)
       if (station.sun !== null) turnArrays(instance.rig, station.sun)
     }
     for (const [id, instance] of instances) {

@@ -848,6 +848,11 @@ export default function App({ catalog }: { catalog: StarCatalog }) {
         // live; the short version is that this scene is fragment-bound close to
         // a planet and a phone is shading the whole display three times over.
         dpr={displayRatio * pictureDprFactor(picture)}
+        // `createRenderer` turns this on, and R3F turns it off again without
+        // the prop. What reads it is the key light's `shadowNode`
+        // (`render/hullSun.ts`); no shadow map is drawn. Named, because plain
+        // `shadows` picks a filter three has retired.
+        shadows="percentage"
         // R3F configures the renderer *after* the factory resolves and sets its
         // own tone mapping while doing so. This is where ours goes back.
         onCreated={(state) => {

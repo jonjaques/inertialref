@@ -6,6 +6,7 @@ import {
   type LoadedAstronaut,
   loadAstronaut,
 } from '../render/astronaut.ts'
+import { lightHull } from '../render/hullSun.ts'
 import { warmAtMount, warmCompile, warmRenderer } from '../render/warmup.ts'
 import { useTimedFrame } from './useTimedFrame.ts'
 
@@ -73,36 +74,38 @@ export function AstronautModel({ engine }: { engine: AstronautSource }) {
         : Math.max(0, Math.min(0.1, time - previousTime.current))
     previousTime.current = time
     if (!ready) return
+    const view = engine.scene()
     const seen = new Set<string>()
-    for (const view of engine.characterViews) {
-      seen.add(view.id)
-      let instance = instances.get(view.id)
+    for (const suit of engine.characterViews) {
+      seen.add(suit.id)
+      let instance = instances.get(suit.id)
       if (instance === undefined) {
         // The clone is synchronous once the asset is cached; only the first
         // load of the page awaits the network, and `ready` gates that.
         void loadAstronaut(anisotropy).then((loaded) => {
-          if (loaded === null || instances.has(view.id)) {
+          if (loaded === null || instances.has(suit.id)) {
             loaded?.dispose()
             return
           }
-          instances.set(view.id, loaded)
+          instances.set(suit.id, loaded)
           root.add(loaded.group)
         })
         continue
       }
-      instance.group.visible = view.visible
+      instance.group.visible = suit.visible
       instance.group.position.set(
-        view.position.x,
-        view.position.y,
-        view.position.z,
+        suit.position.x,
+        suit.position.y,
+        suit.position.z,
       )
       instance.group.quaternion.set(
-        view.orientation.x,
-        view.orientation.y,
-        view.orientation.z,
-        view.orientation.w,
+        suit.orientation.x,
+        suit.orientation.y,
+        suit.orientation.z,
+        suit.orientation.w,
       )
-      instance.update(view, delta)
+      if (view !== null) lightHull(instance.group, view, suit.position)
+      instance.update(suit, delta)
     }
     for (const [id, instance] of instances) {
       if (seen.has(id)) continue

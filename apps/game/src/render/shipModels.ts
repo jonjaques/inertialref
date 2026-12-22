@@ -2,6 +2,7 @@ import { Box3, Group, Vector3 } from 'three/webgpu'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { getLogger } from '@inertialref/shared'
 import { type ShipModelSpec, shipSpec } from './ships.ts'
+import { wearSun } from './hullSun.ts'
 import { rebuildMaterials } from './shipMaterial.ts'
 
 /*
@@ -70,6 +71,7 @@ async function build(
   const ship = new Group()
   ship.name = `ship:${spec.id}`
   ship.add(oriented)
+  wearSun(ship)
   return {
     id: spec.id,
     group: ship,

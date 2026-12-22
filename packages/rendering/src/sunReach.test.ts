@@ -1,14 +1,22 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { AU } from '@inertialref/shared'
+import { snapshot, World } from '@inertialref/simulation'
 import {
   createRenderOrigin,
+  Quaternion as Q,
   toRenderSpace,
   UV,
   Vec,
   type Vec3,
 } from '@inertialref/spatial'
+import {
+  bodyFixedFrameId,
+  systemFrameId,
+  systemId,
+} from '@inertialref/universe'
 import { placeAt } from './placement.ts'
+import { buildScene, type RenderScene } from './scene.ts'
 import { oracleReach } from './sunOracle.ts'
 import {
   diskShare,
@@ -18,6 +26,7 @@ import {
   starDirection,
   type SunDisk,
   type SunEclipser,
+  sunField,
   trueOffset,
 } from './sunReach.ts'
 
@@ -376,5 +385,100 @@ describe('ringReachAt', () => {
     // The point stands 50 off the axis of a star 1e5 away: 5e-4 of slant.
     expect(through(Math.PI / 2)).toBeCloseTo(Math.exp(-0.5), 3)
     expect(through(Math.PI / 6)).toBeCloseTo(Math.exp(-1), 3)
+  })
+})
+
+describe('sunField', () => {
+  const world = new World({ seed: 'inertialref' })
+  const sol = world.loadSystem(systemId('SOL'))
+  const earth = sol.planets.find((body) => body.name === 'Earth')!
+  const EARTH = 'g:milky-way/s:SOL/b:2'
+
+  /** The frame at `time` from an eye `away` meters off the station's side. */
+  const frameAt = (
+    time: number,
+    away = 300,
+  ): { scene: RenderScene; offset: Vec3 } => {
+    const shot = snapshot(world, 0, time)
+    const station = shot.stations[0]!
+    const eye = {
+      position: UV.translate(station.position, { x: away, y: 0, z: 0 }),
+      orientation: station.orientation,
+    }
+    const scene = buildScene(shot, createRenderOrigin(eye.position), null, eye)
+    return { scene, offset: UV.difference(station.position, eye.position) }
+  }
+  const shareAt = (time: number, away?: number): number => {
+    const { scene, offset } = frameAt(time, away)
+    return sunField(scene).at(offset)
+  }
+
+  /** When the station first loses any of the sun. */
+  const entry = (() => {
+    let time = 0
+    while (shareAt(time) < 1) time += 10
+    while (shareAt(time) === 1) time += 1
+    return time - 1
+  })()
+
+  it('sets the sun on a station over the seconds its disk takes', () => {
+    const { position: star } = world.frames.pose(systemFrameId(sol.id), entry)
+    let last = 1
+    let dimmed = 0
+    for (let time = entry; time < entry + 15; time += 0.5) {
+      const share = shareAt(time)
+      expect(share).toBeLessThanOrEqual(last)
+      last = share
+      if (share > 0 && share < 1) dimmed += 0.5
+      // The Earth's own center, from the frames and not from the drawn scene.
+      const pose = world.frames.pose(bodyFixedFrameId(earth.address), time)
+      const station = snapshot(world, 0, time).stations[0]!
+      const rays = oracleReach(
+        UV.difference(station.position, pose.position),
+        {
+          star: {
+            offset: UV.difference(star, pose.position),
+            radius: sol.star.radius,
+          },
+          eclipsers: [
+            {
+              address: EARTH,
+              offset: Vec.ZERO,
+              radius: earth.radius,
+              axis: Q.rotate(pose.orientation, Vec.UNIT_Y),
+              stretch: 0,
+            },
+          ],
+        },
+        1_024,
+      )
+      expect(Math.abs(share - rays)).toBeLessThan(0.02)
+    }
+    expect(last).toBe(0)
+    // Half a degree of sun at the four degrees a minute an orbit turns.
+    expect(dimmed).toBeGreaterThan(8)
+    expect(dimmed).toBeLessThan(11)
+  })
+
+  it('answers the same from any eye, however the frame is compressed', () => {
+    for (const time of [entry + 3, entry + 5, entry + 7])
+      for (const away of [2e6, 4e8, 3e10])
+        expect(shareAt(time, away)).toBeCloseTo(shareAt(time), 4)
+  })
+
+  it('tells a surface what stands in its light, and not itself', () => {
+    const { scene } = frameAt(entry)
+    const field = sunField(scene)
+    expect(sunField(scene)).toBe(field)
+    for (const body of scene.bodies) {
+      const reach = field.over(body.address)
+      if (reach === null) continue
+      const names = reach.eclipsers.map((one) => one.address)
+      expect(names).not.toContain(body.address)
+      if (body.rings !== null)
+        expect(
+          field.over(body.address, true)!.eclipsers.map((one) => one.address),
+        ).toContain(body.address)
+    }
   })
 })
