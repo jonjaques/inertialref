@@ -1,3 +1,4 @@
+import { diskShare } from '@inertialref/rendering'
 import { describe, expect, it } from 'vitest'
 import {
   edgeFade,
@@ -32,6 +33,39 @@ describe('sunVisibility', () => {
     expect(limb).toBeGreaterThan(0)
     expect(limb).toBeLessThan(1)
     expect(outside).toBe(1)
+  })
+
+  it('goes with the disk where a moon is about the star’s own size', () => {
+    // Luna over the Sun from Earth, a contact at a time. By the limb ramp the
+    // flare is whole until the two centers are one radius of the moon apart,
+    // with 60% of the Sun already gone, and out before it is covered.
+    const radius = 1.7374e6
+    const distance = 3.7e8
+    const at = (apart: number, size = 0.004652) =>
+      sunVisibility(
+        CAMERA,
+        { x: 1.496e11, y: 0, z: 0 },
+        [
+          {
+            position: {
+              x: distance * Math.cos(apart),
+              y: distance * Math.sin(apart),
+              z: 0,
+            },
+            radius,
+          },
+        ],
+        size,
+      ).visibility
+    const across = Math.asin(radius / distance)
+    expect(at(0.004652 + across + 1e-5)).toBe(1)
+    const half = at(across)
+    expect(half).toBeCloseTo(diskShare(0.004652, across, across), 6)
+    expect(half).toBeGreaterThan(0.35)
+    expect(half).toBeLessThan(0.65)
+    expect(at(0)).toBe(0)
+    // And a ring of the Sun round a smaller one keeps the ring's share.
+    expect(at(0, 0.00475)).toBeCloseTo(1 - (across / 0.00475) ** 2, 6)
   })
 
   it('ignores bodies behind the camera and beyond the star', () => {

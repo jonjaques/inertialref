@@ -1,5 +1,46 @@
-import type { Node } from 'three/webgpu'
-import { float, uniform, vec3 } from 'three/tsl'
+import {
+  RING_TAP_SPAN,
+  RING_TAPS,
+  SUN_ECLIPSERS,
+  type SunEclipser,
+  type SunReach as BodyReach,
+} from '@inertialref/rendering'
+import { type Quat, Quaternion as Q, type Vec3 } from '@inertialref/spatial'
+import {
+  DataTexture,
+  LinearFilter,
+  type Node,
+  RGBAFormat,
+  type Texture,
+  Vector3,
+  Vector4,
+} from 'three/webgpu'
+import {
+  abs,
+  acos,
+  asin,
+  atan,
+  clamp,
+  dot,
+  exp,
+  float,
+  Fn,
+  fwidth,
+  If,
+  int,
+  length,
+  log2,
+  max,
+  min,
+  oneMinus,
+  saturate,
+  sqrt,
+  texture,
+  textureSize,
+  uniform,
+  vec2,
+  vec3,
+} from 'three/tsl'
 
 /*
  * How much of the sun reaches a point of a surface: one product, and the view
@@ -79,10 +120,16 @@ export interface SunReach {
 
 export function sunReach(factors: ReachFactors): SunReach {
   const whole = float(1)
-  const eclipse = factors.eclipse ?? whole
-  const rings = factors.rings ?? whole
-  const deck = factors.deck ?? whole
-  const clouds = factors.clouds ?? whole
+  /*
+   * Variables, so a factor is formed once. The view is a branch, and a node
+   * first met inside one is built there and again in the next: the eclipse
+   * stood in every surface's program three times over. So a material
+   * calls this inside its `Fn`: outside one there is no order to keep them in.
+   */
+  const eclipse = (factors.eclipse ?? whole).toVar()
+  const rings = (factors.rings ?? whole).toVar()
+  const deck = (factors.deck ?? whole).toVar()
+  const clouds = (factors.clouds ?? whole).toVar()
   const above = eclipse.mul(rings)
   const beam = above.mul(deck).mul(clouds)
   const views: Record<Exclude<ReachView, 'off'>, Node<'float'>> = {
@@ -107,3 +154,306 @@ export function sunReach(factors: ReachFactors): SunReach {
     },
   }
 }
+
+/* ------------------------------------------------------------------------- */
+/* What a body's surfaces are told                                            */
+/* ------------------------------------------------------------------------- */
+
+/*
+ * The strip's stand-in, white for a ring that has none: a uniform slab, whose
+ * depth is `opticalDepth` alone. Its own object, never another node's white
+ * (rule 57), and filtered as a strip is (rule 56).
+ */
+function whiteStrip(): DataTexture {
+  const map = new DataTexture(
+    new Uint8Array([255, 255, 255, 255]),
+    1,
+    1,
+    RGBAFormat,
+  )
+  map.magFilter = LinearFilter
+  map.minFilter = LinearFilter
+  map.needsUpdate = true
+  return map
+}
+const STRIP_WHITE = /*@__PURE__*/ whiteStrip()
+
+/**
+ * One body's sun and what stands in it, as the uniforms its materials read.
+ *
+ * Everything is in the body's own radii about its center, which is a unit
+ * that survives distance compression and keeps float32 whole: a moon is some
+ * sixty of them away and its star some tens of thousands, and each offset is
+ * formed in float64 (`sunField`) and rounded once. The axes are the asking
+ * material's: render space for the sphere, its rings, its deck and its air,
+ * body-fixed for the ground and the sea, whose points are.
+ *
+ * The slots are uniforms of their own and not an array. An array is a buffer
+ * and a buffer is a binding, of which a stage has twelve, and the count is
+ * four for the life of the page.
+ */
+export function createReachUniforms() {
+  /** The star's center, and its radius in `w`. */
+  const star = uniform(new Vector4(0, 1, 0, 0))
+  const count = uniform(0, 'int')
+  const slots = Array.from({ length: SUN_ECLIPSERS }, () => ({
+    /** Its center, and its equatorial radius in `w`. */
+    at: uniform(new Vector4()),
+    /** Its pole, and `SunEclipser.stretch` in `w`. */
+    pole: uniform(new Vector4(0, 1, 0, 0)),
+  }))
+  const ringAxis = uniform(new Vector3(0, 1, 0))
+  /** Inner and outer radius and optical depth; a depth of zero is no ring. */
+  const ring = uniform(new Vector3(0, 1, 0))
+  const strip = texture(STRIP_WHITE)
+
+  const put = (
+    into: Vector3 | Vector4,
+    v: Vec3,
+    scale: number,
+    turn: Quat | null,
+  ): void => {
+    const turned = turn === null ? v : Q.rotate(turn, v)
+    into.x = turned.x * scale
+    into.y = turned.y * scale
+    into.z = turned.z * scale
+  }
+
+  return {
+    star,
+    count,
+    slots,
+    ringAxis,
+    ring,
+    strip,
+    /**
+     * Point the uniforms at one body's frame. `unit` is its radius in meters
+     * and `turn` takes render axes to the material's, null where they are the
+     * same. A null `reach` is a body with no star to stand in front of.
+     */
+    set(
+      reach: BodyReach | null,
+      unit: number,
+      turn: Quat | null = null,
+      ringStrip: Texture | null = null,
+    ): void {
+      const scale = 1 / unit
+      const eclipsers = reach?.eclipsers ?? []
+      count.value = eclipsers.length
+      ring.value.z = reach?.ring?.opticalDepth ?? 0
+      if (reach === null) return
+      put(star.value, reach.star.offset, scale, turn)
+      star.value.w = reach.star.radius * scale
+      eclipsers.forEach((body: SunEclipser, i) => {
+        const slot = slots[i]!
+        put(slot.at.value, body.offset, scale, turn)
+        slot.at.value.w = body.radius * scale
+        put(slot.pole.value, body.axis, 1, turn)
+        slot.pole.value.w = body.stretch
+      })
+      if (reach.ring === null) return
+      put(ringAxis.value, reach.ring.axis, 1, turn)
+      ring.value.x = reach.ring.inner * scale
+      ring.value.y = reach.ring.outer * scale
+      const map = ringStrip ?? STRIP_WHITE
+      if (strip.value !== map) strip.value = map
+    },
+  }
+}
+
+export type ReachUniforms = ReturnType<typeof createReachUniforms>
+
+/* ------------------------------------------------------------------------- */
+/* The eclipse                                                                */
+/* ------------------------------------------------------------------------- */
+
+/** `segment` of `sunReach.ts` in `packages/rendering`, term for term. */
+const segment = (s: Node<'float'>): Node<'float'> => {
+  const q = s.mul(s)
+  const series = s.mul(q).mul(
+    q
+      .mul(5 / 72)
+      .add(3 / 28)
+      .mul(q)
+      .add(1 / 5)
+      .mul(q)
+      .add(2 / 3),
+  )
+  const closed = asin(s).sub(s.mul(sqrt(max(oneMinus(q), 0))))
+  return s.lessThan(0.3).select(series, closed)
+}
+
+/**
+ * `overlapShare` of `packages/rendering`, line for line: the overlap of two
+ * circles as CosmoScout VR takes it (`eclipseShadows.glsl`, MIT, © German
+ * Aerospace Center; `NOTICE`), of the limb's gap from the star's center.
+ */
+const overlapShare = (
+  ratio: Node<'float'>,
+  gap: Node<'float'>,
+): Node<'float'> => {
+  const large = max(ratio, 1).toVar()
+  const small = min(ratio, 1).toVar()
+  const apart = max(ratio.add(gap), 1e-6).toVar()
+  const cosine = clamp(
+    ratio
+      .sub(large)
+      .add(gap)
+      .mul(apart.add(large))
+      .add(small.mul(small))
+      .div(apart.mul(small).mul(2)),
+    -1,
+    1,
+  ).toVar()
+  const sine = sqrt(oneMinus(cosine.mul(cosine))).toVar()
+  const lens = small
+    .mul(small)
+    .mul(acos(cosine).sub(sine.mul(cosine)))
+    .add(
+      large.mul(large).mul(segment(min(small.mul(sine).div(large), 1).toVar())),
+    )
+  return saturate(oneMinus(lens.div(Math.PI)))
+}
+
+/** `eclipseAt` of `packages/rendering`, for one slot. */
+const eclipseBy = (
+  slot: ReachUniforms['slots'][number],
+  point: Node<'vec3'>,
+  sun: Node<'vec3'>,
+  starAway: Node<'float'>,
+  angular: Node<'float'>,
+): Node<'float'> => {
+  const pole = slot.pole.xyz
+  const stretched = (v: Node<'vec3'>): Node<'vec3'> =>
+    v.add(pole.mul(dot(v, pole).mul(slot.pole.w)))
+  const toBody = stretched(slot.at.xyz.sub(point)).toVar()
+  const bodyAway = length(toBody).toVar()
+  const across = stretched(sun).toVar()
+  const grown = length(across).toVar()
+  const facing = across.div(grown).toVar()
+  const seen = toBody.div(bodyAway).toVar()
+  const between = dot(seen, facing).toVar()
+  const aside = seen.sub(facing.mul(between)).toVar()
+  const off = length(aside).toVar()
+  const back = stretched(aside.div(max(off, 1e-7))).toVar()
+  const width = off
+    .lessThan(1e-6)
+    .select(float(1), length(back.sub(sun.mul(dot(sun, back)))).div(grown))
+  const sine = min(slot.at.w.div(bodyAway), 1).toVar()
+  const cosine = sqrt(
+    max(bodyAway.sub(slot.at.w).mul(bodyAway.add(slot.at.w)), 0),
+  )
+    .div(bodyAway)
+    .toVar()
+  const gap = atan(
+    off.mul(cosine).sub(between.mul(sine)),
+    between.mul(cosine).add(off.mul(sine)),
+  )
+  const radius = angular.mul(width).toVar()
+  return bodyAway
+    .greaterThan(starAway)
+    .select(
+      float(1),
+      overlapShare(atan(sine, cosine).div(radius), gap.div(radius)),
+    )
+}
+
+/**
+ * The share of the star that the bodies in the slots leave to `point`, which
+ * is about the body's center in its own radii and the uniforms' axes. One
+ * branch not taken where nothing stands in the light, which is nearly always.
+ */
+export const eclipseReach = (
+  reach: ReachUniforms,
+  point: Node<'vec3'>,
+): Node<'float'> =>
+  Fn(() => {
+    const share = float(1).toVar()
+    If(reach.count.greaterThan(0), () => {
+      const toStar = reach.star.xyz.sub(point).toVar()
+      const starAway = length(toStar).toVar()
+      const sun = toStar.div(starAway).toVar()
+      const sine = min(reach.star.w.div(starAway), 1).toVar()
+      const angular = atan(sine, sqrt(oneMinus(sine.mul(sine)))).toVar()
+      reach.slots.forEach((slot, i) => {
+        If(reach.count.greaterThan(i), () => {
+          share.mulAssign(eclipseBy(slot, point, sun, starAway, angular))
+        })
+      })
+    })
+    return share
+  })()
+
+/* ------------------------------------------------------------------------- */
+/* The rings                                                                  */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * The share of the star that the body's own rings let through to `point`:
+ * `ringReachAt` of `packages/rendering`, reading the strip the rings are
+ * drawn from, so the bands in the shadow are the bands that cast them.
+ *
+ * `footprint` is what a pixel covers along the ring's radius, the crossing's
+ * own screen derivative unless a caller knows it. From orbit it is the wider
+ * of the two, and each read takes its mip by it; under the rings the
+ * penumbra is, and a derivative that jumps where the plane passes behind the
+ * eye changes nothing.
+ */
+export const ringReach = (
+  reach: ReachUniforms,
+  point: Node<'vec3'>,
+  footprint?: Node<'float'>,
+): Node<'float'> =>
+  Fn(() => {
+    const share = float(1).toVar()
+    const inner = reach.ring.x
+    const outer = reach.ring.y
+    // On a uniform alone, so the derivative inside it is asked everywhere.
+    If(reach.ring.z.greaterThan(0), () => {
+      const toStar = reach.star.xyz.sub(point).toVar()
+      const starAway = length(toStar).toVar()
+      const sun = toStar.div(starAway).toVar()
+      const angular = reach.star.w.div(starAway).toVar()
+      const tilt = dot(sun, reach.ringAxis).toVar()
+      const cosine = max(max(abs(tilt), angular.mul(0.42)), 1e-6).toVar()
+      const along = dot(point, reach.ringAxis)
+        .negate()
+        .div(tilt.lessThan(0).select(cosine.negate(), cosine))
+        .toVar()
+      const crossing = point.add(sun.mul(along)).toVar()
+      const radius = length(crossing).toVar()
+      const pixel = (footprint ?? fwidth(radius)).mul(0.5).toVar()
+      If(along.greaterThan(0), () => {
+        const lean = dot(sun, crossing).div(max(radius, 1e-12)).div(cosine)
+        const extent = outer.sub(inner)
+        const width = max(
+          along.mul(angular).mul(sqrt(lean.mul(lean).add(1))),
+          max(pixel, extent.mul(1e-4)),
+        ).toVar()
+        const span = max(width.mul(RING_TAP_SPAN), pixel).toVar()
+        const size = textureSize(
+          reach.strip,
+          int(0),
+        ) as unknown as Node<'uvec2'>
+        const texels = float(size.x)
+        const level = log2(max(span.div(extent).mul(texels), 1)).toVar()
+        const through = float(0).toVar()
+        for (const [at, weight] of RING_TAPS) {
+          const radial = radius.add(width.mul(at)).toVar()
+          const inside = saturate(radial.sub(inner).div(span).add(0.5)).mul(
+            saturate(outer.sub(radial).div(span).add(0.5)),
+          )
+          const band = reach.strip
+            .sample(vec2(saturate(radial.sub(inner).div(extent)), 0.5))
+            .level(level)
+          through.addAssign(
+            exp(reach.ring.z.mul(inside).mul(band.a).div(cosine).negate()).mul(
+              weight,
+            ),
+          )
+        }
+        share.assign(through)
+      })
+    })
+    return share
+  })()

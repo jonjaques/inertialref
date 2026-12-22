@@ -71,33 +71,35 @@ function segment(s: number): number {
 }
 
 /**
- * The share of a disk of angular radius `sun` left showing beside one of
- * angular radius `body`, their centers `apart` radians from each other:
- * 1 in the clear, 0 behind a larger disk, `1 − (body / sun)²` with a smaller
- * one wholly in front.
+ * The share of a star's disk left showing beside a body's: `ratio` is the
+ * body's angular radius over the star's, and `gap` how far its limb stands
+ * short of the star's center, in the star's angular radii. 1 in the clear, 0
+ * behind a larger body, `1 − ratio²` with a smaller one wholly in front.
  *
  * The overlap of two circles, as CosmoScout VR's `eclipseShadows.glsl` takes
  * it (MIT, © German Aerospace Center; `NOTICE`), arranged for float32 because
- * a fragment runs the same lines (`render/sunReach.ts`): the difference of
- * the two radii is taken before anything is squared, and the larger disk's
- * segment by series. Written straight, a limb a radian across in units of a
- * sun a two-hundredth of one squares to 5e4 and loses the sun's own width.
+ * a fragment runs the same lines (`render/sunReach.ts`). It is asked of the
+ * gap and not of the two centers' separation: a limb a radian across is two
+ * hundred of the Sun's radii at Earth and a thousand at Jupiter, and the
+ * difference of two such numbers, squared, has lost the star's own width. The
+ * larger disk's segment is a series for the same reason.
  *
  * The disk is of one brightness. A star's darkens toward its limb, which
  * makes a penumbra's outer edge fainter than this by a few percent.
  */
-export function diskShare(sun: number, body: number, apart: number): number {
-  if (body <= 0 || sun <= 0) return 1
-  const large = Math.max(body, sun) / sun
-  const small = Math.min(body, sun) / sun
-  const gap = Math.max(apart / sun, 1e-6)
+export function overlapShare(ratio: number, gap: number): number {
+  if (ratio <= 0) return 1
+  const large = Math.max(ratio, 1)
+  const small = Math.min(ratio, 1)
+  const apart = Math.max(ratio + gap, 1e-6)
   // The common chord, from the smaller disk's center. The clamp is the two
   // ends: 1 where the disks stand clear and −1 where one holds the other.
   const cosine = Math.min(
     1,
     Math.max(
       -1,
-      ((gap - large) * (gap + large) + small * small) / (2 * gap * small),
+      ((ratio - large + gap) * (apart + large) + small * small) /
+        (2 * apart * small),
     ),
   )
   const sine = Math.sqrt(1 - cosine * cosine)
@@ -106,6 +108,13 @@ export function diskShare(sun: number, body: number, apart: number): number {
     large * large * segment(Math.min(1, (small * sine) / large))
   return Math.min(1, Math.max(0, 1 - lens / Math.PI))
 }
+
+/**
+ * The same of three angles: the star's radius, the body's, and how far apart
+ * their centers stand.
+ */
+export const diskShare = (sun: number, body: number, apart: number): number =>
+  sun <= 0 ? 1 : overlapShare(body / sun, (apart - body) / sun)
 
 /* ------------------------------------------------------------------------- */
 /* What stands between a body and its star                                    */
@@ -159,24 +168,39 @@ export function eclipseAt(
   // Beyond the star nothing is in front of it.
   if (bodyAway === 0 || bodyAway > starAway) return 1
   const across = stretched(sun, body.axis, body.stretch)
-  const stretch = Vec.length(across)
-  const facing = Vec.scale(across, 1 / stretch)
+  const grown = Vec.length(across)
+  const facing = Vec.scale(across, 1 / grown)
   const seen = Vec.scale(toBody, 1 / bodyAway)
-  const apart =
-    2 * Math.asin(Math.min(1, 0.5 * Vec.length(Vec.sub(seen, facing))))
   // Toward the body's center on the sky, from the star's.
   const aside = Vec.sub(seen, Vec.scale(facing, Vec.dot(seen, facing)))
-  const toward = Vec.scale(aside, 1 / Math.max(Vec.length(aside), 1e-12))
+  const off = Vec.length(aside)
+  const toward = Vec.scale(aside, 1 / Math.max(off, 1e-7))
   const back = stretched(toward, body.axis, body.stretch)
   const width =
-    Vec.length(Vec.sub(back, Vec.scale(sun, Vec.dot(sun, back)))) / stretch
-  return diskShare(
-    Math.asin(Math.min(1, star.radius / starAway)) *
-      // Straight at the body's center there is no side to be toward.
-      (Vec.length(aside) < 1e-9 ? 1 : width),
-    Math.asin(Math.min(1, body.radius / bodyAway)),
-    apart,
+    // Straight at the body's center there is no side to be toward.
+    off < 1e-6
+      ? 1
+      : Vec.length(Vec.sub(back, Vec.scale(sun, Vec.dot(sun, back)))) / grown
+  /*
+   * The body's angular radius off the angle between the centers, by the sine
+   * and cosine of the difference. Two arc sines would do on a CPU, and WGSL
+   * promises one no nearer than 7e-5 of a radian, a fourteenth of the Sun's
+   * radius at Jupiter; an arc tangent of the pair is right to its own size.
+   */
+  const sine = Math.min(1, body.radius / bodyAway)
+  const cosine =
+    Math.sqrt(
+      Math.max(0, (bodyAway - body.radius) * (bodyAway + body.radius)),
+    ) / bodyAway
+  const between = Vec.dot(seen, facing)
+  const gap = Math.atan2(
+    off * cosine - between * sine,
+    between * cosine + off * sine,
   )
+  const radius = Math.asin(Math.min(1, star.radius / starAway)) * width
+  return radius <= 0
+    ? 1
+    : overlapShare(Math.atan2(sine, cosine) / radius, gap / radius)
 }
 
 /** Eclipsers a surface carries at most: what each material has slots for. */
@@ -363,6 +387,13 @@ export interface SunField {
    * `rings` asks for its ring instead, which its own body eclipses.
    */
   over(address: string, rings?: boolean): SunReach | null
+  /**
+   * The share the other bodies leave of the star over the body at `address`,
+   * at a point about its center: what a thing told one number for a whole sky
+   * is told, the clouds over a place. The body's own bulk and its rings are
+   * not in it.
+   */
+  above(address: string, point: Vec3): number
   /** The share of the star left at a place given by its true offset from the eye. */
   at(offset: Vec3): number
 }
@@ -466,6 +497,14 @@ export function sunField(scene: RenderScene): SunField {
         asked.set(name, reach)
       }
       return reach
+    },
+    above(address, point) {
+      const reach = field.over(address)
+      if (reach === null) return 1
+      return reach.eclipsers.reduce(
+        (share, body) => share * eclipseAt(point, reach.star, body),
+        1,
+      )
     },
     at(offset) {
       if (fromEye === null) return 1

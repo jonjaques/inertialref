@@ -9,6 +9,8 @@
  * the renderer already knows where every body is and how big it is.
  */
 
+import { diskShare } from '@inertialref/rendering'
+
 export interface FlareVector {
   readonly x: number
   readonly y: number
@@ -73,6 +75,15 @@ const GRAZE_OUTER = 1.3
  * which stand at 1.04 radii and keep the ramp.
  */
 const STANDING = 0.02
+/**
+ * A body this many of the star's own radii across, or fewer, hides the star by
+ * the share of the disk it covers, the arithmetic every surface is shaded by;
+ * from twice that the ramp is the whole of it. The ramp is 4.5% of the body's
+ * radius wide and the star's disk is two of its own, so at 44 the two are one
+ * width: under it the ramp has a moon put the flare out in a fifth of the
+ * time it takes to cross the star, with half the star still showing.
+ */
+const DISK_SHARE = 30
 /** The Sun's angular radius from Earth, radians: the disk a setting sun fades over where none is given. */
 export const SUN_ANGULAR_RADIUS = 0.0047
 
@@ -154,6 +165,16 @@ export function sunVisibility(
       // The horizon's own visibility multiplies the ramp's, so where the
       // sun is up nothing moves and the fade spans the sun's disk.
       eclipsed *= 1 - weight + weight * standing
+    }
+    // Beyond the star is behind it, and behind the camera nothing is in front.
+    if (sunRadius > 0 && distance > 0 && along > 0 && along < span) {
+      const across = Math.asin(Math.min(1, body.radius / distance))
+      const byShare = 1 - smooth(DISK_SHARE, 2 * DISK_SHARE, across / sunRadius)
+      if (byShare > 0) {
+        const apart = Math.atan2(closest, along)
+        const share = diskShare(sunRadius, across, apart)
+        eclipsed += (share - eclipsed) * byShare
+      }
     }
     visibility *= eclipsed
     // Only a body actually in front of the camera can put its limb in the

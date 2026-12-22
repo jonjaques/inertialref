@@ -8,11 +8,13 @@ import {
   patchIndices,
   pixelAngle,
   starDirection,
+  sunField,
   surfaceVisibilityGain,
 } from '@inertialref/rendering'
 import type { GameEngine } from '../engine/GameEngine.ts'
 import { GEOMETRY_CACHE } from '../engine/terrainStreamer.ts'
 import { texturesFor } from '../render/planetTextures.ts'
+import { ringStrip } from '../render/ringStrip.ts'
 import type { TerrainMaterial } from '../render/terrain.ts'
 import {
   disposeKeepingSharedIndex,
@@ -185,10 +187,18 @@ export function TerrainPatches({
                 key.placement,
                 frame.camera.position,
               )
+        const toBody = Q.conjugate(state.orientation)
         if (toStar !== null) {
-          const local = Q.rotate(Q.conjugate(state.orientation), toStar)
+          const local = Q.rotate(toBody, toStar)
           terrain.sunDirection.value.set(local.x, local.y, local.z)
         }
+        // What the sphere behind it is told, turned into the ground's axes.
+        terrain.shade.set(
+          body === undefined ? null : sunField(frame).over(body.address),
+          state.datumRadius,
+          toBody,
+          body === undefined ? null : ringStrip(body, anisotropy),
+        )
         terrain.sunColor.value.setRGB(key.color.r, key.color.g, key.color.b)
         const light = body?.sunlight ?? key.sunlight
         terrain.sunIntensity.value = visibility ? 1 : light

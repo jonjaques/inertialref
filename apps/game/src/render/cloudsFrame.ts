@@ -1,8 +1,8 @@
 import { Quaternion as Q, type Vec3, Vec } from '@inertialref/spatial'
-import type {
-  RenderBody,
-  RenderPlacement,
-  RenderScene,
+import {
+  type RenderBody,
+  type RenderScene,
+  starDirection,
 } from '@inertialref/rendering'
 
 /*
@@ -282,17 +282,9 @@ export function cloudsBody(
   return inside ?? largest
 }
 
-/** Where a placed object truly is from the eye, render axes, meters. */
-function trueOffset(placement: RenderPlacement, eye: Vec3): Vec3 | null {
-  const offset = Vec.sub(placement.position, eye)
-  const length = Vec.length(offset)
-  return length === 0 ? null : Vec.scale(offset, placement.distance / length)
-}
-
 /**
- * The key star's true direction from the body's center, render axes: the
- * difference of the two true offsets from the eye, never of the two render
- * positions, which carry compression's parallax.
+ * The key star's true direction from the body's center, render axes: what
+ * the sphere and the ground under the clouds are lit from (`starDirection`).
  *
  * A scene with no star, or a body on its star, has no sun to face, and the
  * body's pole stands in. The
@@ -300,13 +292,10 @@ function trueOffset(placement: RenderPlacement, eye: Vec3): Vec3 | null {
  * reports as `direction.invalid`, so a direction is written on every frame.
  */
 export function cloudsSun(body: RenderBody, scene: RenderScene): Vec3 {
-  const pole = (): Vec3 => Q.rotate(body.orientation, POLE)
   const key = scene.stars[0]
-  if (key === undefined) return pole()
-  const eye = scene.camera.position
-  const star = trueOffset(key.placement, eye)
-  if (star === null) return pole()
-  const center = trueOffset(body.placement, eye)
-  const toStar = center === null ? star : Vec.sub(star, center)
-  return Vec.length(toStar) === 0 ? pole() : Vec.normalize(toStar)
+  const sun =
+    key === undefined
+      ? null
+      : starDirection(body.placement, key.placement, scene.camera.position)
+  return sun ?? Q.rotate(body.orientation, POLE)
 }

@@ -1,7 +1,11 @@
 import { getLogger, invariant } from '@inertialref/shared'
-import type { AtmosphereRecipe, RenderBody } from '@inertialref/rendering'
+import {
+  type AtmosphereRecipe,
+  type BodyWeather,
+  type RenderBody,
+  sunField,
+} from '@inertialref/rendering'
 import type { Body } from '@inertialref/universe'
-import type { BodyWeather } from '@inertialref/rendering'
 import { Quaternion as Q, Vec } from '@inertialref/spatial'
 import {
   type CloudRenderReport,
@@ -730,7 +734,18 @@ function build(
       sinceReset += 1
 
       const key = inputs.scene.stars[0]
-      const light = inputs.visibility ? 1 : body.sunlight
+      /*
+       * A moon's shadow, as one number for the sky over the eye: the port has
+       * one sun for all of its clouds, so the clouds past a shadow's edge
+       * dim with the ones inside it.
+       */
+      const under = Vec.scale(
+        Vec.normalize(Vec.sub(eye, body.placement.position)),
+        body.trueRadius,
+      )
+      const light =
+        (inputs.visibility ? 1 : body.sunlight) *
+        sunField(inputs.scene).above(body.address, under)
       gain.value.set(
         (key?.color.r ?? 1) * light * unit,
         (key?.color.g ?? 1) * light * unit,

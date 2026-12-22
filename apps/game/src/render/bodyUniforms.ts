@@ -80,9 +80,6 @@ interface PlanetUniforms {
   readonly nightStrength: number
   readonly cloudShadow: number
   readonly cloudHeight: number
-  readonly ringInner: number
-  readonly ringOuter: number
-  readonly ringOpacity: number
 }
 
 interface StarUniforms {
@@ -107,7 +104,6 @@ interface CloudUniforms {
 interface RingUniforms {
   readonly extent: number
   readonly innerFraction: number
-  readonly bodyRadius: number
   readonly opticalDepth: number
   readonly baseColor: Rgb
 }
@@ -434,12 +430,6 @@ export function bodyUniforms(
         appearance.clouds === null
           ? 0
           : appearance.clouds.altitude / Math.max(body.trueRadius, 1),
-      // In render meters, because the shader measures the sun ray's
-      // plane-crossing against `positionWorld` — the dimensionless scales
-      // alone sit far inside any drawn sphere and never shadow anything.
-      ringInner: (body.rings?.innerScale ?? 0) * placement.scale,
-      ringOuter: (body.rings?.outerScale ?? 0) * placement.scale,
-      ringOpacity: Math.min(1, body.rings?.opticalDepth ?? 0),
     }
   }
 
@@ -490,9 +480,6 @@ export function bodyUniforms(
     rings = {
       extent: placement.scale * ring.outerScale,
       innerFraction: ring.innerScale / ring.outerScale,
-      // In render meters: the eclipse test runs on `positionWorld`, so a
-      // mesh-local value (1/outerScale) never shadows a single fragment.
-      bodyRadius: placement.scale,
       opticalDepth: ring.opticalDepth,
       // A generated strip carries its own grays — re-dying it with the body's
       // tint turns Uranus's charcoal threads cyan. Only a photographed strip

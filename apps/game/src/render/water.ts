@@ -75,7 +75,13 @@ import {
 } from './air.ts'
 import { cloudSunlight } from './cloudsSunlight.ts'
 import { ATMOSPHERE_GAIN } from '@inertialref/rendering'
-import { sunReach } from './sunReach.ts'
+import {
+  createReachUniforms,
+  eclipseReach,
+  type ReachUniforms,
+  ringReach,
+  sunReach,
+} from './sunReach.ts'
 import { skylightLeft } from './twilight.ts'
 import { landReflection, seaFrame, type SeaFrameNode } from './seaReflection.ts'
 
@@ -123,6 +129,8 @@ export interface WaterMaterial {
   readonly sunIntensity: { value: number }
   /** The air in front of the sheet and the column over it; see `air.ts`. */
   readonly air: AirUniforms
+  /** What stands between the sea and its star, as the ground is told it. */
+  readonly shade: ReachUniforms
   /** The presentation instant, seconds. The waves and the surf run against it. */
   setTime(seconds: number): void
   /** How much sky one display pixel subtends, radians. See `pixelAngle`. */
@@ -286,6 +294,7 @@ export function createWaterMaterial(): WaterMaterial {
   const skyColor = uniform(new Color(0, 0, 0))
   const skyStrength = uniform(0)
   const air = createAirUniforms()
+  const shade = createReachUniforms()
   /**
    * The datum's radius in meters, the ground's own: the unit the air is
    * marched in.
@@ -466,6 +475,8 @@ export function createWaterMaterial(): WaterMaterial {
       // Less what stands in front of the sun: the ground's product.
       const reach = sunReach({
         horizon: daylight,
+        eclipse: eclipseReach(shade, pointUnits),
+        rings: ringReach(shade, pointUnits),
         clouds: cloudSunlight(positionWorld),
       })
       const sunlight = dayColor
@@ -535,7 +546,7 @@ export function createWaterMaterial(): WaterMaterial {
               .mul(dayColor),
             skyOverhead.mul(skyView),
             deep,
-          ),
+          ).mul(reach.above),
         )
         .add(skyView.mul(visibilityAmbient).mul(dayColor))
       const bodyLight = liquid.mul(diffuseLight)
@@ -567,7 +578,9 @@ export function createWaterMaterial(): WaterMaterial {
           .mul(dayColor),
         skyOverhead.mul(0.9),
         deep,
-      ).add(vec3(visibilityAmbient).mul(dayColor))
+      )
+        .mul(reach.above)
+        .add(vec3(visibilityAmbient).mul(dayColor))
       const half = normalize(sun.add(view))
       const facing = max(dot(view, half), float(0))
       const glintFresnel = float(0.02).add(pow(oneMinus(facing), 5).mul(0.98))
@@ -662,7 +675,12 @@ export function createWaterMaterial(): WaterMaterial {
       return reach.shown(
         color
           .mul(marched.transmittance)
-          .add(marched.inscatter.mul(dayColor).mul(ATMOSPHERE_GAIN)),
+          .add(
+            marched.inscatter
+              .mul(dayColor)
+              .mul(ATMOSPHERE_GAIN)
+              .mul(reach.above),
+          ),
         sunIntensity,
       )
     })
@@ -695,6 +713,7 @@ export function createWaterMaterial(): WaterMaterial {
     sunColor,
     sunIntensity,
     air,
+    shade,
     setTime(seconds) {
       waveTime.value =
         seconds - Math.floor(seconds / WAVE_CLOCK_PERIOD) * WAVE_CLOCK_PERIOD

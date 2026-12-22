@@ -404,16 +404,17 @@ describe('what the WGSL contains', () => {
    * claims a graph actually makes.
    */
 
-  it('the atmosphere binds exactly its two scattering tables', async () => {
-    // Transmittance and Ψ. A shell that stopped sampling one of them would
-    // still compile and still draw — a sky with no sunset, or no twilight.
+  it('the atmosphere binds its two scattering tables and the rings’ strip', async () => {
+    // Transmittance, Ψ and what the rings let through. A shell that stopped
+    // sampling one of them would still compile and still draw — a sky with
+    // no sunset, or no twilight, or lit straight through the rings.
     const shell = new Mesh(
       new SphereGeometry(1, 8, 8),
       createAtmosphereMaterial().material,
     )
     const { fragmentShader } = await gpu.shader(shell, camera, staged(shell))
     const bindings = fragmentShader.match(/texture_2d<f32>/g) ?? []
-    expect(bindings).toHaveLength(2)
+    expect(bindings).toHaveLength(3)
   })
 
   it('the ground reads all six of its morph attributes in the vertex stage', async () => {

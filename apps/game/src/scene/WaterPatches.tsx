@@ -4,10 +4,16 @@ import { useEffect, useMemo, useRef } from 'react'
 import { BufferAttribute, type Group, Mesh, type Scene } from 'three/webgpu'
 import { Quaternion as Q } from '@inertialref/spatial'
 import { HEIGHTFIELD_RESOLUTION } from '@inertialref/universe'
-import { patchIndices, pixelAngle, starDirection } from '@inertialref/rendering'
+import {
+  patchIndices,
+  pixelAngle,
+  starDirection,
+  sunField,
+} from '@inertialref/rendering'
 import type { GameEngine } from '../engine/GameEngine.ts'
 import { GEOMETRY_CACHE } from '../engine/terrainStreamer.ts'
 import { seaQualityFor } from '../render/quality.ts'
+import { ringStrip } from '../render/ringStrip.ts'
 import type { WaterMaterial } from '../render/water.ts'
 import { warmAtMount, warmCompile, warmRenderer } from '../render/warmup.ts'
 import {
@@ -46,6 +52,9 @@ export function WaterPatches({
     [],
   )
   const gl = useThree((state) => state.gl)
+  const anisotropy = useThree(
+    (state) => state.gl.capabilities?.getMaxAnisotropy?.() ?? 8,
+  )
   const camera = useThree((state) => state.camera)
   const scene = useThree((state) => state.scene)
 
@@ -104,10 +113,18 @@ export function WaterPatches({
                 key.placement,
                 frame.camera.position,
               )
+        const toBody = Q.conjugate(state.orientation)
         if (toStar !== null) {
-          const local = Q.rotate(Q.conjugate(state.orientation), toStar)
+          const local = Q.rotate(toBody, toStar)
           water.sunDirection.value.set(local.x, local.y, local.z)
         }
+        // What the sphere behind it is told, turned into the ground's axes.
+        water.shade.set(
+          body === undefined ? null : sunField(frame).over(body.address),
+          state.datumRadius,
+          toBody,
+          body === undefined ? null : ringStrip(body, anisotropy),
+        )
         water.sunColor.value.setRGB(key.color.r, key.color.g, key.color.b)
         const light = body?.sunlight ?? key.sunlight
         water.sunIntensity.value = engine.visibilityProcessing ? 1 : light

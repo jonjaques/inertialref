@@ -7,7 +7,13 @@ import {
 import { cloudSunlight } from './cloudsSunlight.ts'
 import { sensorRadiance, skyOverhead, visibilityAmbient } from './radiance.ts'
 import { ATMOSPHERE_GAIN } from '@inertialref/rendering'
-import { sunReach } from './sunReach.ts'
+import {
+  createReachUniforms,
+  eclipseReach,
+  type ReachUniforms,
+  ringReach,
+  sunReach,
+} from './sunReach.ts'
 import { skylightLeft } from './twilight.ts'
 import {
   Color,
@@ -132,6 +138,8 @@ export interface TerrainMaterial {
   readonly sunIntensity: { value: number }
   /** The air in front of the ground and the column over it; see `air.ts`. */
   readonly air: AirUniforms
+  /** What stands between the ground and its star, in the same body-fixed axes. */
+  readonly shade: ReachUniforms
   /** Enhanced visibility on the lit surface; orbital bakes remain physical. */
   readonly albedoScale: { value: number }
   /**
@@ -379,6 +387,7 @@ export function createTerrainMaterial(): TerrainMaterial {
   const skyColor = uniform(new Color(0, 0, 0))
   const skyStrength = uniform(0)
   const air = createAirUniforms()
+  const shade = createReachUniforms()
   /**
    * How much of the sky one display pixel subtends, radians.
    *
@@ -1341,6 +1350,8 @@ export function createTerrainMaterial(): TerrainMaterial {
     // Less what stands in front of the sun: the sphere's product.
     const reach = sunReach({
       horizon: daylight,
+      eclipse: eclipseReach(shade, pointUnits),
+      rings: ringReach(shade, pointUnits),
       clouds: cloudSunlight(positionWorld),
     })
     const sunlight = dayColor
@@ -1393,6 +1404,8 @@ export function createTerrainMaterial(): TerrainMaterial {
       .mul(skylightLeft(incidence, 0.25))
       .mul(dayColor)
     const ambient = mix(thin, skyOverhead.mul(skyView), deep)
+      // The sky is lit from past the air, so what stands there dims it too.
+      .mul(reach.above)
       // A crater floor sees half the sky a plain does, including Enhanced's
       // visibility fill. Photographic views retain only the scattered light.
       .add(skyView.mul(visibilityAmbient))
@@ -1440,7 +1453,9 @@ export function createTerrainMaterial(): TerrainMaterial {
     const surface = direct.add(indirect).add(sunlight.mul(glint)).add(emission)
     const lit = surface
       .mul(marched.transmittance)
-      .add(marched.inscatter.mul(dayColor).mul(ATMOSPHERE_GAIN))
+      .add(
+        marched.inscatter.mul(dayColor).mul(ATMOSPHERE_GAIN).mul(reach.above),
+      )
     /*
      * The bake: mode 1 is the reflectance alone; mode 2 is the sphere's
      * normal-map record — the mesh normal's components along geographic east
@@ -1485,6 +1500,7 @@ export function createTerrainMaterial(): TerrainMaterial {
     sunColor,
     sunIntensity,
     air,
+    shade,
     albedoScale,
     setPixelAngle(radians, displayRadians = radians) {
       pixelAngle.value = radians
