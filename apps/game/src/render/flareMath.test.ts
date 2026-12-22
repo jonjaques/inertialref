@@ -1,4 +1,5 @@
 import { diskShare } from '@inertialref/rendering'
+import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import {
   edgeFade,
@@ -64,8 +65,74 @@ describe('sunVisibility', () => {
     expect(half).toBeGreaterThan(0.35)
     expect(half).toBeLessThan(0.65)
     expect(at(0)).toBe(0)
-    // And a ring of the Sun round a smaller one keeps the ring's share.
-    expect(at(0, 0.00475)).toBeCloseTo(1 - (across / 0.00475) ** 2, 6)
+  })
+
+  it('stands its glare on what a moon leaves of the star, and never on the moon', () => {
+    // A lens this long resolves the Sun, and a glare at the Sun's center is a
+    // lamp in the middle of the Moon's dark disk.
+    const star = 0.0047
+    const sun = { x: 1.496e11, y: 0, z: 0 }
+    fc.assert(
+      fc.property(
+        fc.double({ min: 0.75, max: 1.4, noNaN: true }),
+        fc.double({ min: 0, max: 1, noNaN: true }),
+        fc.double({ min: 0, max: 2 * Math.PI, noNaN: true }),
+        (size, along, turn) => {
+          const across = star * size
+          const apart = along * (star + across)
+          const distance = 3.7e8
+          const moon = {
+            position: {
+              x: distance * Math.cos(apart),
+              y: distance * Math.sin(apart) * Math.cos(turn),
+              z: distance * Math.sin(apart) * Math.sin(turn),
+            },
+            radius: distance * Math.sin(across),
+          }
+          const seen = sunVisibility(CAMERA, sun, [moon], star)
+          const share = diskShare(star, across, apart)
+          expect(seen.visibility).toBeLessThanOrEqual(share + 1e-9)
+          const from = (to: { x: number; y: number; z: number }): number =>
+            Math.acos(
+              Math.min(
+                1,
+                (to.x * seen.glare.x +
+                  to.y * seen.glare.y +
+                  to.z * seen.glare.z) /
+                  Math.hypot(to.x, to.y, to.z) /
+                  Math.hypot(seen.glare.x, seen.glare.y, seen.glare.z),
+              ),
+            )
+          // On the star, always, and clear of the moon by more than a
+          // twentieth of the star or so dim that no lens shows it.
+          expect(from(sun)).toBeLessThanOrEqual(star * 1.001)
+          if (seen.visibility > 0.1)
+            expect(from(moon.position)).toBeGreaterThan(across - star * 0.05)
+        },
+      ),
+    )
+  })
+
+  it('has no glare in a ring of the star, which has no point to stand it on', () => {
+    const star = 0.0047
+    const sun = { x: 1.496e11, y: 0, z: 0 }
+    const over = (size: number) =>
+      sunVisibility(
+        CAMERA,
+        sun,
+        [
+          {
+            position: { x: 3.7e8, y: 0, z: 0 },
+            radius: 3.7e8 * Math.sin(star * size),
+          },
+        ],
+        star,
+      )
+    // `solar-crescent`: a Moon that leaves a rim of 7%.
+    expect(over(0.965).visibility).toBeLessThan(0.006)
+    expect(over(0.965).glare).toEqual(sun)
+    // A small moon in the middle of the star takes its own share and no more.
+    expect(over(0.05).visibility).toBeGreaterThan(0.99)
   })
 
   it('ignores bodies behind the camera and beyond the star', () => {
