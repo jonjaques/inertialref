@@ -226,11 +226,11 @@ export function sunVisibility(
         // Two bodies over one star: the glare stands clear of the deeper.
         if (closest > 0 && shift * byShare > shifted) {
           shifted = shift * byShare
-          const away = (Math.tan(shifted) * span) / closest
+          const away = Math.tan(shifted) * span
           glare = {
-            x: sun.x - cx * away,
-            y: sun.y - cy * away,
-            z: sun.z - cz * away,
+            x: sun.x - (cx / closest) * away,
+            y: sun.y - (cy / closest) * away,
+            z: sun.z - (cz / closest) * away,
           }
         }
       }

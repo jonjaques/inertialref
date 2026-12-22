@@ -110,6 +110,8 @@ describe('sunVisibility', () => {
             expect(from(moon.position)).toBeGreaterThan(across - star * 0.05)
         },
       ),
+      // A center a denormal away, whose reciprocal is infinite.
+      { examples: [[0.75, 3e-322, 0]] },
     )
   })
 
