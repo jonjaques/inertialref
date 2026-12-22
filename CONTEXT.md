@@ -14268,11 +14268,14 @@ and a share for each hull. The pre-pass experiment ran beside them.
   its own `shadowNode` brings none, and a real one composes in the same node.
 - **The station's sun sets in nine seconds.** The plan had under three. The
   penumbra is 21 km wide at that height and the orbit crosses it at a slant.
-- **A depth pre-pass takes 15% off a Retina ground,** 13.07 to 11.05 ms at
-  `tau-ceti-dusk`, and slows none of five views. The expectation was that a
-  tile-based GPU hides the ground behind the ground for nothing; it does not
-  here, and why is not known. Not taken in this change ([the
-  shadows](design/plans/the-shadows.md) §5.5).
+- **A depth pre-pass looked like 15% off a Retina ground, and was a sphere
+  drawn in the wrong order.** 13.07 to 11.05 ms at `tau-ceti-dusk`, slower at
+  none of five views. But the datum sphere under the streamed ground stood at
+  `renderOrder` −1, so it was shaded whole, its air marched, and painted over.
+  Drawn after the ground it gives 11.39 ms, the same picture to four counts in
+  255, and no second draw of 393 patches. The pre-pass is worth 0.37 ms past
+  that and 1.1 ms of CPU, and is not taken. An experiment that hides
+  everything does not say what it hid: move one suspect at a time.
 
 ## Known gaps
 

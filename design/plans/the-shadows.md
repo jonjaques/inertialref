@@ -395,28 +395,27 @@ marches the depth buffer toward the sun for sixty samples in a compute pass.
 pre-pass, with the beauty pass drawn on its depth. Houston's rebuilt frame
 does exactly that and reports that each pixel is then shaded once.
 
-**The pre-pass pays for itself on the ground.** Every patch drawn twice, first
-with a material that keeps the position node and writes no color, inside the
-one scene pass, at 2880 × 1800 on the mini, off and on twice over:
+**The pre-pass does not pay for itself.** It is timed inside the one scene
+pass, every patch drawn first with a material that keeps the position node and
+writes no color, at 2880 × 1800 on the mini. Against a frame whose datum sphere
+draws after the ground (`bodyUniforms.ts`):
 
-| View                     | Off      | On       |
-| ------------------------ | -------- | -------- |
-| `tau-ceti-dusk`          | 13.07 ms | 11.05 ms |
-| `earthrise`              | 6.55 ms  | 5.87 ms  |
-| `tau-ceti-moonrise`      | 5.02 ms  | 4.56 ms  |
-| `far-ringrise`           | 3.34 ms  | 3.33 ms  |
-| `far-shore`, with clouds | 49.4 ms  | 47.3 ms  |
+| View                | The frame | With the pre-pass | Draws     | CPU to submit |
+| ------------------- | --------- | ----------------- | --------- | ------------- |
+| `tau-ceti-dusk`     | 11.39 ms  | 11.02 ms          | 421 → 814 | 2.7 → 3.8 ms  |
+| `earthrise`         | 5.95 ms   | 5.86 ms           | 98 → 177  | 0.6 → 0.7 ms  |
+| `tau-ceti-moonrise` | 4.58 ms   | 4.56 ms           | 69 → 120  | 0.4 → 0.5 ms  |
+| `centauri-daybreak` | 4.88 ms   | 4.89 ms           | 102 → 177 | 0.5 → 0.7 ms  |
 
-The picture holds: at most 25 pixels of 5.2 million move by over 3%.
-`far-shore` drifts by 2 ms between two reads of one setting, and is a sign
-and not a figure. So the pre-pass is taken, as a change of its own that waits
-on no phase, and this layer is a setting.
+Against a sphere drawn first, the same pre-pass reads as 2 ms at the first row,
+because what it hides is the sphere. The order does that for nothing. So the
+frame has no pre-pass, and this layer brings its own and is charged for it.
 
 **What that run does not say.** A compute pass reads a depth that is finished,
 so this layer and [the frame](the-frame.md) §4's pyramid need the pre-pass in a
 pass of its own, which stores four samples a pixel and loads them again. That
 is not timed. Nor are the rocks and the sea, which the run left out, nor the
-Air, nor why the GPU does not already hide the ground behind the ground.
+Air.
 
 ### 5.6 The clouds
 
@@ -516,9 +515,8 @@ system, and the dark pictures are compared with `presets:compare --all`.
 | 4     | **The light that is left** (§5.7), with the hull's environment from [the frame](the-frame.md) §6             | §5.7                                                                                        |
 | 5     | **A caster's map** (§5.3)                                                                                    | §5.3                                                                                        |
 | 6     | **The near map** (§5.4)                                                                                      | §5.4                                                                                        |
-| 7     | **Contact** (§5.5), on the pre-pass's depth                                                                  | A plate at a standing stance where a gully has a dark side the normal alone did not give it |
+| 7     | **Contact** (§5.5), with the pre-pass it needs                                                               | A plate at a standing stance where a gully has a dark side the normal alone did not give it |
 
-The pre-pass (§5.5) is a change of its own and comes before any of them.
 Phases 1 and 2 are [ADR-0084](../../docs/adr/0084-how-much-of-the-sun-reaches-a-point-is-one-product.md).
 Every later phase is judged through its view, `ir.reach`. [The clouds](the-clouds.md)'
 open phases, F, G and H, work the port's side of the cloud's seam: its air, its
@@ -574,8 +572,8 @@ of a hull that is black on its far side.
 3. **An eclipse's edge is the plain overlap first.** The limb-darkened table
    is taken when a plate of an edge is judged against a photograph, and
    whether it ships as a file or is baked at boot is decided then.
-4. **The pre-pass is judged before the shadow maps.** It pays for itself
-   (§5.5).
+4. **The pre-pass is judged before the shadow maps.** The frame does without
+   one (§5.5).
 
 **Open.**
 

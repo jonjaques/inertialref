@@ -191,6 +191,18 @@ describe('the figure branch', () => {
   })
 })
 
+describe('the sphere behind the streamed ground', () => {
+  it('draws after the ground, which leaves none of it to shade', () => {
+    // The patches, the rocks and the hulls stand at three's default, zero.
+    const near = body()
+    const placement = { ...near.placement, tier: 'surface' as const }
+    expect(
+      bodyUniforms({ ...near, placement }, FRAME, NO_MAPS).renderOrder,
+    ).toBeGreaterThan(0)
+    expect(bodyUniforms(near, FRAME, NO_MAPS).renderOrder).toBe(0)
+  })
+})
+
 describe('the sea level the air is measured from, and the ground a ray stops at', () => {
   // A body flattened to 0.9: a giant's cloud tops are 10% inside the
   // equatorial sphere at the pole, and terrain is not.

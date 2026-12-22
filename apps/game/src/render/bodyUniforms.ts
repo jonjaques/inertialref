@@ -135,7 +135,7 @@ export interface BodyUniforms {
   readonly figured: boolean
   readonly position: Vec3
   readonly scale: Vec3
-  /** Behind the streamed ground when the body is drawn as terrain. */
+  /** After the streamed ground when the body is drawn as terrain. */
   readonly renderOrder: number
   /** Unit vector toward the key light; null leaves the materials as they are. */
   readonly sun: Vec3 | null
@@ -547,9 +547,14 @@ export function bodyUniforms(
      * half-extents, so it scales by one number.
      */
     scale: oblate(placement.scale),
-    // A body drawn as streamed terrain does not also need its datum sphere,
-    // except as the sea floor below it.
-    renderOrder: placement.tier === 'surface' ? -1 : 0,
+    /*
+     * A body drawn as streamed terrain needs its datum sphere only where no
+     * patch has landed. It is sunk under the ground, so the depth test settles
+     * the picture in either order and the cost in one: drawn first, the whole
+     * sphere is shaded, its air marched, and painted over. After the ground
+     * Tau Ceti's dusk is 13.02 → 11.39 ms at 2880×1800 with the same draws.
+     */
+    renderOrder: placement.tier === 'surface' ? 1 : 0,
     sun,
     sunColor,
     spinAxis,
