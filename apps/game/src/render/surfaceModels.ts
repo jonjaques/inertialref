@@ -1,6 +1,7 @@
 import type { Group } from 'three/webgpu'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { getLogger } from '@inertialref/shared'
+import { wearSun } from './hullSun.ts'
 import { rebuildMaterials } from './shipMaterial.ts'
 
 const log = getLogger('game.surface-model')
@@ -13,6 +14,7 @@ const URLS = import.meta.glob<string>('../../../../data/models/*.glb', {
 /** The glTF owns the deck datum and its meters; only materials cross here. */
 export function prepareSurfaceModel(model: Group, anisotropy: number): Group {
   rebuildMaterials(model, anisotropy)
+  wearSun(model)
   return model
 }
 

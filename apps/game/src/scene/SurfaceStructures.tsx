@@ -4,6 +4,7 @@ import { Group, type Scene } from 'three/webgpu'
 import type { Quat, Vec3 } from '@inertialref/spatial'
 import { parseAddress } from '@inertialref/universe'
 import type { GameEngine } from '../engine/GameEngine.ts'
+import { lightHull, wearSun } from '../render/hullSun.ts'
 import { loadSurfaceModel } from '../render/surfaceModels.ts'
 import { warmAtMount, warmCompile, warmRenderer } from '../render/warmup.ts'
 import { useTimedFrame } from './useTimedFrame.ts'
@@ -102,6 +103,7 @@ export function SurfaceStructures({ engine }: { engine: GameEngine }) {
           // Geometry and node materials belong to the cached template. Each
           // placement owns only its transform so two pads cannot steal a mesh.
           const group = template.clone(true)
+          wearSun(group)
           group.visible = false
           instances.set(id, { assetId, group })
           root.add(group)
@@ -116,6 +118,7 @@ export function SurfaceStructures({ engine }: { engine: GameEngine }) {
         orientation.z,
         orientation.w,
       )
+      lightHull(instance.group, view, position)
     }
 
     for (const structure of view.structures)

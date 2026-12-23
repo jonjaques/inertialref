@@ -169,7 +169,7 @@ of ours is left:
 
 ADR-0078's. What is left is orbit's: nothing casts past 200 km from the eye,
 and `experimental.distantCloudShadows` is the candidate there (§5.4). The
-hull and the flare take no shadow yet.
+flare takes no shadow yet.
 
 ### 5.2 Our weather in its map
 

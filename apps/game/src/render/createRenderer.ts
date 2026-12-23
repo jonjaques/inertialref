@@ -276,6 +276,11 @@ async function buildRenderer(
      */
     renderer.setClearColor(0x000000, 1)
 
+    // A light's `shadowNode` is read only behind this switch
+    // (`hullSun.ts`). It is part of every pipeline's key, so it is set before
+    // the first compile, and `<Canvas shadows>` keeps it.
+    renderer.shadowMap.enabled = true
+
     /*
      * Take ownership of the draw-call counters.
      *

@@ -45,6 +45,7 @@ pixels.
 | `ir.dossier(address)`  | one star, body or station as a page of astronomy                  |
 | `ir.snapshot(alpha?)`  | the raw presentation snapshot                                     |
 | `ir.picture(debug?)`   | reconstruction dimensions, history, allocations and GPU timings   |
+| `ir.reach(view?)`      | who stands in whose sun, and a view that draws it                 |
 | `ir.lens()`            | the camera as an instrument — mm, f-stop, depth of field, EV      |
 | `ir.bodies(system?)`   | flat listing of a system's bodies with addresses                  |
 | `ir.stations(system?)` | a system's stations: parent, reach, perigee, apogee and period    |
@@ -777,6 +778,29 @@ Read the default again between levers, and say whether the machine was cool or
 how many minutes it had been under load.
 [Driving](../agents/driving.md#the-traps), trap 8, has the step, the
 fan-cooled Mac mini's figures and the rule.
+
+### Who stands in whose sun
+
+```js
+ir.reach() // { view: 'off', eye: 1, eclipses: [{ receiver, by }] }
+ir.reach('whole') // a white world lit by everything that stands in its light
+ir.reach('eclipse') // by other bodies alone
+ir.reach('off') // return to the image
+```
+
+`eclipses` lists each body with something in front of its star somewhere on it,
+fullest first, and a ringed body's rings under its address with `rings` after
+it. `eye` is the share of the star the camera sees. The views are the factors
+of the sun's reach, `horizon`, `eclipse`, `rings`, `deck` and `clouds`, and
+their product `whole`
+([ADR-0084](../adr/0084-how-much-of-the-sun-reaches-a-point-is-one-product.md)).
+A view is a uniform, so the frame it shows is the program the picture runs, at
+the picture's own exposure; the air and the deck draw nothing while one is up:
+
+```
+node scripts/drive.mjs --preset jupiter-and-company --settle 20000 \
+    --js "ir.reach('eclipse')" --wait 300 --shot eclipse.png
+```
 
 ---
 

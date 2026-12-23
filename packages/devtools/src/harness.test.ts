@@ -85,6 +85,7 @@ describe('renderHost, the render side of a host that has none', () => {
     const host = renderHost()
     expect(host.picture()).toBeNull()
     expect(host.picture('history')).toBeNull()
+    expect(host.reach('whole')).toBeNull()
     expect(await host.terrainCache()).toEqual({
       available: false,
       activity: null,
@@ -143,6 +144,23 @@ describe('presentation verbs', () => {
     expect(live.harness.picture('history')).toBe(report)
     expect(asked).toEqual([undefined, 'history'])
     expect(session().harness.picture()).toBeNull()
+  })
+
+  it('reach forwards the view, and says nothing of a scene there is not', () => {
+    const asked: (string | undefined)[] = []
+    const live = session({
+      reach: (view) => {
+        asked.push(view)
+        return view ?? 'off'
+      },
+    })
+    expect(live.harness.reach('eclipse')).toEqual({
+      view: 'eclipse',
+      eye: null,
+      eclipses: [],
+    })
+    expect(asked).toEqual(['eclipse'])
+    expect(session().harness.reach().view).toBeNull()
   })
 
   it('shots lists every bookmark shot can frame, described', () => {

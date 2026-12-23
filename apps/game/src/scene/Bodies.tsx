@@ -8,7 +8,6 @@ import {
   Mesh,
   type Scene,
   SphereGeometry,
-  type Texture,
   type Vector3,
   type WebGPURenderer,
 } from 'three/webgpu'
@@ -21,6 +20,7 @@ import {
   LIMB_OWN_FROM,
   type RenderBody,
   settingDiskCosine,
+  sunField,
   SURFACE_LUMINANCE,
   visibleThickness,
 } from '@inertialref/rendering'
@@ -62,7 +62,7 @@ import {
 } from '../render/atmosphereLuts.ts'
 import { airLuminance, observerAir, skyOverhead } from '../render/radiance.ts'
 import { texturesFor } from '../render/planetTextures.ts'
-import { proceduralRingStrip } from '../render/proceduralRings.ts'
+import { ringStrip } from '../render/ringStrip.ts'
 import { markOverClouds } from '../render/cloudLayers.ts'
 import {
   type DeckYield,
@@ -418,12 +418,13 @@ export function Bodies({
       // Render-space position of the key light. `stars[0]` is documented as
       // brightest-apparent-first, which is the same star `CameraRig` lights
       // the scene with — they must not disagree.
-      keyLight: scene.stars[0]?.placement.position ?? null,
+      key: scene.stars[0]?.placement ?? null,
       keyColor: scene.stars[0]?.color ?? { r: 1, g: 1, b: 1 },
       visibility,
       renderTime: engine.snapshot?.renderTime ?? 0,
       eye: scene.camera.position,
     }
+    const field = sunField(scene)
     // The brightest air the eye is inside this frame; see `airLuminance`.
     let overhead = 0
     // Written inside `draw`, which control flow cannot see into; the cast
@@ -496,6 +497,11 @@ export function Bodies({
         shadow: null,
         baseShadow: 0,
       }
+      // Sea level in render space, which is one of the unit the sun's reach is
+      // asked in; what stands in the light, and the strip a ring stands with.
+      const seaLevel = body.trueRadius * body.placement.compression
+      const shade = field.over(body.address)
+      const strip = ringStrip(body, anisotropy)
       const { orientation } = body
       const quaternion = visual.mesh.quaternion.set(
         orientation.x,
@@ -534,16 +540,8 @@ export function Bodies({
       const planet = visual.planet
       if (uniforms.planet !== null && planet !== null) {
         const values = uniforms.planet
-        // The ring-shadow strip lives under the *ring's* manifest key
-        // ('saturn-ring'), not the body's — the body's own set never carries
-        // a ring map, so looking it up there disables the shadow entirely.
-        // Mapless rings shadow with the same generated strip they are drawn
-        // from, so the shadow bands match the rings that cast them.
-        planet.setTextures(
-          body.rings === null
-            ? maps
-            : { ...maps, ring: ringStrip(body, body.rings, anisotropy) },
-        )
+        planet.setTextures(maps)
+        planet.shade.set(shade, body.trueRadius, null, strip)
         planet.setBake(bake)
         if (sun !== null) setVector(planet.sunDirection.value, sun)
         setColor(planet.sunColor, uniforms.sunColor)
@@ -562,7 +560,7 @@ export function Bodies({
         setNumber(planet.time, values.time)
         // The air in front of the disk: the same tables the shell marches,
         // in the same sea-level unit and the same stretched space.
-        setNumber(planet.seaLevel, body.trueRadius * body.placement.compression)
+        setNumber(planet.seaLevel, seaLevel)
         setNumber(planet.compression, body.placement.compression)
         setNumber(planet.flattening, uniforms.atmosphere?.flattening ?? 1)
         if (scattering === null) planet.air.clear()
@@ -580,9 +578,6 @@ export function Bodies({
         deck.shadow = planet.cloudShadow
         deck.baseShadow = values.cloudShadow
         setNumber(planet.cloudHeight, values.cloudHeight)
-        setNumber(planet.ringInner, values.ringInner)
-        setNumber(planet.ringOuter, values.ringOuter)
-        setNumber(planet.ringOpacity, values.ringOpacity)
       }
 
       /* --- the cloud deck ------------------------------------------------- */
@@ -599,6 +594,9 @@ export function Bodies({
           material.setTexture(maps.clouds)
           setNumber(material.entryDistance, values.entryDistance)
           setNumber(material.eyeAltitude, values.eyeAltitude)
+          setVector(material.center.value, position)
+          setNumber(material.seaLevel, seaLevel)
+          material.shade.set(shade, body.trueRadius, null, strip)
           setColor(material.baseColor, values.baseColor)
           if (sun !== null) setVector(material.sunDirection.value, sun)
           setColor(material.sunColor, uniforms.sunColor)
@@ -622,19 +620,19 @@ export function Bodies({
       /* --- the rings ------------------------------------------------------ */
       if (visual.rings !== null && visual.ringMaterial !== null) {
         const values = uniforms.rings
-        const ring = body.rings
         visual.rings.visible = values !== null
-        if (values !== null && ring !== null) {
+        if (values !== null) {
           visual.rings.position.copy(visual.mesh.position)
           visual.rings.quaternion.copy(quaternion)
           visual.rings.scale.setScalar(values.extent)
           const material = visual.ringMaterial
-          material.setTexture(ringStrip(body, ring, anisotropy))
+          material.setTexture(strip)
           if (sun !== null) setVector(material.sunDirection.value, sun)
           setColor(material.sunColor, uniforms.sunColor)
           setNumber(material.innerFraction, values.innerFraction)
           setVector(material.center.value, position)
-          setNumber(material.bodyRadius, values.bodyRadius)
+          setNumber(material.seaLevel, seaLevel)
+          material.shade.set(field.over(body.address, true), body.trueRadius)
           setNumber(material.opticalDepth, values.opticalDepth)
           setColor(material.baseColor, values.baseColor)
           setNumber(material.compression, body.placement.compression)
@@ -656,6 +654,7 @@ export function Bodies({
         setNumber(air.seaLevel, shell.seaLevel)
         setVector(air.spinAxis.value, uniforms.spinAxis)
         setNumber(air.flattening, shell.flattening)
+        air.shade.set(shade, body.trueRadius, null, strip)
         air.setLimb(shell.limb, shell.limbFalloff)
         if (scattering !== null) {
           air.setScattering(
@@ -727,7 +726,9 @@ export function Bodies({
             )
       draw(starKey(star), starAsBody(star, visibility), star.color, throughAir)
     }
-    airLuminance.value = overhead
+    // Less what stands in front of the star at the eye, so a total eclipse
+    // brings the stars out over the ground it darkens.
+    airLuminance.value = overhead * field.at(Vec.ZERO)
     /*
      * The zenith over the ground under the eye, in color, for the ground and
      * the sea under a deep air. At the datum and not at the eye: 100 km up
@@ -837,17 +838,6 @@ export function Bodies({
   })
 
   return <group ref={group} />
-}
-
-/** The strip a ring is drawn from: its photograph, or one generated for it. */
-function ringStrip(
-  body: RenderBody,
-  ring: NonNullable<RenderBody['rings']>,
-  anisotropy: number,
-): Texture | null {
-  return ring.texture === null
-    ? proceduralRingStrip(body.kind, body.address)
-    : texturesFor(ring.texture, anisotropy).ring
 }
 
 /*

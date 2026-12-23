@@ -17,3 +17,7 @@ map identify the versions.
 The build also carries the [Eclipse Public License 1.0](https://spdx.org/licenses/EPL-1.0.html)
 for the EMF 2.12.4 sources in elkjs and the [shadcn/ui registry license](https://github.com/shadcn-ui/ui/blob/main/LICENSE.md)
 for the registry code in `apps/game/src/components/ui/` and `apps/game/src/lib/utils.ts`.
+
+`cosmoscout-vr` is the MIT text CosmoScout VR's `eclipseShadows.glsl` names by
+its SPDX tag, under that file's own copyright line, for the two-disk overlap in
+`packages/rendering/src/sunReach.ts` and `apps/game/src/render/sunReach.ts`.

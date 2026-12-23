@@ -46,3 +46,4 @@ export {
 
 export * from './passReport.ts'
 export * from './pictureReport.ts'
+export type { EclipseReport, SunReachReport } from './sunReachReport.ts'

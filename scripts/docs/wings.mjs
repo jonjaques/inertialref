@@ -294,6 +294,10 @@ export const WINGS = [
             'docs/adr/0083-the-ports-world-is-the-anchors-frame.md',
             'The port’s world',
           ],
+          [
+            'docs/adr/0084-how-much-of-the-sun-reaches-a-point-is-one-product.md',
+            'The sun’s reach',
+          ],
         ],
       },
     ],

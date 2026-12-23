@@ -2,6 +2,7 @@ import { useThree } from '@react-three/fiber'
 import { useEffect, useRef, useState } from 'react'
 import type { Camera, Group, Scene } from 'three/webgpu'
 import type { GameEngine } from '../engine/GameEngine.ts'
+import { lightHull } from '../render/hullSun.ts'
 import { type LoadedShip, loadShipModel } from '../render/shipModels.ts'
 import { RENDER_SHIP, usePersistentState } from '../state/preferences.ts'
 import { warmAtMount, warmCompile, warmRenderer } from '../render/warmup.ts'
@@ -96,6 +97,9 @@ export function ShipModel({ engine }: { engine: GameEngine }) {
     })
   }, [engine, anisotropy, gl, camera, scene])
 
+  const shown =
+    stagedId === null ? hull : staged?.id === stagedId ? staged : null
+
   useTimedFrame('shipModel', () => {
     const wanted = engine.stagedModel
     if (wanted !== stagedId) setStagedId(wanted)
@@ -126,6 +130,7 @@ export function ShipModel({ engine }: { engine: GameEngine }) {
         cinematic.ship.orientation.z,
         cinematic.ship.orientation.w,
       )
+      if (shown !== null) lightHull(shown.group, scene, cinematic.ship.position)
       return
     }
 
@@ -147,10 +152,8 @@ export function ShipModel({ engine }: { engine: GameEngine }) {
       ship.orientation.z,
       ship.orientation.w,
     )
+    if (shown !== null) lightHull(shown.group, scene, ship.position)
   })
-
-  const shown =
-    stagedId === null ? hull : staged?.id === stagedId ? staged : null
 
   // No dispose on unmount, and Starfield is the precedent: the loader owns the
   // hull for the life of the renderer, and R3F only detaches the primitive.

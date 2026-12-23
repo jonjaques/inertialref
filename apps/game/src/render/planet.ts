@@ -6,6 +6,14 @@ import {
 } from './air.ts'
 import { cloudSunlight } from './cloudsSunlight.ts'
 import { sensorRadiance } from './radiance.ts'
+import {
+  createReachUniforms,
+  eclipseReach,
+  pictured,
+  type ReachUniforms,
+  ringReach,
+  sunReach,
+} from './sunReach.ts'
 import { cloudFrontThrough } from './cloudFront.ts'
 import type { CloudFrontHandle } from './cloudSystem.ts'
 import { ATMOSPHERE_GAIN } from '@inertialref/rendering'
@@ -144,10 +152,6 @@ const WHITE = pixel(255, 255, 255, 255)
 const BLACK = pixel(0, 0, 0, 255)
 const FLAT_NORMAL = pixel(128, 128, 0, 255)
 const CLEAR = pixel(255, 255, 255, 0)
-/* The same white as `WHITE`, deliberately not the same object — see `ringMap`
- * in `createPlanetMaterial`: two nodes holding one texture share one binding,
- * and the layout that shares is the layout the warm-up freezes. */
-const RING_WHITE = pixel(255, 255, 255, 255)
 
 /*
  * The bake's stand-ins: four-texel cube targets, never rendered into, so a
@@ -165,8 +169,8 @@ const RING_WHITE = pixel(255, 255, 255, 255)
  * node. The program is frozen there, and the relief node's later value swap
  * binds nothing: the sphere reads its slopes and its sea mask out of the
  * reflectance, an icy body's 0.8 of albedo is a sea mask of 0.8, and
- * Enceladus is a dark disk under a sun-glint. `RING_WHITE` is the same rule
- * for the 2D maps, and `materials.gpu.test.ts` holds a bake to the stand-in's
+ * Enceladus is a dark disk under a sun-glint. The rings' strip keeps the same
+ * rule for the 2D maps (`sunReach.ts`), and `materials.gpu.test.ts` holds a bake to the stand-in's
  * binding count.
  */
 function blankCube(): CubeRenderTarget {
@@ -188,8 +192,10 @@ export interface PlanetMaterial {
   readonly sunIntensity: { value: number }
   /** The body's spin axis in render space; the normal-map frame is built on it. */
   readonly spinAxis: { value: Vector3 }
-  /** Body center in render space, for the ring-shadow projection. */
+  /** Body center in render space, which the air and the sun's reach are about. */
   readonly center: { value: Vector3 }
+  /** What stands between this body and its star, its own rings among them. */
+  readonly shade: ReachUniforms
   /** Tint, and the whole surface where there is no albedo map. */
   readonly baseColor: { value: Color }
   /**
@@ -260,14 +266,6 @@ export interface PlanetMaterial {
   /** Cloud shell height as a fraction of the body's radius. */
   readonly cloudHeight: { value: number }
   readonly cloudShadow: { value: number }
-  /**
-   * Ring radii in render space — the same units `positionWorld` carries —
-   * because the shadow test measures the sun ray's plane-crossing against
-   * them. Zero disables the shadow.
-   */
-  readonly ringInner: { value: number }
-  readonly ringOuter: { value: number }
-  readonly ringOpacity: { value: number }
   setTextures(maps: BodyTextures): void
   /** The orbital bake to wear — its reflectance and its relief record — or null. */
   setBake(maps: { albedo: Texture; relief: Texture } | null): void
@@ -286,20 +284,6 @@ export function createPlanetMaterial(): PlanetMaterial {
   const nightMap = texture(BLACK)
   const cloudMap = texture(CLEAR)
   /*
-   * Opaque white, not CLEAR: a ring with no strip is a uniform slab, and the
-   * shadow term multiplies by the sampled alpha — a clear fallback would
-   * silently disable the shadow for every mapless ring. Ringless bodies are
-   * already excluded by `ringOpacity` and zero radii.
-   *
-   * Its **own** white pixel, not the albedo's. The builder shares one binding
-   * between two nodes holding the same texture object, and the program is
-   * frozen at the first compile — the build-ahead in `Bodies.tsx`, before
-   * `setTextures` has run — so one shared stand-in warms a four-binding
-   * layout that a body with both an albedo and a ring strip needs five of.
-   * Two 1×1 textures cost nothing and keep the warmed layout the drawn one.
-   */
-  const ringMap = texture(RING_WHITE)
-  /*
    * The orbital bake: the ground material's own picture of a generated body,
    * six faces sampled by the body-fixed direction — its reflectance, and a
    * relief record in this material's own normal-map layout: the slopes east
@@ -317,6 +301,7 @@ export function createPlanetMaterial(): PlanetMaterial {
   const sunIntensity = uniform(1)
   const spinAxis = uniform(new Vector3(0, 1, 0))
   const center = uniform(new Vector3())
+  const shade = createReachUniforms()
   const baseColor = uniform(new Color(1, 1, 1))
   const albedoScale = uniform(1)
   const lunarLambert = uniform(0.9)
@@ -341,9 +326,6 @@ export function createPlanetMaterial(): PlanetMaterial {
   const liquidGlow = uniform(new Color(0, 0, 0))
   const cloudHeight = uniform(0)
   const cloudShadow = uniform(0)
-  const ringInner = uniform(0)
-  const ringOuter = uniform(0)
-  const ringOpacity = uniform(0)
 
   const surfaceUv = uv()
 
@@ -418,38 +400,6 @@ export function createPlanetMaterial(): PlanetMaterial {
   const daylight = smoothstep(terminator.negate(), terminator, incidence)
 
   /*
-   * The rings' shadow on the planet.
-   *
-   * Follow the sun ray from this point until it crosses the equatorial plane; if
-   * it lands between the ring radii, the ring is between here and the star.
-   * Exact, three dot products, and it is the thing that makes Saturn look
-   * photographed rather than modeled — those bands move with the season and no
-   * amount of surface detail substitutes for them.
-   */
-  const radial = positionWorld.sub(center)
-  const heightAbovePlane = dot(radial, axis)
-  const alongAxis = dot(light, axis)
-  // Away from zero, or a ray parallel to the ring plane divides by nothing.
-  // Not `sign()`, whose value at exactly zero is zero — precisely the input
-  // the clamp exists to survive.
-  const alongAxisSign = float(1).sub(step(alongAxis, float(0)).mul(2))
-  const safeAlongAxis = max(alongAxis.abs(), float(1e-4)).mul(alongAxisSign)
-  const toPlane = heightAbovePlane.div(safeAlongAxis).negate()
-  const crossing = radial.add(light.mul(toPlane))
-  const crossingRadius = length(crossing)
-  const throughRing = step(ringInner, crossingRadius)
-    .mul(step(crossingRadius, ringOuter))
-    // Only when the plane is toward the star, not behind us.
-    .mul(step(float(0), toPlane))
-  const ringSpan = max(ringOuter.sub(ringInner), float(1e-4))
-  const ringSample = ringMap.sample(
-    vec2(crossingRadius.sub(ringInner).div(ringSpan), 0.5),
-  )
-  const ringShade = oneMinus(
-    throughRing.mul(ringSample.a).mul(ringOpacity).mul(0.92),
-  )
-
-  /*
    * The cloud deck's shadow, from the deck drawn on its own shell above.
    *
    * The sun ray reaches this point after crossing the cloud layer some distance
@@ -459,15 +409,15 @@ export function createPlanetMaterial(): PlanetMaterial {
    * latitude, because a meter of longitude is worth more near the poles.
    */
   const upwards = max(dot(geometric, light), float(0.12))
-  const reach = cloudHeight.div(upwards)
+  const across = cloudHeight.div(upwards)
   const cosLatitude = max(sin(surfaceUv.y.mul(Math.PI)), float(0.15))
   const shadowUv = vec2(
     surfaceUv.x.sub(
       dot(light, east)
-        .mul(reach)
+        .mul(across)
         .div(cosLatitude.mul(2 * Math.PI)),
     ),
-    surfaceUv.y.add(dot(light, north).mul(reach).div(Math.PI)),
+    surfaceUv.y.add(dot(light, north).mul(across).div(Math.PI)),
   )
   const cloudCover = cloudMap.sample(shadowUv).a
   const cloudShade = oneMinus(cloudCover.mul(cloudShadow))
@@ -510,17 +460,15 @@ export function createPlanetMaterial(): PlanetMaterial {
   const eyeUnits = unstretch(cameraPosition.sub(center)).div(seaLevel)
   const dayColor = sunColor.mul(sunIntensity)
   /*
-   * Less what the clouds stand in front of the sun, as the ground under the
-   * gate takes it. The shadow is in true meters about the eye, and the disk
-   * is the body scaled about the eye by its compression.
+   * Less what stands in front of the sun, as the ground under the gate takes
+   * it. The clouds' shadow is in true meters about the eye, and the disk is
+   * the body scaled about the eye by its compression.
    */
   const trueWorld = cameraPosition.add(
     positionWorld.sub(cameraPosition).div(compression),
   )
-  const sunlight = dayColor
-    .mul(sunThrough(air, pointUnits, light))
-    .mul(cloudSunlight(trueWorld))
-  const lit = daylight.mul(ringShade).mul(cloudShade)
+  // The drawn surface itself, oblate and sunk: a shadow falls on what is seen.
+  const reachPoint = positionWorld.sub(center).div(seaLevel)
 
   /*
    * Water and land are different materials, not different colors.
@@ -550,8 +498,6 @@ export function createPlanetMaterial(): PlanetMaterial {
   const facingView = max(dot(geometric, view), float(0.02))
   const limbShade = mix(float(1), pow(facingView, 0.55), limbDarkening)
 
-  const diffuse = albedo.mul(photometric).mul(sunlight).mul(lit).mul(limbShade)
-
   /*
    * Sun-glint, on water only: the star mirrored in the wave field.
    *
@@ -579,7 +525,7 @@ export function createPlanetMaterial(): PlanetMaterial {
     .mul(float(60))
     .mul(ocean)
     .mul(specularStrength)
-    .mul(lit)
+    .mul(daylight)
 
   /*
    * Aerial perspective: the disk seen through its own air.
@@ -605,11 +551,26 @@ export function createPlanetMaterial(): PlanetMaterial {
    */
   const material = sensorRadiance(new MeshBasicNodeMaterial())
   material.colorNode = Fn(() => {
+    const reach = sunReach({
+      horizon: daylight,
+      eclipse: eclipseReach(shade, reachPoint),
+      rings: ringReach(shade, reachPoint),
+      deck: cloudShade,
+      clouds: cloudSunlight(trueWorld),
+    })
+    const sunlight = dayColor
+      .mul(sunThrough(air, pointUnits, light))
+      .mul(reach.beam)
+    const diffuse = albedo
+      .mul(photometric)
+      .mul(sunlight)
+      .mul(daylight)
+      .mul(limbShade)
     const marched = airToward(air, eyeUnits, pointUnits, light)
     const veilLight = marched.inscatter
       .mul(dayColor)
       .mul(ATMOSPHERE_GAIN)
-      .mul(ringShade)
+      .mul(reach.above)
 
     /*
      * A magma sea is its own light, emitted where the mask says sea: the
@@ -643,7 +604,7 @@ export function createPlanetMaterial(): PlanetMaterial {
       // where the limb's cities shine through the slant at their own light.
       .mul(marched.transmittance)
 
-    return shadedSurface.add(night)
+    return reach.shown(shadedSurface.add(night), sunIntensity)
   })()
 
   const handle: PlanetMaterial = {
@@ -653,6 +614,7 @@ export function createPlanetMaterial(): PlanetMaterial {
     sunIntensity,
     spinAxis,
     center,
+    shade,
     baseColor,
     albedoScale,
     lunarLambert,
@@ -673,15 +635,11 @@ export function createPlanetMaterial(): PlanetMaterial {
     liquidGlow,
     cloudHeight,
     cloudShadow,
-    ringInner,
-    ringOuter,
-    ringOpacity,
     setTextures(maps) {
       albedoMap.value = maps.albedo ?? WHITE
       normalMap.value = maps.normal ?? FLAT_NORMAL
       nightMap.value = maps.night ?? BLACK
       cloudMap.value = maps.clouds ?? CLEAR
-      ringMap.value = maps.ring ?? RING_WHITE
     },
     setBake(maps) {
       const albedo = (maps?.albedo ?? BLANK_REFLECTANCE.texture) as CubeTexture
@@ -711,6 +669,11 @@ export interface CloudMaterial {
   readonly eyeAltitude: { value: number }
   /** Longitude offset in turns; the deck rotates against the surface. */
   readonly drift: { value: number }
+  /** The body's center and its datum radius, render space. */
+  readonly center: { value: Vector3 }
+  readonly seaLevel: { value: number }
+  /** What stands between the deck and its star: what does over the body. */
+  readonly shade: ReachUniforms
   /** Tint for a deck with no map — Titan's, and every procedural world's. */
   readonly baseColor: { value: Color }
   /** What the low sun turns the deck: the body's sunset color. */
@@ -742,6 +705,9 @@ export function createCloudMaterial(): CloudMaterial {
   const entryDistance = uniform(1)
   const eyeAltitude = uniform(1)
   const drift = uniform(0)
+  const center = uniform(new Vector3())
+  const seaLevel = uniform(1)
+  const shade = createReachUniforms()
   const baseColor = uniform(new Color(1, 1, 1))
   const sunsetColor = uniform(new Color(1, 0.55, 0.28))
 
@@ -770,6 +736,14 @@ export function createCloudMaterial(): CloudMaterial {
     smoothstep(float(0.3), float(0.0), incidence),
   )
 
+  // A cloud is dimmed by what shades the ground under it, at its own height.
+  const reachPoint = positionWorld.sub(center).div(seaLevel)
+  const reach = sunReach({
+    horizon: daylight,
+    eclipse: eclipseReach(shade, reachPoint),
+    rings: ringReach(shade, reachPoint),
+  })
+
   const material = sensorRadiance(
     new MeshBasicNodeMaterial(),
     false,
@@ -780,6 +754,7 @@ export function createCloudMaterial(): CloudMaterial {
     .mul(baseColor)
     .mul(sunColor)
     .mul(sunIntensity)
+    .mul(reach.beam)
     .mul(glow)
     .mul(max(incidence, float(0)).mul(0.96).add(0.04))
     .mul(daylight)
@@ -787,7 +762,12 @@ export function createCloudMaterial(): CloudMaterial {
   // coverage when the eye crosses it. The CPU supplies one shell-relative
   // altitude so grazing fragments clear with the nadir, without float32 cancellation.
   const entry = smoothstep(float(0), entryDistance, eyeAltitude)
-  material.opacityNode = cover.a.mul(opacity).mul(daylight).mul(entry)
+  // The instrument looks at the ground the deck shades, and not at the deck.
+  material.opacityNode = cover.a
+    .mul(opacity)
+    .mul(daylight)
+    .mul(entry)
+    .mul(pictured)
   material.transparent = true
   material.depthWrite = false
 
@@ -800,6 +780,9 @@ export function createCloudMaterial(): CloudMaterial {
     entryDistance,
     eyeAltitude,
     drift,
+    center,
+    seaLevel,
+    shade,
     baseColor,
     sunsetColor,
     setTexture(value) {
@@ -819,13 +802,11 @@ export interface RingMaterial {
   readonly sunIntensity: { value: number }
   /** Ring radii as a fraction of the mesh's own extent, 0..1. */
   readonly innerFraction: { value: number }
-  /** Center of the body that casts a shadow on the ring, render space. */
+  /** Center of the ring's body and that body's datum radius, render space. */
   readonly center: { value: Vector3 }
-  /**
-   * That body's drawn radius in render space — the cylinder test runs on
-   * `positionWorld`, so mesh-local units would never eclipse anything.
-   */
-  readonly bodyRadius: { value: number }
+  readonly seaLevel: { value: number }
+  /** What stands between the ring and its star, its own body first. */
+  readonly shade: ReachUniforms
   readonly opticalDepth: { value: number }
   /** Tint for a ring with no map — a procedural giant's. */
   readonly baseColor: { value: Color }
@@ -842,8 +823,8 @@ export interface RingMaterial {
  *
  * Three things have to be right or it reads as a decal:
  *
- * **The planet's shadow falls on it.** A cylinder test along the sun direction:
- * the ring is dark where the body is between it and the star, and the shadow's
+ * **The planet's shadow falls on it.** The planet eclipses its own rings as a
+ * moon eclipses a planet, by the one test (`eclipseReach`), and the shadow's
  * edge sweeping across the rings is one of the sights of the Solar System.
  *
  * **The lit and unlit faces are different pictures.** Looking at the sunward
@@ -874,7 +855,8 @@ export function createRingMaterial(front?: CloudFrontHandle): RingMaterial {
   const sunIntensity = uniform(1)
   const innerFraction = uniform(0.5)
   const center = uniform(new Vector3())
-  const bodyRadius = uniform(0.4)
+  const seaLevel = uniform(1)
+  const shade = createReachUniforms()
   const opticalDepth = uniform(0.7)
   const baseColor = uniform(new Color(1, 1, 1))
   const compression = uniform(1)
@@ -954,34 +936,32 @@ export function createRingMaterial(front?: CloudFrontHandle): RingMaterial {
     .mul(exp(opticalThickness.div(muLight).negate()))
     .mul(RING_ALBEDO)
 
-  /*
-   * The planet's shadow on its own rings.
-   *
-   * A cylinder test: the point is eclipsed when it lies behind the body along
-   * the sun direction and within a body radius of that line. The soft edge is
-   * the Sun's angular diameter doing what it does — from Saturn the penumbra is
-   * narrow but it is not a step, and a hard edge is the single most obvious tell
-   * that a shadow was computed rather than cast.
-   */
-  const ringRadial = positionWorld.sub(center)
-  const alongSun = dot(ringRadial, light)
-  const offAxis = length(ringRadial.sub(light.mul(alongSun)))
-  const eclipsed = step(alongSun, float(0)).mul(
-    oneMinus(smoothstep(bodyRadius.mul(0.97), bodyRadius.mul(1.03), offAxis)),
-  )
-  const sunlit = oneMinus(eclipsed)
-
   const material = sensorRadiance(
     new MeshBasicNodeMaterial(),
     false,
     false,
     'alpha',
   )
-  const color = mix(transmitted, backscatter, sameSide)
-    .mul(baseColor)
-    .mul(sunColor)
-    .mul(sunIntensity)
-    .mul(sunlit)
+  const color = Fn(() => {
+    /*
+     * The planet's shadow on its own rings, and any moon's. The penumbra is
+     * the star's own width at the distance it falls from: a few hundred
+     * kilometers across Saturn's rings, a pixel or two of any view that holds
+     * them whole.
+     */
+    const reach = sunReach({
+      horizon: float(1),
+      eclipse: eclipseReach(shade, positionWorld.sub(center).div(seaLevel)),
+    })
+    return reach.shown(
+      mix(transmitted, backscatter, sameSide)
+        .mul(baseColor)
+        .mul(sunColor)
+        .mul(sunIntensity)
+        .mul(reach.beam),
+      sunIntensity,
+    )
+  })()
   if (front === undefined) material.colorNode = color
   else {
     const seen = cloudFrontThrough(
@@ -1002,7 +982,8 @@ export function createRingMaterial(front?: CloudFrontHandle): RingMaterial {
     sunIntensity,
     innerFraction,
     center,
-    bodyRadius,
+    seaLevel,
+    shade,
     opticalDepth,
     baseColor,
     compression,

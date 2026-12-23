@@ -11,6 +11,7 @@ import { nearFieldLighting, verticalFovDegrees } from '@inertialref/rendering'
 import type { GameEngine } from '../engine/GameEngine.ts'
 import { integratedGainFor } from '../render/radiance.ts'
 import { ALL_LAYERS, OVER_CLOUDS_LAYER } from '../render/cloudLayers.ts'
+import { hullSunlight } from '../render/hullSun.ts'
 import { useTimedFrame } from './useTimedFrame.ts'
 
 /** Reused per frame; a light direction is not worth an allocation at 144 Hz. */
@@ -216,12 +217,15 @@ export function CameraRig({ engine }: { engine: GameEngine }) {
     <>
       <ambientLight ref={ambient} intensity={0} {...layers} />
       {/* decay 0: the star is tens of millions of render-meters away after
-          compression, so physical falloff would make it useless as a light. */}
+          compression, so physical falloff would make it useless as a light.
+          What it casts is the sun's reach and no map: `hullSun.ts`. */}
       <pointLight
         ref={light}
         intensity={0}
         distance={0}
         decay={0}
+        castShadow
+        shadow-shadowNode={hullSunlight}
         {...layers}
       />
       {/* Aimed every frame above; the initial direction only has to be

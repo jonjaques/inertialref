@@ -85,6 +85,10 @@ Reasoning: `AGENTS.md` § "The rules that actually matter",
   compressing about it leaves a parallax error that sawtooths at the rebase cadence.
   Invisible on a planet filling the frame, and 0.8× its own angular radius on Phobos —
   the small moons appeared to vibrate in their orbits for exactly this reason.
+- **Never take a direction between two drawn positions.** Each body is compressed by a
+  factor of its own, so the difference is nowhere's direction, 4.7° out over a red
+  dwarf's planet. A sun is `starDirection` and a shadow is `sunField`, which undo the
+  compression in float64 first. ADR-0084.
 - **`placement.scale` is the drawn radius, not a factor.** A unit sphere wants it;
   anything with its own metric geometry wants `placement.compression`, the
   dimensionless ratio beside it. Terrain patches are true meters from their anchor,
@@ -157,7 +161,8 @@ Reasoning: `AGENTS.md` § "The rules that actually matter",
   test only _outside_ the silhouette, and everything the air does in front of
   a surface happens in that surface's material — the sphere, the ground and
   the sea all march the shell's own tables (`render/air.ts`), and the direct
-  beam arrives through the same table. Skylight comes _out of_ the direct
+  beam arrives through the same table. What stands in that beam is a factor of
+  `sunReach`, which all three call (ADR-0084). Skylight comes _out of_ the direct
   beam rather than beside it, and where a photograph exists it supplies the
   albedo.
 

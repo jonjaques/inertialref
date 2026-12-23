@@ -1,4 +1,5 @@
 import type { Quat, Vec3 } from '@inertialref/spatial'
+import type { RenderScene } from '@inertialref/rendering'
 import { getLogger } from '@inertialref/shared'
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
@@ -7,6 +8,7 @@ import {
   createAstronautAnimation,
   type AstronautMotion,
 } from './astronautAnimation.ts'
+import { wearSun } from './hullSun.ts'
 import type { SceneLayout } from './sceneLayout.ts'
 import { rebuildMaterials } from './shipMaterial.ts'
 
@@ -20,6 +22,8 @@ export interface AstronautView extends AstronautMotion {
 export interface AstronautSource {
   readonly characterViews: readonly (AstronautView & { readonly id: string })[]
   readonly world: { readonly clock: { readonly renderTime: number } }
+  /** What stands between a suit and its star. */
+  scene(): RenderScene | null
   /** What the suit's pipelines are compiled against. `GameEngine.sceneLayout`. */
   sceneLayout(renderer: object): SceneLayout
 }
@@ -48,6 +52,7 @@ export function createAstronaut(source: GLTF, anisotropy = 1): LoadedAstronaut {
   const group = new Group()
   group.name = 'astronaut'
   group.add(content)
+  wearSun(group)
   const animation = createAstronautAnimation(model, source.animations)
   model.updateMatrixWorld(true)
   const bounds = new Box3().setFromObject(model, true)

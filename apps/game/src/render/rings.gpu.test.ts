@@ -105,10 +105,8 @@ async function ringValue(
   ring.opticalDepth.value = opticalDepth
   ring.innerFraction.value = 0.25
   ring.sunDirection.value.set(0, sunY, 0)
-  // No body to eclipse the ring: the cylinder test would otherwise put half
-  // of it in a shadow this measurement is not about.
-  ring.bodyRadius.value = 0
-  ring.center.value.set(0, 0, 0)
+  // Nothing in its slots, so no body eclipses the ring: half of it in a
+  // shadow is not what this measures.
   const mesh = new Mesh(annulus(), ring.material)
   const scene = new Scene()
   scene.add(mesh)
@@ -256,7 +254,6 @@ describe('a ring seen through the clouds in front of it', () => {
     ring.opticalDepth.value = 50
     ring.innerFraction.value = 0.25
     ring.sunDirection.value.set(0, 1, 0)
-    ring.bodyRadius.value = 0
     const mesh = new Mesh(annulus(), ring.material)
     const scene = new Scene()
     scene.add(mesh)

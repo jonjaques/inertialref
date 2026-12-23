@@ -301,6 +301,7 @@ export interface LensFlare {
   readonly group: Group
   update(
     camera: PerspectiveCamera,
+    /** Where the glare stands: `StarGlare.glare`, on what is seen of the star. */
     sunWorld: { readonly x: number; readonly y: number; readonly z: number },
     starColor: { readonly r: number; readonly g: number; readonly b: number },
     /** Apparent brightness of the star, 0..1 within the scene. */

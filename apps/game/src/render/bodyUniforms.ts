@@ -6,8 +6,10 @@ import {
   surfaceColor,
   surfaceVisibilityGain,
   type RenderBody,
+  type RenderPlacement,
   type RenderStar,
   limbReach,
+  starDirection,
 } from '@inertialref/rendering'
 import { Quaternion, Vec, type Vec3 } from '@inertialref/spatial'
 
@@ -38,8 +40,8 @@ export interface Rgb {
 
 /** What every body in one frame is lit and seen by. */
 export interface BodyFrame {
-  /** Render-space position of the key light, `stars[0]`, or null. */
-  readonly keyLight: Vec3 | null
+  /** Where the key light, `stars[0]`, is placed, or null with no star. */
+  readonly key: Pick<RenderPlacement, 'position' | 'distance'> | null
   readonly keyColor: Rgb
   /** `engine.visibilityProcessing`: Enhanced staging rather than calibrated. */
   readonly visibility: boolean
@@ -78,9 +80,6 @@ interface PlanetUniforms {
   readonly nightStrength: number
   readonly cloudShadow: number
   readonly cloudHeight: number
-  readonly ringInner: number
-  readonly ringOuter: number
-  readonly ringOpacity: number
 }
 
 interface StarUniforms {
@@ -105,7 +104,6 @@ interface CloudUniforms {
 interface RingUniforms {
   readonly extent: number
   readonly innerFraction: number
-  readonly bodyRadius: number
   readonly opticalDepth: number
   readonly baseColor: Rgb
 }
@@ -137,7 +135,7 @@ export interface BodyUniforms {
   readonly figured: boolean
   readonly position: Vec3
   readonly scale: Vec3
-  /** Behind the streamed ground when the body is drawn as terrain. */
+  /** After the streamed ground when the body is drawn as terrain. */
   readonly renderOrder: number
   /** Unit vector toward the key light; null leaves the materials as they are. */
   readonly sun: Vec3 | null
@@ -354,12 +352,10 @@ export function bodyUniforms(
     g: frame.keyColor.g * light,
     b: frame.keyColor.b * light,
   }
-  // A body sitting exactly on its star — a star's own entry — leaves the
-  // difference zero, and `normalize` returns zero for it rather than NaN.
+  // The true direction, never the difference of the two drawn places. Null
+  // for a body sitting exactly on its star, as a star's own entry does.
   const sun =
-    frame.keyLight === null
-      ? null
-      : Vec.normalize(Vec.sub(frame.keyLight, position))
+    frame.key === null ? null : starDirection(placement, frame.key, frame.eye)
   const spinAxis = Vec.normalize(Quaternion.rotate(orientation, UP))
   const oblate = (radius: number): Vec3 => ({
     x: radius,
@@ -434,12 +430,6 @@ export function bodyUniforms(
         appearance.clouds === null
           ? 0
           : appearance.clouds.altitude / Math.max(body.trueRadius, 1),
-      // In render meters, because the shader measures the sun ray's
-      // plane-crossing against `positionWorld` — the dimensionless scales
-      // alone sit far inside any drawn sphere and never shadow anything.
-      ringInner: (body.rings?.innerScale ?? 0) * placement.scale,
-      ringOuter: (body.rings?.outerScale ?? 0) * placement.scale,
-      ringOpacity: Math.min(1, body.rings?.opticalDepth ?? 0),
     }
   }
 
@@ -490,9 +480,6 @@ export function bodyUniforms(
     rings = {
       extent: placement.scale * ring.outerScale,
       innerFraction: ring.innerScale / ring.outerScale,
-      // In render meters: the eclipse test runs on `positionWorld`, so a
-      // mesh-local value (1/outerScale) never shadows a single fragment.
-      bodyRadius: placement.scale,
       opticalDepth: ring.opticalDepth,
       // A generated strip carries its own grays — re-dying it with the body's
       // tint turns Uranus's charcoal threads cyan. Only a photographed strip
@@ -560,9 +547,14 @@ export function bodyUniforms(
      * half-extents, so it scales by one number.
      */
     scale: oblate(placement.scale),
-    // A body drawn as streamed terrain does not also need its datum sphere,
-    // except as the sea floor below it.
-    renderOrder: placement.tier === 'surface' ? -1 : 0,
+    /*
+     * A body drawn as streamed terrain needs its datum sphere only where no
+     * patch has landed. It is sunk under the ground, so the depth test settles
+     * the picture in either order and the cost in one: drawn first, the whole
+     * sphere is shaded, its air marched, and painted over. After the ground
+     * Tau Ceti's dusk is 13.02 → 11.39 ms at 2880×1800 with the same draws.
+     */
+    renderOrder: placement.tier === 'surface' ? 1 : 0,
     sun,
     sunColor,
     spinAxis,

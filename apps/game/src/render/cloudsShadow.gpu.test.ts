@@ -6,6 +6,11 @@ import {
   HalfFloatType,
   LinearFilter,
   Matrix4,
+  Mesh,
+  PerspectiveCamera,
+  RingGeometry,
+  Scene,
+  SphereGeometry,
   type UniformNode,
   type Vector2,
   type Vector3,
@@ -14,6 +19,10 @@ import { clouds } from 'three-clouds-webgpu'
 import { createCloudsShadow } from './cloudsShadow.ts'
 import { cloudSunlight } from './cloudsSunlight.ts'
 import { openGpu } from './gpuHarness.ts'
+import { groundDummy, seaDummy } from './groundWear.ts'
+import { createPlanetMaterial, createRingMaterial } from './planet.ts'
+import { createTerrainMaterial } from './terrain.ts'
+import { createWaterMaterial } from './water.ts'
 
 /*
  * The shadow a material reads through `cloudSunlight` is the port's own: the
@@ -147,6 +156,53 @@ it('gives a material the port’s own shadow, dark under a cloud and whole besid
     expect(clear.at(0, 0)[0]).toBeCloseTo(1, 5)
   } finally {
     shadow.release(pass)
+    pass.dispose()
+    pass.cloudsContext.dispose()
+    gpu.dispose()
+  }
+})
+
+it('leaves every surface room among the bindings a stage has', async () => {
+  const gpu = await openGpu()
+  const pass = clouds({ sceneDepth: null })
+  const shadow = createCloudsShadow()
+  const camera = new PerspectiveCamera(60, 1, 0.1, 100)
+  camera.position.set(0, 0, 4)
+  camera.updateMatrixWorld()
+  try {
+    gpu.renderer.contextNode = context({ getCloudSunlight: shadow.provider })
+    const terrain = createTerrainMaterial().material
+    for (const [name, mesh] of [
+      [
+        'sphere',
+        new Mesh(new SphereGeometry(1), createPlanetMaterial().material),
+      ],
+      ['ground', groundDummy(terrain)],
+      ['rocks', groundDummy(terrain, 1024)],
+      ['sea', seaDummy(createWaterMaterial().material)],
+      ['rings', new Mesh(new RingGeometry(), createRingMaterial().material)],
+    ] as const) {
+      const scene = new Scene()
+      scene.add(mesh)
+      // The device refuses a pipeline past its limits, which are the ones
+      // WebGPU promises everywhere: three asks for no more.
+      await gpu.compile(mesh, camera, scene)
+      const { fragmentShader } = await gpu.shader(mesh, camera, scene)
+      const count = (of: RegExp) => (fragmentShader.match(of) ?? []).length
+      const textures = count(/var \w+ : texture_/g)
+      const buffers = count(/var<uniform>/g)
+      expect(textures, name).toBeLessThanOrEqual(16)
+      expect(buffers, name).toBeLessThanOrEqual(12)
+      // The overlap once, in a loop over the slots, told by its series' last
+      // coefficient, 5/72. The instrument's view is a branch, and a term first
+      // met inside one is built again in the next.
+      expect(count(/0\.0694444/g), name).toBe(1)
+      // So is what a surface shares with its bake: the horizon's fade, and the
+      // ceiling on the ground's albedo.
+      expect(count(/-0\.025, 0\.025/g), name).toBeLessThanOrEqual(1)
+      expect(count(/\b0\.88 \//g), name).toBeLessThanOrEqual(1)
+    }
+  } finally {
     pass.dispose()
     pass.cloudsContext.dispose()
     gpu.dispose()

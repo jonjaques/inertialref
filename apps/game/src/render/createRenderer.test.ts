@@ -20,6 +20,7 @@ vi.mock('three/webgpu', () => ({
     initialized = false
     reversedDepthBuffer: boolean
     logarithmicDepthBuffer = false
+    shadowMap = { enabled: false }
     readonly options: { reversedDepthBuffer: boolean; trackTimestamp?: boolean }
     constructor(options: {
       reversedDepthBuffer: boolean

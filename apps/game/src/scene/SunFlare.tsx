@@ -100,18 +100,19 @@ export function SunFlare({ engine }: { engine: GameEngine }) {
       1,
       Math.max(0, (star.placement.angularRadius - 0.015) / 0.085),
     )
+    const seen = sunVisibility(
+      scene.camera.position,
+      star.placement.position,
+      occluders,
+      star.placement.angularRadius,
+    )
     flare.update(
       camera as PerspectiveCamera,
-      star.placement.position,
+      seen.glare,
       star.color,
       star.brightness * (1 - filling * 0.85),
       star.placement.angularRadius,
-      sunVisibility(
-        scene.camera.position,
-        star.placement.position,
-        occluders,
-        star.placement.angularRadius,
-      ),
+      seen,
       // Scripts choose their coating response. The clean default keeps the
       // reference-matched title shots free of ghost chains crossing the type.
       engine.owner?.arm === 'cutscene'

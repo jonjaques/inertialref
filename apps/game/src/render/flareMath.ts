@@ -9,6 +9,8 @@
  * the renderer already knows where every body is and how big it is.
  */
 
+import { diskShare } from '@inertialref/rendering'
+
 export interface FlareVector {
   readonly x: number
   readonly y: number
@@ -60,6 +62,15 @@ export interface FlareVisibility {
   readonly eclipse: FlareEclipse | null
 }
 
+/** What a star behind its occluders gives the lens, and where from. */
+export interface StarGlare extends FlareVisibility {
+  /**
+   * The point the glare stands on, render space: the star's center, or where a
+   * moon covers that, the middle of what it leaves (`glareOver`).
+   */
+  readonly glare: FlareVector
+}
+
 /** Below this the flare is fully eclipsed; above the outer edge, untouched. */
 const ECLIPSE_INNER = 0.985
 const ECLIPSE_OUTER = 1.03
@@ -73,6 +84,21 @@ const GRAZE_OUTER = 1.3
  * which stand at 1.04 radii and keep the ramp.
  */
 const STANDING = 0.02
+/**
+ * A body this many of the star's own radii across, or fewer, hides the star by
+ * the share of the disk it covers, the arithmetic every surface is shaded by;
+ * from twice that the ramp is the whole of it. The ramp is 4.5% of the body's
+ * radius wide and the star's disk is two of its own, so at 44 the two are one
+ * width: under it the ramp has a moon put the flare out in a fifth of the
+ * time it takes to cross the star, with half the star still showing.
+ */
+const DISK_SHARE = 30
+/**
+ * A body from a fifth of the star's width to seven tenths of it takes the
+ * star from a disk with a spot on it to a ring. Phobos over the Sun is 0.6.
+ */
+const SPOT = 0.2
+const RING = 0.7
 /** The Sun's angular radius from Earth, radians: the disk a setting sun fades over where none is given. */
 export const SUN_ANGULAR_RADIUS = 0.0047
 
@@ -89,6 +115,36 @@ const smooth = (edge0: number, edge1: number, x: number): number => {
  */
 export function standingWeight(above: number): number {
   return 1 - smooth(STANDING / 4, STANDING, above)
+}
+
+/**
+ * The glare of a star with a body of about its own size in front: how much,
+ * and how far from the star's center it stands, away from the body's. All
+ * three are angular, `apart` between the two centers.
+ *
+ * The flare is one point's, and a lens long enough to resolve the disk shows
+ * a glare left at the center as a lamp on the body's dark face. So it rides
+ * the body's edge into the crescent and ends in the middle of it, which is
+ * the diamond of a diamond ring. A ring of the star has no such place: its
+ * glare goes as the thin side of it nears the width of the thick one, and is
+ * out when the two are even.
+ */
+function glareOver(
+  star: number,
+  across: number,
+  apart: number,
+): { readonly share: number; readonly shift: number } {
+  const share = diskShare(star, across, apart)
+  // How far past the star's center the body reaches, toward the thick side.
+  const past = Math.min(star, across - apart)
+  if (past <= 0 || past >= star) return { share, shift: 0 }
+  const thick = star - past
+  const thin = Math.max(0, star - across - apart)
+  const hollow = smooth(SPOT, RING, across / star)
+  return {
+    share: share * (1 - (hollow * thin) / thick),
+    shift: hollow * (past + (thick / 2) * smooth(0, 1, past / star)),
+  }
 }
 
 /**
@@ -111,16 +167,20 @@ export function sunVisibility(
   sun: FlareVector,
   occluders: readonly FlareOccluder[],
   sunRadius = SUN_ANGULAR_RADIUS,
-): FlareVisibility {
+): StarGlare {
   const dx = sun.x - camera.x
   const dy = sun.y - camera.y
   const dz = sun.z - camera.z
   const span = Math.hypot(dx, dy, dz)
-  if (span === 0) return { visibility: 1, graze: 0, eclipse: null }
+  if (span === 0) {
+    return { visibility: 1, graze: 0, eclipse: null, glare: sun }
+  }
 
   let visibility = 1
   let graze = 0
   let eclipse: FlareEclipse | null = null
+  let glare = sun
+  let shifted = 0
   for (const body of occluders) {
     if (body.radius <= 0) continue
     const ox = body.position.x - camera.x
@@ -155,6 +215,26 @@ export function sunVisibility(
       // sun is up nothing moves and the fade spans the sun's disk.
       eclipsed *= 1 - weight + weight * standing
     }
+    // Beyond the star is behind it, and behind the camera nothing is in front.
+    if (sunRadius > 0 && distance > 0 && along > 0 && along < span) {
+      const across = Math.asin(Math.min(1, body.radius / distance))
+      const byShare = 1 - smooth(DISK_SHARE, 2 * DISK_SHARE, across / sunRadius)
+      if (byShare > 0) {
+        const apart = Math.atan2(closest, along)
+        const { share, shift } = glareOver(sunRadius, across, apart)
+        eclipsed += (share - eclipsed) * byShare
+        // Two bodies over one star: the glare stands clear of the deeper.
+        if (closest > 0 && shift * byShare > shifted) {
+          shifted = shift * byShare
+          const away = Math.tan(shifted) * span
+          glare = {
+            x: sun.x - (cx / closest) * away,
+            y: sun.y - (cy / closest) * away,
+            z: sun.z - (cz / closest) * away,
+          }
+        }
+      }
+    }
     visibility *= eclipsed
     // Only a body actually in front of the camera can put its limb in the
     // shot. The graze band is one-sided: inside the eclipse it is the
@@ -172,7 +252,7 @@ export function sunVisibility(
       }
     }
   }
-  return { visibility, graze, eclipse }
+  return { visibility, graze, eclipse, glare }
 }
 
 /**

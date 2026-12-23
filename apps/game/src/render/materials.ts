@@ -15,6 +15,14 @@ import {
 import { integratedSkyGain, sensorRadiance } from './radiance.ts'
 import type { StarProjection } from './starProjection.ts'
 import {
+  createReachUniforms,
+  eclipseReach,
+  pictured,
+  type ReachUniforms,
+  ringReach,
+  sunReach,
+} from './sunReach.ts'
+import {
   AddEquation,
   BackSide,
   Color,
@@ -191,6 +199,8 @@ export interface AtmosphereMaterial {
   readonly spinAxis: { value: Vector3 }
   /** Polar radius over equatorial, 1 for a sphere. See the stretch note. */
   readonly flattening: { value: number }
+  /** What stands between the air and its star, as the ground is told it. */
+  readonly shade: ReachUniforms
   /**
    * Point the shell at one body's precomputed scattering: the recipe's
    * coefficients and the two tables baked from it. Idempotent and cheap, so
@@ -263,6 +273,7 @@ export function createAtmosphereMaterial(): AtmosphereMaterial {
   const sunColor = uniform(new Color(1, 1, 1))
   const spinAxis = uniform(new Vector3(0, 1, 0))
   const flattening = uniform(1)
+  const shade = createReachUniforms()
 
   // The recipe and its tables, as the uniforms every material that marches
   // this body's air shares; see `air.ts`.
@@ -407,7 +418,25 @@ export function createAtmosphereMaterial(): AtmosphereMaterial {
       LIMB_SAMPLES,
     )
     const { inscatter, transmittance: survives } = throughLimb(physical, ring)
-    const radiance = inscatter.mul(sunColor).mul(ATMOSPHERE_GAIN)
+    /*
+     * Less what stands in front of the star, asked once for the ray and not
+     * per sample: at its lowest point ahead of the eye, where nearly all of
+     * its air is. That is the limb a ray from orbit grazes, and the eye
+     * itself for one that climbs, so the whole sky over a moon's shadow goes
+     * dark together, and the lit air past the shadow's edge, which is the
+     * glow round the horizon of a total eclipse, is not drawn. In render
+     * axes: the stretch is linear, so the ray's fraction is the same in both.
+     */
+    const lowest = max(closest, 0).div(length(wallUnits.sub(eyeUnits)))
+    const reachPoint = eyeRelative
+      .add(wallRelative.sub(eyeRelative).mul(lowest))
+      .div(seaLevel)
+    const { above } = sunReach({
+      horizon: float(1),
+      eclipse: eclipseReach(shade, reachPoint),
+      rings: ringReach(shade, reachPoint),
+    })
+    const radiance = inscatter.mul(sunColor).mul(ATMOSPHERE_GAIN).mul(above)
     const extinguished = oneMinus(
       survives.x.add(survives.y).add(survives.z).div(3),
     )
@@ -420,8 +449,9 @@ export function createAtmosphereMaterial(): AtmosphereMaterial {
     false,
     'alpha',
   )
-  material.colorNode = sky.rgb
-  material.opacityNode = sky.a
+  // Dark while the sun's reach is on view: the instrument looks at surfaces.
+  material.colorNode = sky.rgb.mul(pictured)
+  material.opacityNode = sky.a.mul(pictured)
   material.transparent = true
   material.depthWrite = false
   material.side = BackSide
@@ -451,6 +481,7 @@ export function createAtmosphereMaterial(): AtmosphereMaterial {
     sunColor,
     spinAxis,
     flattening,
+    shade,
     setScattering(recipe, transmittance, multiScatter) {
       air.set(recipe, transmittance, multiScatter)
     },

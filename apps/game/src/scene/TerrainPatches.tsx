@@ -2,16 +2,19 @@ import { useThree } from '@react-three/fiber'
 import { scatteringOf } from '../render/atmosphereLuts.ts'
 import { useEffect, useMemo, useRef } from 'react'
 import { BufferAttribute, type Group, Mesh, type Scene } from 'three/webgpu'
-import { Quaternion as Q, Vec } from '@inertialref/spatial'
+import { Quaternion as Q } from '@inertialref/spatial'
 import { HEIGHTFIELD_RESOLUTION } from '@inertialref/universe'
 import {
   patchIndices,
   pixelAngle,
+  starDirection,
+  sunField,
   surfaceVisibilityGain,
 } from '@inertialref/rendering'
 import type { GameEngine } from '../engine/GameEngine.ts'
 import { GEOMETRY_CACHE } from '../engine/terrainStreamer.ts'
 import { texturesFor } from '../render/planetTextures.ts'
+import { ringStrip } from '../render/ringStrip.ts'
 import type { TerrainMaterial } from '../render/terrain.ts'
 import {
   disposeKeepingSharedIndex,
@@ -173,17 +176,29 @@ export function TerrainPatches({
           visibility,
         )
       const key = frame?.stars[0]
-      if (key !== undefined && state.center !== null) {
-        const toStar = Vec.sub(key.placement.position, state.center)
-        // A body sitting exactly on its star leaves this zero-length, and a
-        // normalized zero is a NaN across the whole surface.
-        if (Vec.length(toStar) > 0) {
-          const local = Q.rotate(
-            Q.conjugate(state.orientation),
-            Vec.normalize(toStar),
-          )
+      if (frame !== null && key !== undefined) {
+        // The direction the sphere behind this ground is lit from, or a
+        // descent changes suns at the relief gate.
+        const toStar =
+          body === undefined
+            ? null
+            : starDirection(
+                body.placement,
+                key.placement,
+                frame.camera.position,
+              )
+        const toBody = Q.conjugate(state.orientation)
+        if (toStar !== null) {
+          const local = Q.rotate(toBody, toStar)
           terrain.sunDirection.value.set(local.x, local.y, local.z)
         }
+        // What the sphere behind it is told, turned into the ground's axes.
+        terrain.shade.set(
+          body === undefined ? null : sunField(frame).over(body.address),
+          state.datumRadius,
+          toBody,
+          body === undefined ? null : ringStrip(body, anisotropy),
+        )
         terrain.sunColor.value.setRGB(key.color.r, key.color.g, key.color.b)
         const light = body?.sunlight ?? key.sunlight
         terrain.sunIntensity.value = visibility ? 1 : light

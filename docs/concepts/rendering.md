@@ -570,12 +570,15 @@ published one and the body is still the darkest thing in the frame.
 Three things have to be right or a ring system reads as a decal, and all three
 are geometry rather than art:
 
-- **The planet's shadow falls on the rings.** A cylinder test along the sun
-  direction, with a soft edge because the Sun has an angular diameter.
+- **The planet's shadow falls on the rings.** The planet is a body in front of
+  the star like any other ([below](#how-much-of-the-sun-reaches-a-point)), and
+  the edge is as wide as the star's disk makes it: a tenth of a percent of
+  Saturn's radius one radius behind the planet, and wider outward.
 - **The rings' shadow falls on the planet.** Follow the sun ray from a surface
-  point to the equatorial plane; if it lands between the ring radii, sample the
-  ring's opacity there. Three dot products, and it is what makes Saturn look
-  photographed.
+  point to the ring's plane and take the slant depth there,
+  `exp(−τα / |cos θ|)`, over the width of the star's disk. It is what makes
+  Saturn look photographed, and the ground and the sea of a ringed world take
+  it as its sphere does.
 - **The lit and unlit faces are different pictures.** The sunward face shows
   single scattering and the dense B ring is the brightest thing on it; cross the
   plane and you are looking at transmitted light, so the dense parts go dark and
@@ -617,6 +620,42 @@ Chariklo and Chiron — are looked up by address instead, because a lean is a
 probability and their architecture is published. Left to the draw, Uranus, whose
 thirteen narrow rings are the reason the thread architecture exists at all,
 takes a Saturn sheet two times in five.
+
+### How much of the sun reaches a point
+
+A surface's direct light is its star's less whatever stands between the two,
+and each of those is a factor under one. `sunReach` in `render/sunReach.ts`
+forms the product once in the sphere, the ground and the sea, and answers
+twice ([ADR-0084](../adr/0084-how-much-of-the-sun-reaches-a-point-is-one-product.md)):
+
+| Factor    | What it is                                                 | Dims                         |
+| --------- | ---------------------------------------------------------- | ---------------------------- |
+| `eclipse` | Other bodies in front of the star, up to four              | The beam, the sky it lights  |
+| `rings`   | The body's own ring, along the ray                         | The beam, the sky it lights  |
+| `deck`    | The published cloud deck, on the sphere                    | The beam                     |
+| `clouds`  | The volumetric clouds, to 200 km from the eye              | The beam                     |
+| `horizon` | The body's own bulk, which each surface's terminator takes | Drawn by the instrument only |
+
+**An eclipse is the overlap of two disks**, the star's and the body's as the
+point sees them, so a shadow has an umbra, a penumbra as wide as the star's
+disk makes it, and `1 − (r / r☉)²` in the middle of an annular one. It is
+decided inside half a degree, and drawn positions cannot decide it: compression
+is radial about the eye with a factor for each body, so the difference of two
+drawn positions is nowhere's direction. `sunField(scene)` in
+`packages/rendering` therefore undoes the compression in float64, once a frame,
+and tells each body its star, its ring and what can stand in its light. A body
+reads them in its own radii about its own center, which compression leaves
+alone and float32 holds.
+
+**A hull is told one number,** its share at its own center from the CPU,
+because a penumbra is kilometers wide and a hull is not. The key light carries
+it through three's `shadow.shadowNode` (`render/hullSun.ts`), with the clouds'
+factor taken at each fragment beside it. The fill and the ambient are staged
+light and stay.
+
+`ir.reach('eclipse')` draws a white world lit by one factor, and `ir.reach()`
+lists who stands in whose sun
+([the harness guide](../guides/harness.md#who-stands-in-whose-sun)).
 
 ### Tessellation
 

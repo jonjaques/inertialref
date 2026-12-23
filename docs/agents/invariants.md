@@ -320,8 +320,13 @@ the eye in render space and compresses radially about _that_, and so does
 buffer for a whole path. The origin is a snapped grid point that lags the
 camera and jumps; compressing about it gives every far object a parallax
 error that sawtooths at the rebase cadence, which is small bodies visibly
-vibrating in their orbits.
-[ADR-0003](../adr/0003-render-coordinates.md).
+vibrating in their orbits. Nor is there a direction between two drawn
+positions: each body is compressed by a factor of its own, so their difference
+leaves the true one by degrees, 4.7° from 5,000 km over a red dwarf's planet.
+A light's direction and a shadow come from `starDirection` and `sunField`,
+which undo the compression first.
+[ADR-0003](../adr/0003-render-coordinates.md),
+[ADR-0084](../adr/0084-how-much-of-the-sun-reaches-a-point-is-one-product.md).
 
 ### Rule 29
 
@@ -702,8 +707,12 @@ seen through is carried by the ground and the sea as well because the shell
 only survives outside the silhouette — one march through the shell's own
 tables in `render/air.ts`, so the far ground fades to the sky beside it —
 and where a photograph exists it supplies the albedo outright. Each was 15%,
-48% and 9% of the drawn value on its own.
-[ADR-0020](../adr/0020-the-face.md).
+48% and 9% of the drawn value on its own. What stands between a surface and
+its star is a factor of `sunReach` (`render/sunReach.ts`), which the sphere,
+the ground and the sea each call once, so a shadow added there lands on all
+three.
+[ADR-0020](../adr/0020-the-face.md),
+[ADR-0084](../adr/0084-how-much-of-the-sun-reaches-a-point-is-one-product.md).
 
 ### Rule 60
 

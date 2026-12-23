@@ -7,6 +7,7 @@ import {
   type CloudSettle,
 } from './clouds.ts'
 import type { PictureReport } from './pictureReport.ts'
+import { type SunReachReport, sunReachReport } from './sunReachReport.ts'
 import { GENERATION_VERSIONS, type WorldQuery } from '@inertialref/universe'
 import { isPicture } from './pictureFormat.ts'
 import type { OnFoot } from './onFoot.ts'
@@ -347,6 +348,17 @@ export class GameHarness {
   /** Reconstruction dimensions, jitter phase, allocations and GPU timings. */
   picture(debugView?: string): PictureReport | null {
     return this.#host.render.picture(debugView)
+  }
+
+  /**
+   * How much of the sun reaches the frame's surfaces, and which bodies stand
+   * in it. Given a view, the surfaces draw it: `whole` lights a white world
+   * by the product and nothing else, `horizon`, `eclipse`, `rings`, `deck`
+   * and `clouds` by one factor of it, and `off` goes back to the picture.
+   */
+  reach(view?: string): SunReachReport {
+    const drawn = this.#host.render.reach(view)
+    return sunReachReport(this.#host.render.scene(), drawn)
   }
 
   /** Compact one-line summary, for a quick look from a console. */
@@ -1921,6 +1933,7 @@ export class GameHarness {
       '  await ir.terrainCache()        persisted terrain hits, misses and storage',
       '  await ir.clearTerrainCache()   discard regenerable terrain, retaining saves',
       '  ir.picture(debug?)            reconstruction sizes, history and GPU passes',
+      '  ir.reach(view?)               who stands in whose sun; whole | horizon | eclipse | rings | deck | clouds | off draws it',
       '  ir.lens()                     the camera as an instrument: mm, f-stop, depth of field',
       '  ir.zoo()                      one body per surface archetype',
       '  ir.galaxyJourney(p, seconds)  Earth orbit to 30 kpc above the disk, progress 0–1',
